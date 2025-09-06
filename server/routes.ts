@@ -108,7 +108,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const endDate = parseDate(req.body.endDate);
       
       if (!startDate || !endDate) {
-        return res.status(400).json({ message: "Invalid date format. Use DD-MMM-YYYY" });
+        return res.status(400).json({ message: "Invalid date format. Use DD/MM/YYYY" });
       }
 
       if (startDate > endDate) {
@@ -154,7 +154,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const endDate = parseDate(endDateStr);
         
         if (!startDate || !endDate) {
-          return res.status(400).json({ message: "Invalid date format. Use DD-MMM-YYYY" });
+          return res.status(400).json({ message: "Invalid date format. Use DD/MM/YYYY" });
         }
 
         if (startDate > endDate) {

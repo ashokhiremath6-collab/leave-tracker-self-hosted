@@ -5,11 +5,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertEmployeeSchema } from "@shared/schema";
+import { insertEmployeeFormSchema } from "@shared/schema";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { formatDate } from "@/lib/date-utils";
-import type { InsertEmployee } from "@shared/schema";
+import type { InsertEmployeeForm, InsertEmployee } from "@shared/schema";
 
 interface AddEmployeeModalProps {
   open: boolean;
@@ -20,8 +20,8 @@ export default function AddEmployeeModal({ open, onOpenChange }: AddEmployeeModa
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const form = useForm<InsertEmployee>({
-    resolver: zodResolver(insertEmployeeSchema),
+  const form = useForm<InsertEmployeeForm>({
+    resolver: zodResolver(insertEmployeeFormSchema),
     defaultValues: {
       name: "",
       email: "",
@@ -48,10 +48,10 @@ export default function AddEmployeeModal({ open, onOpenChange }: AddEmployeeModa
     },
   });
 
-  const onSubmit = (data: InsertEmployee) => {
-    // Convert date from YYYY-MM-DD to DD-MMM-YYYY format
+  const onSubmit = (data: InsertEmployeeForm) => {
+    // Convert date from YYYY-MM-DD to DD/MM/YYYY format
     const joinDate = new Date(data.joinDate);
-    const formattedData = {
+    const formattedData: InsertEmployee = {
       ...data,
       joinDate: formatDate(joinDate),
     };

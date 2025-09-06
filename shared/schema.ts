@@ -29,7 +29,11 @@ export const insertEmployeeSchema = createInsertSchema(employees).omit({
 }).extend({
   grossMonthlySalary: z.number().positive("Salary must be positive"),
   email: z.string().email("Invalid email format"),
-  joinDate: z.string().regex(/^\d{2}\/\d{2}\/\d{4}$/, "Date must be in DD/MM/YYYY format"),
+  joinDate: z.string().min(1, "Join date is required"),
+});
+
+export const insertEmployeeFormSchema = insertEmployeeSchema.extend({
+  joinDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Please select a valid date"),
 });
 
 export const insertLeaveRecordSchema = createInsertSchema(leaveRecords).omit({
@@ -49,6 +53,7 @@ export const csvLeaveImportSchema = z.object({
 });
 
 export type InsertEmployee = z.infer<typeof insertEmployeeSchema>;
+export type InsertEmployeeForm = z.infer<typeof insertEmployeeFormSchema>;
 export type InsertLeaveRecord = z.infer<typeof insertLeaveRecordSchema>;
 export type CSVLeaveImport = z.infer<typeof csvLeaveImportSchema>;
 export type Employee = typeof employees.$inferSelect;
