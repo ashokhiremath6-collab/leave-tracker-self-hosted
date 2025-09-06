@@ -226,5 +226,12 @@ export const canAccessOrganization: RequestHandler = async (req, res, next) => {
     return next();
   }
 
+  // Regular admins can access their organization
+  if (dbUser.role === "admin") {
+    // Add user's organization info to request for filtering
+    (req as any).userOrganizationId = dbUser.organizationId;
+    return next();
+  }
+
   return res.status(403).json({ message: "Access denied" });
 };
