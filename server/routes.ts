@@ -1,13 +1,15 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertEmployeeSchema, insertLeaveRecordSchema, csvLeaveImportSchema } from "@shared/schema";
+import { insertEmployeeSchema, insertLeaveRecordSchema, csvLeaveImportSchema, organizations } from "@shared/schema";
+import { db } from "./db";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { fromZodError } from "zod-validation-error";
 import multer from "multer";
 import { parse as parseCSV } from "csv-parse/sync";
 import { calculateLeaveDays, parseDate, formatDate } from "./lib/date-utils";
-import { setupAuth, isAuthenticated, isAdmin } from "./replitAuth";
+import { setupAuth, isAuthenticated, isAdmin, canAccessOrganization, isSuperAdmin } from "./replitAuth";
 
 const upload = multer({ storage: multer.memoryStorage() });
 
@@ -27,10 +29,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Dashboard stats (admin only)
-  app.get("/api/dashboard/stats", isAuthenticated, isAdmin, async (req, res) => {
+  // Dashboard stats (admin only, organization filtered)
+  app.get("/api/dashboard/stats", isAuthenticated, canAccessOrganization, async (req: any, res) => {
     try {
-      const stats = await storage.getDashboardStats();
+      const organizationId = req.userOrganizationId; // Set by canAccessOrganization middleware
+      const stats = await storage.getDashboardStats(organizationId);
       res.json(stats);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch dashboard stats" });
@@ -54,10 +57,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Employee routes (admin only for all employees, employees can only see themselves)
-  app.get("/api/employees", isAuthenticated, isAdmin, async (req, res) => {
+  // Employee routes (admin only for all employees, organization filtered)
+  app.get("/api/employees", isAuthenticated, canAccessOrganization, async (req: any, res) => {
     try {
-      const employees = await storage.getAllEmployees();
+      const organizationId = req.userOrganizationId; // Set by canAccessOrganization middleware
+      const employees = await storage.getAllEmployees(organizationId);
       res.json(employees);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch employees" });
@@ -76,7 +80,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/employees", isAuthenticated, isAdmin, async (req, res) => {
+  app.post("/api/employees", isAuthenticated, canAccessOrganization, async (req: any, res) => {
     try {
       const validated = insertEmployeeSchema.parse(req.body);
       
@@ -86,7 +90,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Employee with this email already exists" });
       }
       
-      const employee = await storage.createEmployee(validated);
+      // Add organization context - for org_admins, force their organization
+      let organizationId: string;
+      const user = await storage.getUser(req.user.claims.sub);
+      
+      if (user?.role === "super_admin") {
+        // Super admins can specify organization or default to main organization
+        organizationId = validated.organizationId || (await db.select({id: organizations.id}).from(organizations).where(eq(organizations.name, "Main Organization")))[0]?.id;
+      } else {
+        // Org admins can only create employees in their organization
+        organizationId = req.userOrganizationId;
+      }
+      
+      const employee = await storage.createEmployee({
+        ...validated,
+        organizationId
+      });
       res.status(201).json(employee);
     } catch (error) {
       if (error instanceof z.ZodError) {

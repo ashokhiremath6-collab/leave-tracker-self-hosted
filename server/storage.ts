@@ -8,7 +8,7 @@ export interface IStorage {
   upsertUser(user: UpsertUser): Promise<User>;
   
   // Employee methods
-  getAllEmployees(): Promise<Employee[]>;
+  getAllEmployees(organizationId?: string): Promise<Employee[]>;
   getEmployee(id: string): Promise<Employee | undefined>;
   getEmployeeByEmail(email: string): Promise<Employee | undefined>;
   createEmployee(employee: InsertEmployee): Promise<Employee>;
@@ -22,7 +22,7 @@ export interface IStorage {
   deleteLeaveRecord(id: string): Promise<boolean>;
   
   // Statistics methods
-  getDashboardStats(): Promise<{
+  getDashboardStats(organizationId?: string): Promise<{
     totalEmployees: number;
     onLeaveToday: number;
     excessLeaveCases: number;
@@ -51,7 +51,11 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
-  async getAllEmployees(): Promise<Employee[]> {
+  async getAllEmployees(organizationId?: string): Promise<Employee[]> {
+    if (organizationId) {
+      return await db.select().from(employees)
+        .where(and(eq(employees.active, true), eq(employees.organizationId, organizationId)));
+    }
     return await db.select().from(employees).where(eq(employees.active, true));
   }
 
@@ -118,14 +122,14 @@ export class DatabaseStorage implements IStorage {
     return (result.rowCount ?? 0) > 0;
   }
 
-  async getDashboardStats(): Promise<{
+  async getDashboardStats(organizationId?: string): Promise<{
     totalEmployees: number;
     onLeaveToday: number;
     excessLeaveCases: number;
     totalDeductions: number;
   }> {
-    // Total active employees
-    const allEmployees = await this.getAllEmployees();
+    // Total active employees (filtered by organization if provided)
+    const allEmployees = await this.getAllEmployees(organizationId);
     const totalEmployees = allEmployees.length;
     
     // Calculate current date in DD/MM/YYYY format for India timezone
