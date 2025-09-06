@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Calendar, Plus, Upload } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Calendar, Plus, Upload, Building2 } from "lucide-react";
 import DashboardStats from "@/components/dashboard-stats";
 import EmployeeTabs from "@/components/employee-tabs";
 import EmployeeDetail from "@/components/employee-detail";
@@ -11,6 +13,7 @@ import type { EmployeeWithOrganization } from "@shared/schema";
 
 export default function Dashboard() {
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>("");
+  const [selectedOrganization, setSelectedOrganization] = useState<string>("");
   const [showAddEmployee, setShowAddEmployee] = useState(false);
   const [showCSVImport, setShowCSVImport] = useState(false);
 
@@ -18,9 +21,30 @@ export default function Dashboard() {
     queryKey: ["/api/employees"],
   });
 
-  // Auto-select first employee if none selected
-  if (!selectedEmployeeId && employees.length > 0) {
-    setSelectedEmployeeId(employees[0].id);
+  // Group employees by organization
+  const employeesByOrganization = employees.reduce((acc, employee) => {
+    const orgName = employee.organizationName || "Unknown";
+    if (!acc[orgName]) {
+      acc[orgName] = [];
+    }
+    acc[orgName].push(employee);
+    return acc;
+  }, {} as Record<string, EmployeeWithOrganization[]>);
+
+  const organizations = Object.keys(employeesByOrganization);
+  
+  // Auto-select first organization if none selected
+  if (!selectedOrganization && organizations.length > 0) {
+    setSelectedOrganization(organizations[0]);
+  }
+
+  // Get employees for selected organization
+  const currentOrganizationEmployees = selectedOrganization ? employeesByOrganization[selectedOrganization] || [] : [];
+
+  // Auto-select first employee in current organization if none selected or if selected employee is not in current org
+  const selectedEmployeeInCurrentOrg = currentOrganizationEmployees.find(emp => emp.id === selectedEmployeeId);
+  if (!selectedEmployeeInCurrentOrg && currentOrganizationEmployees.length > 0) {
+    setSelectedEmployeeId(currentOrganizationEmployees[0].id);
   }
 
   return (
@@ -61,9 +85,37 @@ export default function Dashboard() {
         {/* Dashboard Overview */}
         <DashboardStats />
 
+        {/* Organization Tabs */}
+        {organizations.length > 1 && (
+          <Card className="mb-6">
+            <div className="border-b border-border">
+              <nav className="flex space-x-8 px-6 overflow-x-auto" aria-label="Organization Tabs">
+                {organizations.map((orgName) => (
+                  <button
+                    key={orgName}
+                    onClick={() => setSelectedOrganization(orgName)}
+                    className={`py-4 px-1 border-b-2 font-medium text-sm whitespace-nowrap transition-colors flex items-center gap-2 ${
+                      selectedOrganization === orgName
+                        ? "border-primary text-primary"
+                        : "border-transparent text-muted-foreground hover:text-foreground hover:border-border"
+                    }`}
+                    data-testid={`tab-organization-${orgName.replace(/\s+/g, '-').toLowerCase()}`}
+                  >
+                    <Building2 className="h-4 w-4" />
+                    <span>{orgName}</span>
+                    <Badge variant="outline" className="ml-1">
+                      {employeesByOrganization[orgName].length}
+                    </Badge>
+                  </button>
+                ))}
+              </nav>
+            </div>
+          </Card>
+        )}
+
         {/* Employee Navigation */}
         <EmployeeTabs 
-          employees={employees} 
+          employees={currentOrganizationEmployees} 
           selectedEmployeeId={selectedEmployeeId}
           onSelectEmployee={setSelectedEmployeeId}
         />

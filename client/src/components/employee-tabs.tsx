@@ -24,15 +24,7 @@ export default function EmployeeTabs({ employees, selectedEmployeeId, onSelectEm
               }`}
               data-testid={`tab-employee-${employee.id}`}
             >
-              <div className="flex flex-col items-center gap-1">
-                <span>{employee.name}</span>
-                <Badge 
-                  variant={employee.organizationName === "Supriya Employees" ? "secondary" : "outline"}
-                  className="text-xs"
-                >
-                  {employee.organizationName === "Supriya Employees" ? "Supriya" : "Main"}
-                </Badge>
-              </div>
+              {employee.name}
             </button>
           ))}
         </nav>
