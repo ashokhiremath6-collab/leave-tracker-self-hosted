@@ -1,12 +1,11 @@
-import { users, employees, leaveRecords, type User, type InsertUser, type Employee, type InsertEmployee, type LeaveRecord, type InsertLeaveRecord } from "@shared/schema";
+import { users, employees, leaveRecords, type User, type UpsertUser, type Employee, type InsertEmployee, type LeaveRecord, type InsertLeaveRecord } from "@shared/schema";
 import { db } from "./db";
 import { eq, and } from "drizzle-orm";
 
 export interface IStorage {
-  // User methods (existing)
+  // User methods for authentication
   getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  upsertUser(user: UpsertUser): Promise<User>;
   
   // Employee methods
   getAllEmployees(): Promise<Employee[]>;
@@ -37,15 +36,17 @@ export class DatabaseStorage implements IStorage {
     return user || undefined;
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.username, username));
-    return user || undefined;
-  }
-
-  async createUser(insertUser: InsertUser): Promise<User> {
+  async upsertUser(userData: UpsertUser): Promise<User> {
     const [user] = await db
       .insert(users)
-      .values(insertUser)
+      .values(userData)
+      .onConflictDoUpdate({
+        target: users.id,
+        set: {
+          ...userData,
+          updatedAt: new Date(),
+        },
+      })
       .returning();
     return user;
   }
