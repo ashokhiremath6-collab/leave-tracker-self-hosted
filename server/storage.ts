@@ -5,6 +5,8 @@ import { eq, and } from "drizzle-orm";
 export interface IStorage {
   // User methods for authentication
   getUser(id: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
+  updateUserId(oldId: string, newId: string): Promise<void>;
   upsertUser(user: UpsertUser): Promise<User>;
   
   // Employee methods
@@ -34,6 +36,15 @@ export class DatabaseStorage implements IStorage {
   async getUser(id: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.id, id));
     return user || undefined;
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user || undefined;
+  }
+
+  async updateUserId(oldId: string, newId: string): Promise<void> {
+    await db.update(users).set({ id: newId }).where(eq(users.id, oldId));
   }
 
   async upsertUser(userData: UpsertUser): Promise<User> {

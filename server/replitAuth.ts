@@ -57,8 +57,21 @@ function updateUserSession(
 async function upsertUser(
   claims: any,
 ) {
-  // Check if user already exists to preserve their role
-  const existingUser = await storage.getUser(claims["sub"]);
+  // Check if user already exists to preserve their role (by ID or email)
+  let existingUser = await storage.getUser(claims["sub"]);
+  
+  // If not found by ID, try to find by email to handle manually created records
+  if (!existingUser && claims["email"]) {
+    try {
+      existingUser = await storage.getUserByEmail(claims["email"]);
+      // If found by email but different ID, update the ID to match Replit's
+      if (existingUser) {
+        await storage.updateUserId(existingUser.id, claims["sub"]);
+      }
+    } catch (error) {
+      // Continue with normal flow if email lookup fails
+    }
+  }
   
   await storage.upsertUser({
     id: claims["sub"],
