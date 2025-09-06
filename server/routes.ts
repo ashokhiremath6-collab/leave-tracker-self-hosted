@@ -1,0 +1,305 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { storage } from "./storage";
+import { insertEmployeeSchema, insertLeaveRecordSchema, csvLeaveImportSchema } from "@shared/schema";
+import { z } from "zod";
+import { fromZodError } from "zod-validation-error";
+import multer from "multer";
+import { parse as parseCSV } from "csv-parse/sync";
+import { calculateLeaveDays, parseDate, formatDate } from "./lib/date-utils";
+
+const upload = multer({ storage: multer.memoryStorage() });
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  
+  // Dashboard stats
+  app.get("/api/dashboard/stats", async (req, res) => {
+    try {
+      const stats = await storage.getDashboardStats();
+      res.json(stats);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch dashboard stats" });
+    }
+  });
+
+  // Employee routes
+  app.get("/api/employees", async (req, res) => {
+    try {
+      const employees = await storage.getAllEmployees();
+      res.json(employees);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch employees" });
+    }
+  });
+
+  app.get("/api/employees/:id", async (req, res) => {
+    try {
+      const employee = await storage.getEmployee(req.params.id);
+      if (!employee) {
+        return res.status(404).json({ message: "Employee not found" });
+      }
+      res.json(employee);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch employee" });
+    }
+  });
+
+  app.post("/api/employees", async (req, res) => {
+    try {
+      const validated = insertEmployeeSchema.parse(req.body);
+      
+      // Check if email already exists
+      const existing = await storage.getEmployeeByEmail(validated.email);
+      if (existing) {
+        return res.status(400).json({ message: "Employee with this email already exists" });
+      }
+      
+      const employee = await storage.createEmployee(validated);
+      res.status(201).json(employee);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: fromZodError(error).toString() });
+      }
+      res.status(500).json({ message: "Failed to create employee" });
+    }
+  });
+
+  app.put("/api/employees/:id", async (req, res) => {
+    try {
+      const validated = insertEmployeeSchema.partial().parse(req.body);
+      const employee = await storage.updateEmployee(req.params.id, validated);
+      
+      if (!employee) {
+        return res.status(404).json({ message: "Employee not found" });
+      }
+      
+      res.json(employee);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: fromZodError(error).toString() });
+      }
+      res.status(500).json({ message: "Failed to update employee" });
+    }
+  });
+
+  // Leave record routes
+  app.get("/api/employees/:employeeId/leaves", async (req, res) => {
+    try {
+      const year = req.query.year ? parseInt(req.query.year as string) : undefined;
+      const leaves = await storage.getLeaveRecordsByEmployee(req.params.employeeId, year);
+      res.json(leaves);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch leave records" });
+    }
+  });
+
+  app.post("/api/employees/:employeeId/leaves", async (req, res) => {
+    try {
+      const employeeId = req.params.employeeId;
+      
+      // Verify employee exists
+      const employee = await storage.getEmployee(employeeId);
+      if (!employee) {
+        return res.status(404).json({ message: "Employee not found" });
+      }
+
+      // Calculate days count and year from dates
+      const startDate = parseDate(req.body.startDate);
+      const endDate = parseDate(req.body.endDate);
+      
+      if (!startDate || !endDate) {
+        return res.status(400).json({ message: "Invalid date format. Use DD-MMM-YYYY" });
+      }
+
+      if (startDate > endDate) {
+        return res.status(400).json({ message: "Start date must be before or same as end date" });
+      }
+
+      const daysCount = calculateLeaveDays(startDate, endDate);
+      const year = startDate.getFullYear();
+
+      const leaveData = {
+        ...req.body,
+        employeeId,
+        daysCount,
+        year,
+      };
+
+      const validated = insertLeaveRecordSchema.parse(leaveData);
+      const leave = await storage.createLeaveRecord(validated);
+      res.status(201).json(leave);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: fromZodError(error).toString() });
+      }
+      res.status(500).json({ message: "Failed to create leave record" });
+    }
+  });
+
+  app.put("/api/leaves/:id", async (req, res) => {
+    try {
+      const existing = await storage.getLeaveRecord(req.params.id);
+      if (!existing) {
+        return res.status(404).json({ message: "Leave record not found" });
+      }
+
+      let updateData = { ...req.body };
+
+      // Recalculate days if dates are being updated
+      if (req.body.startDate || req.body.endDate) {
+        const startDateStr = req.body.startDate || existing.startDate;
+        const endDateStr = req.body.endDate || existing.endDate;
+        
+        const startDate = parseDate(startDateStr);
+        const endDate = parseDate(endDateStr);
+        
+        if (!startDate || !endDate) {
+          return res.status(400).json({ message: "Invalid date format. Use DD-MMM-YYYY" });
+        }
+
+        if (startDate > endDate) {
+          return res.status(400).json({ message: "Start date must be before or same as end date" });
+        }
+
+        updateData.daysCount = calculateLeaveDays(startDate, endDate);
+        updateData.year = startDate.getFullYear();
+      }
+
+      const validated = insertLeaveRecordSchema.partial().parse(updateData);
+      const leave = await storage.updateLeaveRecord(req.params.id, validated);
+      res.json(leave);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: fromZodError(error).toString() });
+      }
+      res.status(500).json({ message: "Failed to update leave record" });
+    }
+  });
+
+  app.delete("/api/leaves/:id", async (req, res) => {
+    try {
+      const success = await storage.deleteLeaveRecord(req.params.id);
+      if (!success) {
+        return res.status(404).json({ message: "Leave record not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete leave record" });
+    }
+  });
+
+  // CSV Import route
+  app.post("/api/import/csv", upload.single('csvFile'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "No CSV file uploaded" });
+      }
+
+      const csvContent = req.file.buffer.toString('utf-8');
+      const records = parseCSV(csvContent, {
+        columns: ['employeeName', 'startDate', 'endDate', 'reason'],
+        skip_empty_lines: true,
+        trim: true,
+        from_line: 2, // Skip header
+      });
+
+      const results = {
+        successful: 0,
+        failed: 0,
+        errors: [] as string[],
+      };
+
+      for (let i = 0; i < records.length; i++) {
+        try {
+          const record = records[i];
+          
+          // Validate CSV record
+          const validated = csvLeaveImportSchema.parse(record);
+          
+          // Find employee by name
+          const employees = await storage.getAllEmployees();
+          const employee = employees.find(emp => 
+            emp.name.toLowerCase() === validated.employeeName.toLowerCase()
+          );
+          
+          if (!employee) {
+            results.errors.push(`Row ${i + 2}: Employee "${validated.employeeName}" not found`);
+            results.failed++;
+            continue;
+          }
+
+          // Calculate days and year
+          const startDate = parseDate(validated.startDate);
+          const endDate = parseDate(validated.endDate);
+          
+          if (!startDate || !endDate) {
+            results.errors.push(`Row ${i + 2}: Invalid date format`);
+            results.failed++;
+            continue;
+          }
+
+          if (startDate > endDate) {
+            results.errors.push(`Row ${i + 2}: Start date must be before end date`);
+            results.failed++;
+            continue;
+          }
+
+          const daysCount = calculateLeaveDays(startDate, endDate);
+          const year = startDate.getFullYear();
+
+          // Create leave record
+          const leaveRecord = {
+            employeeId: employee.id,
+            startDate: validated.startDate,
+            endDate: validated.endDate,
+            year,
+            daysCount,
+            reason: validated.reason || null,
+          };
+
+          await storage.createLeaveRecord(leaveRecord);
+          results.successful++;
+          
+        } catch (error) {
+          results.errors.push(`Row ${i + 2}: ${error instanceof Error ? error.message : 'Unknown error'}`);
+          results.failed++;
+        }
+      }
+
+      res.json(results);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to process CSV import" });
+    }
+  });
+
+  // Employee summary with leave calculations
+  app.get("/api/employees/:employeeId/summary", async (req, res) => {
+    try {
+      const employee = await storage.getEmployee(req.params.employeeId);
+      if (!employee) {
+        return res.status(404).json({ message: "Employee not found" });
+      }
+
+      const currentYear = new Date().getFullYear();
+      const currentYearLeaves = await storage.getLeaveRecordsByEmployee(employee.id, currentYear);
+      
+      const totalDaysUsed = currentYearLeaves.reduce((sum, leave) => sum + leave.daysCount, 0);
+      const excessDays = Math.max(0, totalDaysUsed - 30);
+      const salaryDeduction = excessDays * employee.grossMonthlySalary;
+
+      res.json({
+        employee,
+        currentYear,
+        totalDaysUsed,
+        excessDays,
+        salaryDeduction,
+        leaveRecords: currentYearLeaves,
+      });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch employee summary" });
+    }
+  });
+
+  const httpServer = createServer(app);
+  return httpServer;
+}
