@@ -30,8 +30,22 @@ export function formatDate(date: Date): string {
 }
 
 export function calculateLeaveDays(startDate: Date, endDate: Date): number {
-  // Inclusive counting: start date to end date inclusive
-  const diffTime = Math.abs(endDate.getTime() - startDate.getTime());
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-  return diffDays;
+  // Ensure startDate is before endDate
+  const start = new Date(Math.min(startDate.getTime(), endDate.getTime()));
+  const end = new Date(Math.max(startDate.getTime(), endDate.getTime()));
+  
+  let workingDays = 0;
+  const currentDate = new Date(start);
+  
+  // Loop through each day from start to end (inclusive)
+  while (currentDate <= end) {
+    // If it's not a Sunday (getDay() === 0), count it as a working day
+    if (currentDate.getDay() !== 0) {
+      workingDays++;
+    }
+    // Move to next day
+    currentDate.setDate(currentDate.getDate() + 1);
+  }
+  
+  return workingDays;
 }
