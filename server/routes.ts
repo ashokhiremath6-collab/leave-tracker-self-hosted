@@ -7,13 +7,28 @@ import { fromZodError } from "zod-validation-error";
 import multer from "multer";
 import { parse as parseCSV } from "csv-parse/sync";
 import { calculateLeaveDays, parseDate, formatDate } from "./lib/date-utils";
+import { setupAuth, isAuthenticated, isAdmin } from "./replitAuth";
 
 const upload = multer({ storage: multer.memoryStorage() });
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  
-  // Dashboard stats
-  app.get("/api/dashboard/stats", async (req, res) => {
+  // Auth middleware
+  await setupAuth(app);
+
+  // Auth routes
+  app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  // Dashboard stats (admin only)
+  app.get("/api/dashboard/stats", isAuthenticated, isAdmin, async (req, res) => {
     try {
       const stats = await storage.getDashboardStats();
       res.json(stats);
@@ -22,8 +37,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Employee routes
-  app.get("/api/employees", async (req, res) => {
+  // Employee routes (admin only for all employees, employees can only see themselves)
+  app.get("/api/employees", isAuthenticated, isAdmin, async (req, res) => {
     try {
       const employees = await storage.getAllEmployees();
       res.json(employees);
@@ -32,7 +47,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/employees/:id", async (req, res) => {
+  app.get("/api/employees/:id", isAuthenticated, async (req: any, res) => {
     try {
       const employee = await storage.getEmployee(req.params.id);
       if (!employee) {
@@ -44,7 +59,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/employees", async (req, res) => {
+  app.post("/api/employees", isAuthenticated, isAdmin, async (req, res) => {
     try {
       const validated = insertEmployeeSchema.parse(req.body);
       
@@ -64,7 +79,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/employees/:id", async (req, res) => {
+  app.put("/api/employees/:id", isAuthenticated, isAdmin, async (req, res) => {
     try {
       const validated = insertEmployeeSchema.partial().parse(req.body);
       const employee = await storage.updateEmployee(req.params.id, validated);
