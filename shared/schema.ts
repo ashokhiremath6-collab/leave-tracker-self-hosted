@@ -1,25 +1,26 @@
 import { sql } from "drizzle-orm";
-import { sqliteTable, text, integer, real } from "drizzle-orm/sqlite-core";
+import { pgTable, varchar, integer, real, boolean } from "drizzle-orm/pg-core";
+import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const employees = sqliteTable("employees", {
-  id: text("id").primaryKey().default(sql`(hex(randomblob(16)))`),
-  name: text("name").notNull(),
-  email: text("email").notNull().unique(),
+export const employees = pgTable("employees", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name").notNull(),
+  email: varchar("email").notNull().unique(),
   grossMonthlySalary: real("gross_monthly_salary").notNull(),
-  joinDate: text("join_date").notNull(), // DD-MMM-YYYY format
-  active: integer("active", { mode: "boolean" }).notNull().default(true),
+  joinDate: varchar("join_date").notNull(), // DD-MMM-YYYY format
+  active: boolean("active").notNull().default(true),
 });
 
-export const leaveRecords = sqliteTable("leave_records", {
-  id: text("id").primaryKey().default(sql`(hex(randomblob(16)))`),
-  employeeId: text("employee_id").notNull().references(() => employees.id),
+export const leaveRecords = pgTable("leave_records", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  employeeId: varchar("employee_id").notNull().references(() => employees.id),
   year: integer("year").notNull(),
-  startDate: text("start_date").notNull(), // DD-MMM-YYYY format
-  endDate: text("end_date").notNull(), // DD-MMM-YYYY format
+  startDate: varchar("start_date").notNull(), // DD-MMM-YYYY format
+  endDate: varchar("end_date").notNull(), // DD-MMM-YYYY format
   daysCount: integer("days_count").notNull(),
-  reason: text("reason"),
+  reason: varchar("reason"),
 });
 
 export const insertEmployeeSchema = createInsertSchema(employees).omit({
@@ -54,10 +55,10 @@ export type Employee = typeof employees.$inferSelect;
 export type LeaveRecord = typeof leaveRecords.$inferSelect;
 
 // User schema remains for compatibility
-export const users = sqliteTable("users", {
-  id: text("id").primaryKey().default(sql`(hex(randomblob(16)))`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+export const users = pgTable("users", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  username: varchar("username").notNull().unique(),
+  password: varchar("password").notNull(),
 });
 
 export const insertUserSchema = createInsertSchema(users).pick({
@@ -67,3 +68,15 @@ export const insertUserSchema = createInsertSchema(users).pick({
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
+
+// Relations
+export const employeesRelations = relations(employees, ({ many }) => ({
+  leaveRecords: many(leaveRecords),
+}));
+
+export const leaveRecordsRelations = relations(leaveRecords, ({ one }) => ({
+  employee: one(employees, {
+    fields: [leaveRecords.employeeId],
+    references: [employees.id],
+  }),
+}));
