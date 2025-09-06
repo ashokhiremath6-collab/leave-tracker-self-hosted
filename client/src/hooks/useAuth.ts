@@ -7,10 +7,17 @@ export function useAuth() {
     retry: false,
   });
 
+  const isSuperAdmin = user?.role === "super_admin";
+  const isOrgAdmin = user?.role === "org_admin"; 
+  const isAdmin = isSuperAdmin || isOrgAdmin || user?.role === "admin";
+
   return {
     user,
     isLoading,
     isAuthenticated: !!user,
-    isAdmin: user?.role === "admin",
+    isAdmin,
+    isSuperAdmin,
+    isOrgAdmin,
+    organizationId: user?.organizationId,
   };
 }

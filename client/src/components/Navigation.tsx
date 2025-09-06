@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 
 export default function Navigation() {
-  const { user, isAuthenticated, isAdmin } = useAuth();
+  const { user, isAuthenticated, isAdmin, isSuperAdmin, isOrgAdmin } = useAuth();
   const [location] = useLocation();
 
   if (!isAuthenticated) {
@@ -108,8 +108,13 @@ export default function Navigation() {
                     {user?.email}
                   </p>
                   <p className="text-xs leading-none text-muted-foreground" data-testid="user-menu-role">
-                    {isAdmin ? "Administrator" : "Employee"}
+                    {isSuperAdmin ? "Super Administrator" : isOrgAdmin ? "Organization Admin" : isAdmin ? "Administrator" : "Employee"}
                   </p>
+                  {isOrgAdmin && (
+                    <p className="text-xs leading-none text-muted-foreground font-mono">
+                      {user?.organizationId ? "Org-specific access" : ""}
+                    </p>
+                  )}
                 </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
