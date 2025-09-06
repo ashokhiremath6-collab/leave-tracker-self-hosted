@@ -19,16 +19,16 @@ import {
   Banknote
 } from "lucide-react";
 import { isUnauthorizedError } from "@/lib/authUtils";
-import type { Employee } from "@shared/schema";
+import type { EmployeeWithOrganization } from "@shared/schema";
 
 export default function AdminEmployeeList() {
   const { toast } = useToast();
   const { user, isAuthenticated, isLoading, isAdmin } = useAuth();
   const [searchTerm, setSearchTerm] = useState("");
-  const [filteredEmployees, setFilteredEmployees] = useState<Employee[]>([]);
+  const [filteredEmployees, setFilteredEmployees] = useState<EmployeeWithOrganization[]>([]);
 
   // Fetch all employees (admin only)
-  const { data: employees = [], isLoading: employeesLoading } = useQuery<Employee[]>({
+  const { data: employees = [], isLoading: employeesLoading } = useQuery<EmployeeWithOrganization[]>({
     queryKey: ["/api/employees"],
     enabled: isAuthenticated && isAdmin,
   });
@@ -226,6 +226,12 @@ export default function AdminEmployeeList() {
                           data-testid={`badge-status-${employee.id}`}
                         >
                           {employee.active ? "Active" : "Inactive"}
+                        </Badge>
+                        <Badge 
+                          variant={employee.organizationName === "Supriya Employees" ? "secondary" : "outline"}
+                          data-testid={`badge-organization-${employee.id}`}
+                        >
+                          {employee.organizationName === "Supriya Employees" ? "Supriya's Group" : "Main Organization"}
                         </Badge>
                       </div>
                       

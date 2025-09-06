@@ -67,6 +67,7 @@ export type InsertEmployeeForm = z.infer<typeof insertEmployeeFormSchema>;
 export type InsertLeaveRecord = z.infer<typeof insertLeaveRecordSchema>;
 export type CSVLeaveImport = z.infer<typeof csvLeaveImportSchema>;
 export type Employee = typeof employees.$inferSelect;
+export type EmployeeWithOrganization = Employee & { organizationName: string | null };
 export type LeaveRecord = typeof leaveRecords.$inferSelect;
 
 // Session storage table for authentication

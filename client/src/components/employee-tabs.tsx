@@ -1,8 +1,9 @@
 import { Card } from "@/components/ui/card";
-import type { Employee } from "@shared/schema";
+import { Badge } from "@/components/ui/badge";
+import type { EmployeeWithOrganization } from "@shared/schema";
 
 interface EmployeeTabsProps {
-  employees: Employee[];
+  employees: EmployeeWithOrganization[];
   selectedEmployeeId: string;
   onSelectEmployee: (id: string) => void;
 }
@@ -23,7 +24,15 @@ export default function EmployeeTabs({ employees, selectedEmployeeId, onSelectEm
               }`}
               data-testid={`tab-employee-${employee.id}`}
             >
-              {employee.name}
+              <div className="flex flex-col items-center gap-1">
+                <span>{employee.name}</span>
+                <Badge 
+                  variant={employee.organizationName === "Supriya Employees" ? "secondary" : "outline"}
+                  className="text-xs"
+                >
+                  {employee.organizationName === "Supriya Employees" ? "Supriya" : "Main"}
+                </Badge>
+              </div>
             </button>
           ))}
         </nav>

@@ -7,14 +7,14 @@ import EmployeeTabs from "@/components/employee-tabs";
 import EmployeeDetail from "@/components/employee-detail";
 import AddEmployeeModal from "@/components/add-employee-modal";
 import CSVImportModal from "@/components/csv-import-modal";
-import type { Employee } from "@shared/schema";
+import type { EmployeeWithOrganization } from "@shared/schema";
 
 export default function Dashboard() {
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>("");
   const [showAddEmployee, setShowAddEmployee] = useState(false);
   const [showCSVImport, setShowCSVImport] = useState(false);
 
-  const { data: employees = [] } = useQuery<Employee[]>({
+  const { data: employees = [] } = useQuery<EmployeeWithOrganization[]>({
     queryKey: ["/api/employees"],
   });
 

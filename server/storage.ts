@@ -1,4 +1,4 @@
-import { users, employees, leaveRecords, type User, type UpsertUser, type Employee, type InsertEmployee, type LeaveRecord, type InsertLeaveRecord } from "@shared/schema";
+import { users, employees, leaveRecords, organizations, type User, type UpsertUser, type Employee, type EmployeeWithOrganization, type InsertEmployee, type LeaveRecord, type InsertLeaveRecord } from "@shared/schema";
 import { db } from "./db";
 import { eq, and } from "drizzle-orm";
 
@@ -10,7 +10,7 @@ export interface IStorage {
   upsertUser(user: UpsertUser): Promise<User>;
   
   // Employee methods
-  getAllEmployees(organizationId?: string): Promise<Employee[]>;
+  getAllEmployees(organizationId?: string): Promise<EmployeeWithOrganization[]>;
   getEmployee(id: string): Promise<Employee | undefined>;
   getEmployeeByEmail(email: string): Promise<Employee | undefined>;
   createEmployee(employee: InsertEmployee): Promise<Employee>;
@@ -62,12 +62,35 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
-  async getAllEmployees(organizationId?: string): Promise<Employee[]> {
+  async getAllEmployees(organizationId?: string): Promise<EmployeeWithOrganization[]> {
     if (organizationId) {
-      return await db.select().from(employees)
-        .where(and(eq(employees.active, true), eq(employees.organizationId, organizationId)));
+      return await db.select({
+        id: employees.id,
+        organizationId: employees.organizationId,
+        name: employees.name,
+        email: employees.email,
+        grossMonthlySalary: employees.grossMonthlySalary,
+        joinDate: employees.joinDate,
+        active: employees.active,
+        organizationName: organizations.name,
+      })
+      .from(employees)
+      .leftJoin(organizations, eq(employees.organizationId, organizations.id))
+      .where(and(eq(employees.active, true), eq(employees.organizationId, organizationId)));
     }
-    return await db.select().from(employees).where(eq(employees.active, true));
+    return await db.select({
+      id: employees.id,
+      organizationId: employees.organizationId,
+      name: employees.name,
+      email: employees.email,
+      grossMonthlySalary: employees.grossMonthlySalary,
+      joinDate: employees.joinDate,
+      active: employees.active,
+      organizationName: organizations.name,
+    })
+    .from(employees)
+    .leftJoin(organizations, eq(employees.organizationId, organizations.id))
+    .where(eq(employees.active, true));
   }
 
   async getEmployee(id: string): Promise<Employee | undefined> {
