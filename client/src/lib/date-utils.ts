@@ -1,22 +1,19 @@
-// Date utilities for Asia/Kolkata timezone and DD-MMM-YYYY format
+// Date utilities for Asia/Kolkata timezone and DD/MM/YYYY format
 
 export function parseDate(dateStr: string): Date | null {
   try {
-    // Parse DD-MMM-YYYY format
-    const parts = dateStr.split('-');
+    // Parse DD/MM/YYYY format
+    const parts = dateStr.split('/');
     if (parts.length !== 3) return null;
     
     const day = parseInt(parts[0], 10);
-    const monthStr = parts[1];
+    const month = parseInt(parts[1], 10) - 1; // Month is 0-based in JavaScript Date
     const year = parseInt(parts[2], 10);
     
-    const monthMap: { [key: string]: number } = {
-      'Jan': 0, 'Feb': 1, 'Mar': 2, 'Apr': 3, 'May': 4, 'Jun': 5,
-      'Jul': 6, 'Aug': 7, 'Sep': 8, 'Oct': 9, 'Nov': 10, 'Dec': 11
-    };
-    
-    const month = monthMap[monthStr];
-    if (month === undefined) return null;
+    // Validate ranges
+    if (day < 1 || day > 31 || month < 0 || month > 11 || year < 1900 || year > 2100) {
+      return null;
+    }
     
     const date = new Date(year, month, day);
     return date;
@@ -26,18 +23,15 @@ export function parseDate(dateStr: string): Date | null {
 }
 
 export function formatDate(date: Date): string {
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-                  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  
   const day = date.getDate().toString().padStart(2, '0');
-  const month = months[date.getMonth()];
+  const month = (date.getMonth() + 1).toString().padStart(2, '0');
   const year = date.getFullYear();
   
-  return `${day}-${month}-${year}`;
+  return `${day}/${month}/${year}`;
 }
 
 export function formatDateForInput(dateStr: string): string {
-  // Convert DD-MMM-YYYY to YYYY-MM-DD for HTML date input
+  // Convert DD/MM/YYYY to YYYY-MM-DD for HTML date input
   const date = parseDate(dateStr);
   if (!date) return '';
   
@@ -49,7 +43,7 @@ export function formatDateForInput(dateStr: string): string {
 }
 
 export function formatInputDate(inputDate: string): string {
-  // Convert YYYY-MM-DD to DD-MMM-YYYY
+  // Convert YYYY-MM-DD to DD/MM/YYYY
   try {
     const date = new Date(inputDate);
     return formatDate(date);

@@ -127,13 +127,14 @@ export class DatabaseStorage implements IStorage {
     const allEmployees = await this.getAllEmployees();
     const totalEmployees = allEmployees.length;
     
-    // Calculate current date in DD-MMM-YYYY format for India timezone
-    const today = new Date().toLocaleDateString('en-GB', {
-      timeZone: 'Asia/Kolkata',
+    // Calculate current date in DD/MM/YYYY format for India timezone
+    const now = new Date();
+    const indiaTime = new Date(now.toLocaleString("en-US", {timeZone: "Asia/Kolkata"}));
+    const today = indiaTime.toLocaleDateString('en-GB', {
       day: '2-digit',
-      month: 'short',
+      month: '2-digit',
       year: 'numeric'
-    }).replace(/ /g, '-');
+    });
 
     // Find employees on leave today
     const allLeaveRecords = await db.select().from(leaveRecords);
@@ -171,10 +172,8 @@ export class DatabaseStorage implements IStorage {
 
   private isDateInRange(date: string, startDate: string, endDate: string): boolean {
     const parseDate = (dateStr: string) => {
-      const [day, month, year] = dateStr.split('-');
-      const monthIndex = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-                         'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].indexOf(month);
-      return new Date(parseInt(year), monthIndex, parseInt(day));
+      const [day, month, year] = dateStr.split('/');
+      return new Date(parseInt(year), parseInt(month) - 1, parseInt(day)); // month is 0-based
     };
 
     const currentDate = parseDate(date);
