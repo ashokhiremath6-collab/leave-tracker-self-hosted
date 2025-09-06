@@ -212,8 +212,10 @@ export const canAccessOrganization: RequestHandler = async (req, res, next) => {
     return res.status(403).json({ message: "User not found" });
   }
 
-  // Super admins can access any organization
+  // Super admins can access any organization  
   if (dbUser.role === "super_admin") {
+    // Don't set userOrganizationId so they see all organizations
+    (req as any).userOrganizationId = undefined; 
     return next();
   }
 
