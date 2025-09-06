@@ -14,14 +14,11 @@ export default function EmployeeProfile() {
   const { toast } = useToast();
   const { user, isAuthenticated, isLoading } = useAuth();
 
-  // Get employee data based on user email
-  const { data: employees } = useQuery<Employee[]>({
-    queryKey: ["/api/employees"],
-    enabled: isAuthenticated && user?.role === "admin",
+  // Get current user's employee profile
+  const { data: employee } = useQuery<Employee>({
+    queryKey: ["/api/profile/employee"],
+    enabled: isAuthenticated,
   });
-
-  // Find current user's employee record
-  const employee = employees?.find(emp => emp.email === user?.email);
 
   // Redirect to home if not authenticated
   useEffect(() => {

@@ -37,6 +37,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get current user's employee profile (for regular employees)
+  app.get("/api/profile/employee", isAuthenticated, async (req: any, res) => {
+    try {
+      const userEmail = req.user.claims.email;
+      const employee = await storage.getEmployeeByEmail(userEmail);
+      
+      if (!employee) {
+        return res.status(404).json({ message: "No employee record found for your account" });
+      }
+      
+      res.json(employee);
+    } catch (error) {
+      console.error("Error fetching employee profile:", error);
+      res.status(500).json({ message: "Failed to fetch employee profile" });
+    }
+  });
+
   // Employee routes (admin only for all employees, employees can only see themselves)
   app.get("/api/employees", isAuthenticated, isAdmin, async (req, res) => {
     try {
