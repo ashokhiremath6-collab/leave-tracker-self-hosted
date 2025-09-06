@@ -12,6 +12,7 @@ import AdminEmployeeList from "@/pages/AdminEmployeeList";
 import AdminEmployeeDetail from "@/pages/AdminEmployeeDetail";
 import AdminProfile from "@/pages/AdminProfile";
 import AddEmployee from "@/pages/AddEmployee";
+import EditEmployee from "@/pages/EditEmployee";
 import NotFound from "@/pages/not-found";
 
 function Landing() {
@@ -58,6 +59,7 @@ function Router() {
             <Route path="/" component={Dashboard} />
             <Route path="/admin/employees" component={AdminEmployeeList} />
             <Route path="/admin/employees/new" component={AddEmployee} />
+            <Route path="/admin/employees/:id/edit" component={EditEmployee} />
             <Route path="/admin/employees/:id" component={AdminEmployeeDetail} />
             <Route path="/admin/profile" component={AdminProfile} />
             <Route path="/employee/:id" component={EmployeePage} />
