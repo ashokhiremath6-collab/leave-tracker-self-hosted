@@ -285,7 +285,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const totalDaysUsed = currentYearLeaves.reduce((sum, leave) => sum + leave.daysCount, 0);
       const excessDays = Math.max(0, totalDaysUsed - 30);
-      const salaryDeduction = excessDays * employee.grossMonthlySalary;
+      // Calculate daily salary based on 26 working days per month
+      const dailySalary = employee.grossMonthlySalary / 26;
+      const salaryDeduction = excessDays * dailySalary;
 
       res.json({
         employee,

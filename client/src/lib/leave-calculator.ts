@@ -30,5 +30,8 @@ export function calculateLeaveStats(leaveRecords: Array<{ daysCount: number }>) 
 }
 
 export function calculateSalaryDeduction(grossMonthlySalary: number, excessDays: number): number {
-  return grossMonthlySalary * excessDays;
+  if (excessDays <= 0) return 0;
+  // Calculate daily salary based on 26 working days per month
+  const dailySalary = grossMonthlySalary / 26;
+  return dailySalary * excessDays;
 }

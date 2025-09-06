@@ -158,7 +158,9 @@ export class DatabaseStorage implements IStorage {
       if (totalDays > 30) {
         excessLeaveCases++;
         const excessDays = totalDays - 30;
-        totalDeductions += employee.grossMonthlySalary * excessDays;
+        // Calculate daily salary based on 26 working days per month
+        const dailySalary = employee.grossMonthlySalary / 26;
+        totalDeductions += dailySalary * excessDays;
       }
     }
 
