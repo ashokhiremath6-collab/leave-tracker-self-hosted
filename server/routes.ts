@@ -57,17 +57,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Organizations route - get all organizations user has access to
-  app.get("/api/organizations", isAuthenticated, canAccessOrganization, async (req: any, res) => {
-    try {
-      const organizationId = req.userOrganizationId; // Set by canAccessOrganization middleware
-      const organizations = await storage.getAccessibleOrganizations(organizationId);
-      res.json(organizations);
-    } catch (error) {
-      res.status(500).json({ message: "Failed to fetch organizations" });
-    }
-  });
-
   // Employee routes (admin only for all employees, organization filtered)
   app.get("/api/employees", isAuthenticated, canAccessOrganization, async (req: any, res) => {
     try {
@@ -79,19 +68,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/employees/:id", isAuthenticated, canAccessOrganization, async (req: any, res) => {
+  app.get("/api/employees/:id", isAuthenticated, async (req: any, res) => {
     try {
       const employee = await storage.getEmployee(req.params.id);
       if (!employee) {
         return res.status(404).json({ message: "Employee not found" });
       }
-      
-      // Check organization access for non-super-admins
-      const organizationId = req.userOrganizationId;
-      if (organizationId && employee.organizationId !== organizationId) {
-        return res.status(404).json({ message: "Employee not found" });
-      }
-      
       res.json(employee);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch employee" });
@@ -133,22 +115,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/employees/:id", isAuthenticated, isAdmin, canAccessOrganization, async (req: any, res) => {
+  app.put("/api/employees/:id", isAuthenticated, isAdmin, async (req, res) => {
     try {
-      // First check if employee exists and user has access
-      const existingEmployee = await storage.getEmployee(req.params.id);
-      if (!existingEmployee) {
-        return res.status(404).json({ message: "Employee not found" });
-      }
-      
-      // Check organization access for non-super-admins
-      const organizationId = req.userOrganizationId;
-      if (organizationId && existingEmployee.organizationId !== organizationId) {
-        return res.status(404).json({ message: "Employee not found" });
-      }
-      
       const validated = insertEmployeeSchema.partial().parse(req.body);
       const employee = await storage.updateEmployee(req.params.id, validated);
+      
+      if (!employee) {
+        return res.status(404).json({ message: "Employee not found" });
+      }
       
       res.json(employee);
     } catch (error) {
@@ -160,29 +134,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Leave record routes
-  app.get("/api/employees/:employeeId/leaves", isAuthenticated, canAccessOrganization, async (req: any, res) => {
+  app.get("/api/employees/:employeeId/leaves", isAuthenticated, async (req: any, res) => {
     try {
       const user = await storage.getUser(req.user.claims.sub);
       const requestedEmployeeId = req.params.employeeId;
-      
-      // First check if the employee exists and belongs to the user's organization
-      const employee = await storage.getEmployee(requestedEmployeeId);
-      if (!employee) {
-        return res.status(404).json({ message: "Employee not found" });
-      }
-      
-      // Check organization access for non-super-admins
-      const organizationId = req.userOrganizationId;
-      if (organizationId && employee.organizationId !== organizationId) {
-        return res.status(404).json({ message: "Employee not found" });
-      }
       
       // Check if user can access this employee's leave data
       if (user?.role !== 'super_admin' && user?.role !== 'admin' && user?.role !== 'org_admin') {
         // Regular employee - can only see their own data
         const userEmail = req.user.claims.email;
-        const userEmployee = await storage.getEmployeeByEmail(userEmail);
-        if (!userEmployee || userEmployee.id !== requestedEmployeeId) {
+        const employee = await storage.getEmployeeByEmail(userEmail);
+        if (!employee || employee.id !== requestedEmployeeId) {
           return res.status(403).json({ message: "Access denied. You can only view your own leave records" });
         }
       }
@@ -195,19 +157,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/employees/:employeeId/leaves", isAuthenticated, isAdmin, canAccessOrganization, async (req: any, res) => {
+  app.post("/api/employees/:employeeId/leaves", isAuthenticated, isAdmin, async (req, res) => {
     try {
       const employeeId = req.params.employeeId;
       
       // Verify employee exists
       const employee = await storage.getEmployee(employeeId);
       if (!employee) {
-        return res.status(404).json({ message: "Employee not found" });
-      }
-      
-      // Check organization access for non-super-admins
-      const organizationId = req.userOrganizationId;
-      if (organizationId && employee.organizationId !== organizationId) {
         return res.status(404).json({ message: "Employee not found" });
       }
 
@@ -244,21 +200,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/leaves/:id", isAuthenticated, isAdmin, canAccessOrganization, async (req: any, res) => {
+  app.put("/api/leaves/:id", isAuthenticated, isAdmin, async (req, res) => {
     try {
       const existing = await storage.getLeaveRecord(req.params.id);
       if (!existing) {
-        return res.status(404).json({ message: "Leave record not found" });
-      }
-      
-      // Check organization access for the employee associated with this leave record
-      const employee = await storage.getEmployee(existing.employeeId);
-      if (!employee) {
-        return res.status(404).json({ message: "Associated employee not found" });
-      }
-      
-      const organizationId = req.userOrganizationId;
-      if (organizationId && employee.organizationId !== organizationId) {
         return res.status(404).json({ message: "Leave record not found" });
       }
 
@@ -295,25 +240,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/leaves/:id", isAuthenticated, isAdmin, canAccessOrganization, async (req: any, res) => {
+  app.delete("/api/leaves/:id", isAuthenticated, isAdmin, async (req, res) => {
     try {
-      // First check if leave record exists and get associated employee
-      const existing = await storage.getLeaveRecord(req.params.id);
-      if (!existing) {
-        return res.status(404).json({ message: "Leave record not found" });
-      }
-      
-      const employee = await storage.getEmployee(existing.employeeId);
-      if (!employee) {
-        return res.status(404).json({ message: "Associated employee not found" });
-      }
-      
-      // Check organization access
-      const organizationId = req.userOrganizationId;
-      if (organizationId && employee.organizationId !== organizationId) {
-        return res.status(404).json({ message: "Leave record not found" });
-      }
-      
       const success = await storage.deleteLeaveRecord(req.params.id);
       if (!success) {
         return res.status(404).json({ message: "Leave record not found" });
@@ -325,7 +253,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // CSV Import route
-  app.post("/api/import/csv", isAuthenticated, isAdmin, canAccessOrganization, upload.single('csvFile'), async (req: any, res) => {
+  app.post("/api/import/csv", isAuthenticated, isAdmin, upload.single('csvFile'), async (req, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ message: "No CSV file uploaded" });
@@ -345,10 +273,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         errors: [] as string[],
       };
 
-      // Get employees filtered by organization
-      const organizationId = req.userOrganizationId;
-      const employees = await storage.getAllEmployees(organizationId);
-
       for (let i = 0; i < records.length; i++) {
         try {
           const record = records[i];
@@ -356,7 +280,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // Validate CSV record
           const validated = csvLeaveImportSchema.parse(record);
           
-          // Find employee by name (within user's organization)
+          // Find employee by name
+          const employees = await storage.getAllEmployees();
           const employee = employees.find(emp => 
             emp.name.toLowerCase() === validated.employeeName.toLowerCase()
           );
@@ -393,7 +318,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
             endDate: validated.endDate,
             year,
             daysCount,
-            leaveType: "annual" as const, // Default to annual leave for CSV imports
             reason: validated.reason || null,
           };
 

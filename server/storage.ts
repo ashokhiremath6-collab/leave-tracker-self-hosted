@@ -9,9 +9,6 @@ export interface IStorage {
   updateUserId(oldId: string, newId: string): Promise<void>;
   upsertUser(user: UpsertUser): Promise<User>;
   
-  // Organization methods
-  getAccessibleOrganizations(organizationId?: string): Promise<{id: string, name: string}[]>;
-  
   // Employee methods
   getAllEmployees(organizationId?: string): Promise<EmployeeWithOrganization[]>;
   getEmployee(id: string): Promise<Employee | undefined>;
@@ -63,22 +60,6 @@ export class DatabaseStorage implements IStorage {
       })
       .returning();
     return user;
-  }
-
-  async getAccessibleOrganizations(organizationId?: string): Promise<{id: string, name: string}[]> {
-    if (organizationId) {
-      // User can only access their specific organization
-      return await db.select({
-        id: organizations.id,
-        name: organizations.name,
-      }).from(organizations).where(eq(organizations.id, organizationId));
-    } else {
-      // Super admin can access all organizations
-      return await db.select({
-        id: organizations.id,
-        name: organizations.name,
-      }).from(organizations);
-    }
   }
 
   async getAllEmployees(organizationId?: string): Promise<EmployeeWithOrganization[]> {
