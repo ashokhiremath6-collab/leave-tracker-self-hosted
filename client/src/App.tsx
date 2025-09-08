@@ -1,6 +1,6 @@
 import { Switch, Route } from "wouter";
 import { queryClient } from "./lib/queryClient";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/useAuth";
@@ -13,6 +13,7 @@ import AdminEmployeeDetail from "@/pages/AdminEmployeeDetail";
 import AdminProfile from "@/pages/AdminProfile";
 import AddEmployee from "@/pages/AddEmployee";
 import EditEmployee from "@/pages/EditEmployee";
+import Setup from "@/pages/setup";
 import NotFound from "@/pages/not-found";
 
 function Landing() {
@@ -34,8 +35,14 @@ function Landing() {
 
 function Router() {
   const { isAuthenticated, isLoading, isAdmin } = useAuth();
+  
+  // Check if system needs initialization
+  const { data: initStatus, isLoading: initLoading } = useQuery({
+    queryKey: ["/api/init/status"],
+    retry: false,
+  });
 
-  if (isLoading) {
+  if (isLoading || initLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="animate-pulse text-center">
@@ -44,6 +51,11 @@ function Router() {
         </div>
       </div>
     );
+  }
+
+  // If system needs initialization, show setup page
+  if ((initStatus as any)?.needsInitialization) {
+    return <Setup />;
   }
 
   if (!isAuthenticated) {
