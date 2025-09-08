@@ -33,7 +33,7 @@ function Landing() {
 }
 
 function Router() {
-  const { isAuthenticated, isLoading, isAdmin } = useAuth();
+  const { isAuthenticated, isLoading, isAdmin, error } = useAuth();
 
   if (isLoading) {
     return (
@@ -44,6 +44,11 @@ function Router() {
         </div>
       </div>
     );
+  }
+
+  // If there's an authentication error, show landing page
+  if (error && error.message?.includes('401')) {
+    return <Landing />;
   }
 
   if (!isAuthenticated) {

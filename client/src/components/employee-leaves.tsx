@@ -180,10 +180,10 @@ export default function EmployeeLeaves({ employeeId }: EmployeeLeavesProps) {
                         {leave.daysCount} days
                       </Badge>
                       <Badge 
-                        variant={leave.leaveType === 'annual' ? 'default' : leave.leaveType === 'sick' ? 'destructive' : 'outline'}
+                        variant={(leave.leaveType || 'annual') === 'annual' ? 'default' : (leave.leaveType || 'annual') === 'sick' ? 'destructive' : 'outline'}
                         data-testid={`badge-leave-type-${leave.id}`}
                       >
-                        {leave.leaveType === 'annual' ? 'Annual' : leave.leaveType === 'sick' ? 'Sick' : 'Casual'}
+                        {(leave.leaveType || 'annual') === 'annual' ? 'Annual' : (leave.leaveType || 'annual') === 'sick' ? 'Sick' : 'Casual'}
                       </Badge>
                     </div>
                     {leave.reason && (
