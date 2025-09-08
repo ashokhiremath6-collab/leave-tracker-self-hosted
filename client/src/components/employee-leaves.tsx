@@ -179,6 +179,12 @@ export default function EmployeeLeaves({ employeeId }: EmployeeLeavesProps) {
                       <Badge variant="secondary" data-testid={`badge-leave-days-${leave.id}`}>
                         {leave.daysCount} days
                       </Badge>
+                      <Badge 
+                        variant={leave.leaveType === 'annual' ? 'default' : leave.leaveType === 'sick' ? 'destructive' : 'outline'}
+                        data-testid={`badge-leave-type-${leave.id}`}
+                      >
+                        {leave.leaveType === 'annual' ? 'Annual' : leave.leaveType === 'sick' ? 'Sick' : 'Casual'}
+                      </Badge>
                     </div>
                     {leave.reason && (
                       <p className="text-sm text-muted-foreground" data-testid={`text-leave-reason-${leave.id}`}>
