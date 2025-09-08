@@ -4,7 +4,6 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/useAuth";
-import { ErrorBoundary } from "@/components/ErrorBoundary";
 import Navigation from "@/components/Navigation";
 import Dashboard from "@/pages/dashboard";
 import EmployeePage from "@/pages/employee";
@@ -34,7 +33,7 @@ function Landing() {
 }
 
 function Router() {
-  const { isAuthenticated, isLoading, isAdmin, error } = useAuth();
+  const { isAuthenticated, isLoading, isAdmin } = useAuth();
 
   if (isLoading) {
     return (
@@ -45,11 +44,6 @@ function Router() {
         </div>
       </div>
     );
-  }
-
-  // If there's an authentication error, show landing page
-  if (error && error.message?.includes('401')) {
-    return <Landing />;
   }
 
   if (!isAuthenticated) {
@@ -83,14 +77,12 @@ function Router() {
 
 function App() {
   return (
-    <ErrorBoundary>
-      <QueryClientProvider client={queryClient}>
-        <TooltipProvider>
-          <Toaster />
-          <Router />
-        </TooltipProvider>
-      </QueryClientProvider>
-    </ErrorBoundary>
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <Toaster />
+        <Router />
+      </TooltipProvider>
+    </QueryClientProvider>
   );
 }
 
