@@ -1,4 +1,4 @@
-import { users, employees, leaveRecords, organizations, type User, type UpsertUser, type Employee, type EmployeeWithOrganization, type InsertEmployee, type LeaveRecord, type InsertLeaveRecord } from "@shared/schema";
+import { users, employees, leaveRecords, type User, type UpsertUser, type Employee, type InsertEmployee, type LeaveRecord, type InsertLeaveRecord } from "@shared/schema";
 import { db } from "./db";
 import { eq, and } from "drizzle-orm";
 
@@ -10,7 +10,7 @@ export interface IStorage {
   upsertUser(user: UpsertUser): Promise<User>;
   
   // Employee methods
-  getAllEmployees(organizationId?: string): Promise<EmployeeWithOrganization[]>;
+  getAllEmployees(): Promise<Employee[]>;
   getEmployee(id: string): Promise<Employee | undefined>;
   getEmployeeByEmail(email: string): Promise<Employee | undefined>;
   createEmployee(employee: InsertEmployee): Promise<Employee>;
@@ -24,7 +24,7 @@ export interface IStorage {
   deleteLeaveRecord(id: string): Promise<boolean>;
   
   // Statistics methods
-  getDashboardStats(organizationId?: string): Promise<{
+  getDashboardStats(): Promise<{
     totalEmployees: number;
     onLeaveToday: number;
     excessLeaveCases: number;
@@ -62,35 +62,8 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
-  async getAllEmployees(organizationId?: string): Promise<EmployeeWithOrganization[]> {
-    if (organizationId) {
-      return await db.select({
-        id: employees.id,
-        organizationId: employees.organizationId,
-        name: employees.name,
-        email: employees.email,
-        grossMonthlySalary: employees.grossMonthlySalary,
-        joinDate: employees.joinDate,
-        active: employees.active,
-        organizationName: organizations.name,
-      })
-      .from(employees)
-      .leftJoin(organizations, eq(employees.organizationId, organizations.id))
-      .where(and(eq(employees.active, true), eq(employees.organizationId, organizationId)));
-    }
-    return await db.select({
-      id: employees.id,
-      organizationId: employees.organizationId,
-      name: employees.name,
-      email: employees.email,
-      grossMonthlySalary: employees.grossMonthlySalary,
-      joinDate: employees.joinDate,
-      active: employees.active,
-      organizationName: organizations.name,
-    })
-    .from(employees)
-    .leftJoin(organizations, eq(employees.organizationId, organizations.id))
-    .where(eq(employees.active, true));
+  async getAllEmployees(): Promise<Employee[]> {
+    return await db.select().from(employees).where(eq(employees.active, true));
   }
 
   async getEmployee(id: string): Promise<Employee | undefined> {
@@ -156,14 +129,14 @@ export class DatabaseStorage implements IStorage {
     return (result.rowCount ?? 0) > 0;
   }
 
-  async getDashboardStats(organizationId?: string): Promise<{
+  async getDashboardStats(): Promise<{
     totalEmployees: number;
     onLeaveToday: number;
     excessLeaveCases: number;
     totalDeductions: number;
   }> {
-    // Total active employees (filtered by organization if provided)
-    const allEmployees = await this.getAllEmployees(organizationId);
+    // Total active employees
+    const allEmployees = await this.getAllEmployees();
     const totalEmployees = allEmployees.length;
     
     // Calculate current date in DD/MM/YYYY format for India timezone
