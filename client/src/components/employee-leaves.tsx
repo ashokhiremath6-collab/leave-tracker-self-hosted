@@ -164,55 +164,83 @@ export default function EmployeeLeaves({ employeeId }: EmployeeLeavesProps) {
               )}
             </div>
           ) : (
-            <div className="space-y-4">
-              {currentYearLeaves.map((leave) => (
-                <div
-                  key={leave.id}
-                  className="flex items-center justify-between p-4 border rounded-lg"
-                  data-testid={`leave-record-${leave.id}`}
-                >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium" data-testid={`text-leave-dates-${leave.id}`}>
-                        {leave.startDate} to {leave.endDate}
-                      </span>
-                      <Badge 
-                        variant={
-                          (leave as any).leaveType === 'sick' ? 'destructive' : 
-                          (leave as any).leaveType === 'casual' ? 'default' : 
-                          'secondary'
-                        } 
-                        data-testid={`badge-leave-type-${leave.id}`}
-                      >
-                        {(leave as any).leaveType === 'annual' ? 'Annual' : 
-                         (leave as any).leaveType === 'sick' ? 'Sick' : 
-                         (leave as any).leaveType === 'casual' ? 'Casual' : 'Annual'}
-                      </Badge>
-                      <Badge variant="outline" data-testid={`badge-leave-days-${leave.id}`}>
-                        {leave.daysCount} days
-                      </Badge>
-                    </div>
-                    {leave.reason && (
-                      <p className="text-sm text-muted-foreground" data-testid={`text-leave-reason-${leave.id}`}>
-                        {leave.reason}
-                      </p>
-                    )}
-                  </div>
-                  {isAdmin && (
-                    <div className="flex gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => deleteLeaveMutation.mutate(leave.id)}
-                        disabled={deleteLeaveMutation.isPending}
-                        data-testid={`button-delete-leave-${leave.id}`}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              ))}
+            <div className="space-y-6">
+              {/* Group leave records by type */}
+              {(() => {
+                const groupedLeaves = currentYearLeaves.reduce((groups, leave) => {
+                  const leaveType = (leave as any).leaveType || 'annual';
+                  if (!groups[leaveType]) groups[leaveType] = [];
+                  groups[leaveType].push(leave);
+                  return groups;
+                }, {} as Record<string, typeof currentYearLeaves>);
+
+                const leaveTypeConfig = {
+                  annual: { label: 'Annual Leave', variant: 'secondary' as const, icon: '🌴' },
+                  sick: { label: 'Sick Leave', variant: 'destructive' as const, icon: '🏥' },
+                  casual: { label: 'Casual Leave', variant: 'default' as const, icon: '📅' }
+                };
+
+                return Object.entries(groupedLeaves)
+                  .sort(([a], [b]) => a.localeCompare(b))
+                  .map(([leaveType, leaves]) => {
+                    const config = leaveTypeConfig[leaveType as keyof typeof leaveTypeConfig];
+                    const totalDays = leaves.reduce((sum, leave) => sum + leave.daysCount, 0);
+                    
+                    return (
+                      <div key={leaveType} className="space-y-3">
+                        <div className="flex items-center gap-3 pb-2 border-b border-border">
+                          <span className="text-lg">{config?.icon}</span>
+                          <h4 className="font-semibold text-foreground">{config?.label || leaveType}</h4>
+                          <Badge variant={config?.variant || 'secondary'}>
+                            {totalDays} days total
+                          </Badge>
+                        </div>
+                        
+                        <div className="space-y-2 pl-8">
+                          {leaves
+                            .sort((a, b) => new Date(a.startDate.split('/').reverse().join('-')).getTime() - 
+                                          new Date(b.startDate.split('/').reverse().join('-')).getTime())
+                            .map((leave) => (
+                            <div
+                              key={leave.id}
+                              className="flex items-center justify-between p-3 bg-muted/50 rounded-lg"
+                              data-testid={`leave-record-${leave.id}`}
+                            >
+                              <div className="space-y-1">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-medium text-foreground" data-testid={`text-leave-dates-${leave.id}`}>
+                                    {leave.startDate} to {leave.endDate}
+                                  </span>
+                                  <Badge variant="outline" data-testid={`badge-leave-days-${leave.id}`}>
+                                    {leave.daysCount} days
+                                  </Badge>
+                                </div>
+                                {leave.reason && (
+                                  <p className="text-sm text-muted-foreground" data-testid={`text-leave-reason-${leave.id}`}>
+                                    {leave.reason}
+                                  </p>
+                                )}
+                              </div>
+                              {isAdmin && (
+                                <div className="flex gap-2">
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => deleteLeaveMutation.mutate(leave.id)}
+                                    disabled={deleteLeaveMutation.isPending}
+                                    data-testid={`button-delete-leave-${leave.id}`}
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  });
+              })()}
             </div>
           )}
         </CardContent>
