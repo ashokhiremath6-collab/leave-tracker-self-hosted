@@ -99,6 +99,26 @@ export type InsertUser = z.infer<typeof insertUserSchema>;
 export type UpsertUser = z.infer<typeof upsertUserSchema>;
 export type User = typeof users.$inferSelect;
 
+// Organization configuration table for self-hosted settings
+export const organizationConfig = pgTable("organization_config", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationName: varchar("organization_name").notNull().default("My Organization"),
+  annualLeaveLimit: integer("annual_leave_limit").notNull().default(30),
+  workingDaysPerMonth: integer("working_days_per_month").notNull().default(26),
+  timezone: varchar("timezone").notNull().default("Asia/Kolkata"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertOrganizationConfigSchema = createInsertSchema(organizationConfig).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertOrganizationConfig = z.infer<typeof insertOrganizationConfigSchema>;
+export type OrganizationConfig = typeof organizationConfig.$inferSelect;
+
 // Relations
 export const employeesRelations = relations(employees, ({ many }) => ({
   leaveRecords: many(leaveRecords),

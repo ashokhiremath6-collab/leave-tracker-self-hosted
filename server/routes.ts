@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertEmployeeSchema, insertLeaveRecordSchema, csvLeaveImportSchema } from "@shared/schema";
+import { insertEmployeeSchema, insertLeaveRecordSchema, csvLeaveImportSchema, insertOrganizationConfigSchema } from "@shared/schema";
 import { db } from "./db";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -85,6 +85,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching employee profile:", error);
       res.status(500).json({ message: "Failed to fetch employee profile" });
+    }
+  });
+
+  // Organization configuration routes
+  app.get('/api/config', async (req, res) => {
+    try {
+      let config = await storage.getOrganizationConfig();
+      
+      // Create default config if none exists
+      if (!config) {
+        config = await storage.createOrganizationConfig({
+          organizationName: "My Organization",
+          annualLeaveLimit: 30,
+          workingDaysPerMonth: 26,
+          timezone: "Asia/Kolkata",
+        });
+      }
+      
+      res.json(config);
+    } catch (error) {
+      console.error("Error fetching organization config:", error);
+      res.status(500).json({ message: "Failed to fetch organization config" });
+    }
+  });
+
+  app.put('/api/config', isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const validated = insertOrganizationConfigSchema.parse(req.body);
+      
+      let config = await storage.getOrganizationConfig();
+      if (!config) {
+        config = await storage.createOrganizationConfig(validated);
+      } else {
+        config = await storage.updateOrganizationConfig(validated);
+      }
+      
+      res.json(config);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: fromZodError(error).toString() });
+      }
+      console.error("Error updating organization config:", error);
+      res.status(500).json({ message: "Failed to update organization config" });
     }
   });
 

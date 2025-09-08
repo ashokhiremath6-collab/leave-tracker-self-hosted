@@ -1,4 +1,4 @@
-import { users, employees, leaveRecords, type User, type UpsertUser, type Employee, type InsertEmployee, type LeaveRecord, type InsertLeaveRecord } from "@shared/schema";
+import { users, employees, leaveRecords, organizationConfig, type User, type UpsertUser, type Employee, type InsertEmployee, type LeaveRecord, type InsertLeaveRecord, type OrganizationConfig, type InsertOrganizationConfig } from "@shared/schema";
 import { db } from "./db";
 import { eq, and } from "drizzle-orm";
 
@@ -12,6 +12,11 @@ export interface IStorage {
   // Admin initialization methods
   hasAdminUsers(): Promise<boolean>;
   promoteToAdmin(userId: string): Promise<User | undefined>;
+  
+  // Organization configuration methods
+  getOrganizationConfig(): Promise<OrganizationConfig | undefined>;
+  createOrganizationConfig(config: InsertOrganizationConfig): Promise<OrganizationConfig>;
+  updateOrganizationConfig(config: Partial<InsertOrganizationConfig>): Promise<OrganizationConfig | undefined>;
   
   // Employee methods
   getAllEmployees(): Promise<Employee[]>;
@@ -87,6 +92,33 @@ export class DatabaseStorage implements IStorage {
       .where(eq(users.id, userId))
       .returning();
     return updatedUser || undefined;
+  }
+
+  async getOrganizationConfig(): Promise<OrganizationConfig | undefined> {
+    const [config] = await db.select().from(organizationConfig).limit(1);
+    return config || undefined;
+  }
+
+  async createOrganizationConfig(configData: InsertOrganizationConfig): Promise<OrganizationConfig> {
+    const [config] = await db
+      .insert(organizationConfig)
+      .values(configData)
+      .returning();
+    return config;
+  }
+
+  async updateOrganizationConfig(configData: Partial<InsertOrganizationConfig>): Promise<OrganizationConfig | undefined> {
+    const existing = await this.getOrganizationConfig();
+    if (!existing) {
+      return undefined;
+    }
+    
+    const [updatedConfig] = await db
+      .update(organizationConfig)
+      .set({ ...configData, updatedAt: new Date() })
+      .where(eq(organizationConfig.id, existing.id))
+      .returning();
+    return updatedConfig || undefined;
   }
 
   async getAllEmployees(): Promise<Employee[]> {
