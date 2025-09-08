@@ -134,17 +134,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Leave record routes
-  app.get("/api/employees/:employeeId/leaves", async (req, res) => {
+  app.get("/api/employees/:employeeId/leaves", isAuthenticated, async (req: any, res) => {
     try {
+      const user = await storage.getUser(req.user.claims.sub);
+      const requestedEmployeeId = req.params.employeeId;
+      
+      // Check if user can access this employee's leave data
+      if (user?.role !== 'super_admin' && user?.role !== 'admin' && user?.role !== 'org_admin') {
+        // Regular employee - can only see their own data
+        const userEmail = req.user.claims.email;
+        const employee = await storage.getEmployeeByEmail(userEmail);
+        if (!employee || employee.id !== requestedEmployeeId) {
+          return res.status(403).json({ message: "Access denied. You can only view your own leave records" });
+        }
+      }
+      
       const year = req.query.year ? parseInt(req.query.year as string) : undefined;
-      const leaves = await storage.getLeaveRecordsByEmployee(req.params.employeeId, year);
+      const leaves = await storage.getLeaveRecordsByEmployee(requestedEmployeeId, year);
       res.json(leaves);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch leave records" });
     }
   });
 
-  app.post("/api/employees/:employeeId/leaves", async (req, res) => {
+  app.post("/api/employees/:employeeId/leaves", isAuthenticated, isAdmin, async (req, res) => {
     try {
       const employeeId = req.params.employeeId;
       
@@ -187,7 +200,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/leaves/:id", async (req, res) => {
+  app.put("/api/leaves/:id", isAuthenticated, isAdmin, async (req, res) => {
     try {
       const existing = await storage.getLeaveRecord(req.params.id);
       if (!existing) {
@@ -227,7 +240,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/leaves/:id", async (req, res) => {
+  app.delete("/api/leaves/:id", isAuthenticated, isAdmin, async (req, res) => {
     try {
       const success = await storage.deleteLeaveRecord(req.params.id);
       if (!success) {
@@ -240,7 +253,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // CSV Import route
-  app.post("/api/import/csv", upload.single('csvFile'), async (req, res) => {
+  app.post("/api/import/csv", isAuthenticated, isAdmin, upload.single('csvFile'), async (req, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ message: "No CSV file uploaded" });
@@ -324,9 +337,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Employee summary with leave calculations
-  app.get("/api/employees/:employeeId/summary", async (req, res) => {
+  app.get("/api/employees/:employeeId/summary", isAuthenticated, async (req: any, res) => {
     try {
-      const employee = await storage.getEmployee(req.params.employeeId);
+      const user = await storage.getUser(req.user.claims.sub);
+      const requestedEmployeeId = req.params.employeeId;
+      
+      // Check if user can access this employee's summary (contains salary info)
+      if (user?.role !== 'super_admin' && user?.role !== 'admin' && user?.role !== 'org_admin') {
+        // Regular employee - can only see their own summary
+        const userEmail = req.user.claims.email;
+        const userEmployee = await storage.getEmployeeByEmail(userEmail);
+        if (!userEmployee || userEmployee.id !== requestedEmployeeId) {
+          return res.status(403).json({ message: "Access denied. You can only view your own summary" });
+        }
+      }
+      
+      const employee = await storage.getEmployee(requestedEmployeeId);
       if (!employee) {
         return res.status(404).json({ message: "Employee not found" });
       }

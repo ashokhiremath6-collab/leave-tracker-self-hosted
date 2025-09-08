@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PlusCircle, Calendar, Trash2, AlertCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import { apiRequest } from "@/lib/queryClient";
 import { calculateLeaveStats, calculateSalaryDeduction } from "@/lib/leave-calculator";
 import AddLeaveModal from "@/components/add-leave-modal";
@@ -20,6 +21,10 @@ export default function EmployeeLeaves({ employeeId }: EmployeeLeavesProps) {
   const queryClient = useQueryClient();
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const currentYear = new Date().getFullYear();
+  const { user } = useAuth();
+  
+  // Check if current user is admin (can add/edit/delete leaves)
+  const isAdmin = user?.role === 'super_admin' || user?.role === 'org_admin' || user?.role === 'admin';
 
   // Fetch employee data
   const { data: employee } = useQuery<Employee>({
@@ -139,10 +144,12 @@ export default function EmployeeLeaves({ employeeId }: EmployeeLeavesProps) {
               <CardTitle>Leave Records</CardTitle>
               <CardDescription>Your leave history for {currentYear}</CardDescription>
             </div>
-            <Button onClick={() => setIsAddModalOpen(true)} data-testid="button-add-leave">
-              <PlusCircle className="h-4 w-4 mr-2" />
-              Add Leave
-            </Button>
+            {isAdmin && (
+              <Button onClick={() => setIsAddModalOpen(true)} data-testid="button-add-leave">
+                <PlusCircle className="h-4 w-4 mr-2" />
+                Add Leave
+              </Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -150,9 +157,11 @@ export default function EmployeeLeaves({ employeeId }: EmployeeLeavesProps) {
             <div className="text-center py-8">
               <Calendar className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
               <p className="text-muted-foreground">No leave records found for {currentYear}</p>
-              <Button variant="outline" className="mt-4" onClick={() => setIsAddModalOpen(true)} data-testid="button-add-first-leave">
-                Add Your First Leave
-              </Button>
+              {isAdmin && (
+                <Button variant="outline" className="mt-4" onClick={() => setIsAddModalOpen(true)} data-testid="button-add-first-leave">
+                  Add Your First Leave
+                </Button>
+              )}
             </div>
           ) : (
             <div className="space-y-4">
@@ -177,17 +186,19 @@ export default function EmployeeLeaves({ employeeId }: EmployeeLeavesProps) {
                       </p>
                     )}
                   </div>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => deleteLeaveMutation.mutate(leave.id)}
-                      disabled={deleteLeaveMutation.isPending}
-                      data-testid={`button-delete-leave-${leave.id}`}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
+                  {isAdmin && (
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => deleteLeaveMutation.mutate(leave.id)}
+                        disabled={deleteLeaveMutation.isPending}
+                        data-testid={`button-delete-leave-${leave.id}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -196,7 +207,7 @@ export default function EmployeeLeaves({ employeeId }: EmployeeLeavesProps) {
       </Card>
 
       {/* Modals */}
-      {employee && (
+      {employee && isAdmin && (
         <AddLeaveModal
           open={isAddModalOpen}
           onOpenChange={setIsAddModalOpen}
