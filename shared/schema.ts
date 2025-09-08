@@ -30,7 +30,6 @@ export const leaveRecords = pgTable("leave_records", {
   startDate: varchar("start_date").notNull(), // DD/MM/YYYY format
   endDate: varchar("end_date").notNull(), // DD/MM/YYYY format
   daysCount: integer("days_count").notNull(),
-  leaveType: varchar("leave_type").notNull().default("annual"), // 'annual', 'sick', 'casual'
   reason: varchar("reason"),
 });
 
@@ -54,7 +53,6 @@ export const insertLeaveRecordSchema = createInsertSchema(leaveRecords).omit({
   endDate: z.string().regex(/^\d{2}\/\d{2}\/\d{4}$/, "Date must be in DD/MM/YYYY format"),
   year: z.number().int().min(2020).max(2030),
   daysCount: z.number().int().positive(),
-  leaveType: z.enum(["annual", "sick", "casual"]).default("annual"),
 });
 
 export const csvLeaveImportSchema = z.object({

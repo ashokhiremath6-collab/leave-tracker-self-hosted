@@ -4,7 +4,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -17,7 +16,6 @@ import type { Employee, LeaveRecord } from "@shared/schema";
 const leaveFormSchema = z.object({
   startDate: z.string().min(1, "Start date is required"),
   endDate: z.string().min(1, "End date is required"),
-  leaveType: z.enum(["annual", "sick", "casual"]).default("annual"),
   reason: z.string().optional(),
 }).refine((data) => {
   const start = new Date(data.startDate);
@@ -52,7 +50,6 @@ export default function AddLeaveModal({
     defaultValues: {
       startDate: "",
       endDate: "",
-      leaveType: "annual",
       reason: "",
     },
   });
@@ -65,7 +62,6 @@ export default function AddLeaveModal({
     if (editingLeave) {
       setValue("startDate", formatDateForInput(editingLeave.startDate));
       setValue("endDate", formatDateForInput(editingLeave.endDate));
-      setValue("leaveType", (editingLeave.leaveType || "annual") as "annual" | "sick" | "casual");
       setValue("reason", editingLeave.reason || "");
     } else {
       reset();
@@ -123,7 +119,6 @@ export default function AddLeaveModal({
     const formattedData = {
       startDate: formatInputDate(data.startDate),
       endDate: formatInputDate(data.endDate),
-      leaveType: data.leaveType,
       reason: data.reason || null,
     };
 
@@ -186,38 +181,11 @@ export default function AddLeaveModal({
             )}
           </div>
           
-          {/* Leave Type Selection */}
-          <div>
-            <Label htmlFor="leaveType">Leave Type</Label>
-            <Select
-              value={form.watch("leaveType") || "annual"}
-              onValueChange={(value) => {
-                if (["annual", "sick", "casual"].includes(value)) {
-                  form.setValue("leaveType", value as "annual" | "sick" | "casual");
-                }
-              }}
-            >
-              <SelectTrigger data-testid="select-leave-type">
-                <SelectValue placeholder="Select leave type" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="annual">Annual Leave</SelectItem>
-                <SelectItem value="sick">Sick Leave</SelectItem>
-                <SelectItem value="casual">Casual Leave</SelectItem>
-              </SelectContent>
-            </Select>
-            {form.formState.errors.leaveType && (
-              <p className="text-sm text-destructive mt-1">
-                {form.formState.errors.leaveType.message}
-              </p>
-            )}
-          </div>
-          
           <div>
             <Label htmlFor="reason">Reason (Optional)</Label>
             <Input
               id="reason"
-              placeholder="e.g., Family emergency, Medical appointment"
+              placeholder="e.g., Annual Leave, Sick Leave"
               {...form.register("reason")}
               data-testid="input-reason"
             />
