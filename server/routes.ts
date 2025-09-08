@@ -57,6 +57,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Organizations route - get all organizations user has access to
+  app.get("/api/organizations", isAuthenticated, canAccessOrganization, async (req: any, res) => {
+    try {
+      const organizationId = req.userOrganizationId; // Set by canAccessOrganization middleware
+      const organizations = await storage.getAccessibleOrganizations(organizationId);
+      res.json(organizations);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch organizations" });
+    }
+  });
+
   // Employee routes (admin only for all employees, organization filtered)
   app.get("/api/employees", isAuthenticated, canAccessOrganization, async (req: any, res) => {
     try {
@@ -382,6 +393,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             endDate: validated.endDate,
             year,
             daysCount,
+            leaveType: "annual" as const, // Default to annual leave for CSV imports
             reason: validated.reason || null,
           };
 

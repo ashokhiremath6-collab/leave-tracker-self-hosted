@@ -21,6 +21,10 @@ export default function Dashboard() {
     queryKey: ["/api/employees"],
   });
 
+  const { data: organizationsData = [] } = useQuery<{id: string, name: string}[]>({
+    queryKey: ["/api/organizations"],
+  });
+
   // Group employees by organization
   const employeesByOrganization = employees.reduce((acc, employee) => {
     const orgName = employee.organizationName || "Unknown";
@@ -31,7 +35,15 @@ export default function Dashboard() {
     return acc;
   }, {} as Record<string, EmployeeWithOrganization[]>);
 
-  const organizations = Object.keys(employeesByOrganization);
+  // Get all accessible organizations (including those with 0 employees)
+  const organizations = organizationsData.map(org => org.name);
+  
+  // Ensure all organizations have an entry in employeesByOrganization (even if empty)
+  organizations.forEach(orgName => {
+    if (!employeesByOrganization[orgName]) {
+      employeesByOrganization[orgName] = [];
+    }
+  });
   
   // Auto-select first organization if none selected
   if (!selectedOrganization && organizations.length > 0) {
