@@ -190,7 +190,7 @@ export default function AddLeaveModal({
             <Label htmlFor="leaveType">Leave Type</Label>
             <Select 
               value={form.watch("leaveType")} 
-              onValueChange={(value) => form.setValue("leaveType", value as "annual" | "sick" | "casual")}
+              onValueChange={(value) => form.setValue("leaveType", value as any)}
             >
               <SelectTrigger data-testid="select-leave-type">
                 <SelectValue placeholder="Select leave type" />

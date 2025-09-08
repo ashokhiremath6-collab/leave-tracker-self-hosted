@@ -205,10 +205,24 @@ export default function EmployeeDetail({ employeeId }: EmployeeDetailProps) {
                   >
                     <div className="flex-1">
                       <div className="flex items-center space-x-4">
-                        <div>
-                          <p className="text-sm font-medium text-foreground">
-                            {leave.startDate} to {leave.endDate}
-                          </p>
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-1">
+                            <p className="text-sm font-medium text-foreground">
+                              {leave.startDate} to {leave.endDate}
+                            </p>
+                            <Badge 
+                              size="sm"
+                              variant={
+                                (leave as any).leaveType === 'sick' ? 'destructive' : 
+                                (leave as any).leaveType === 'casual' ? 'default' : 
+                                'secondary'
+                              }
+                            >
+                              {(leave as any).leaveType === 'annual' ? 'Annual' : 
+                               (leave as any).leaveType === 'sick' ? 'Sick' : 
+                               (leave as any).leaveType === 'casual' ? 'Casual' : 'Annual'}
+                            </Badge>
+                          </div>
                           {leave.reason && (
                             <p className="text-xs text-muted-foreground">{leave.reason}</p>
                           )}
