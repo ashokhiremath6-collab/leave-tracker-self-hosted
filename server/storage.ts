@@ -9,6 +9,10 @@ export interface IStorage {
   updateUserId(oldId: string, newId: string): Promise<void>;
   upsertUser(user: UpsertUser): Promise<User>;
   
+  // Admin initialization methods
+  hasAdminUsers(): Promise<boolean>;
+  promoteToAdmin(userId: string): Promise<User | undefined>;
+  
   // Employee methods
   getAllEmployees(): Promise<Employee[]>;
   getEmployee(id: string): Promise<Employee | undefined>;
@@ -48,18 +52,41 @@ export class DatabaseStorage implements IStorage {
   }
 
   async upsertUser(userData: UpsertUser): Promise<User> {
+    // Check if this is the first user (no admins exist yet)
+    const hasAdmins = await this.hasAdminUsers();
+    
+    // Set role based on whether this is the first user
+    const userDataWithRole = {
+      ...userData,
+      role: !hasAdmins ? "admin" as const : userData.role || "employee" as const,
+    };
+
     const [user] = await db
       .insert(users)
-      .values(userData)
+      .values(userDataWithRole)
       .onConflictDoUpdate({
         target: users.id,
         set: {
-          ...userData,
+          ...userDataWithRole,
           updatedAt: new Date(),
         },
       })
       .returning();
     return user;
+  }
+
+  async hasAdminUsers(): Promise<boolean> {
+    const [adminUser] = await db.select().from(users).where(eq(users.role, "admin")).limit(1);
+    return !!adminUser;
+  }
+
+  async promoteToAdmin(userId: string): Promise<User | undefined> {
+    const [updatedUser] = await db
+      .update(users)
+      .set({ role: "admin", updatedAt: new Date() })
+      .where(eq(users.id, userId))
+      .returning();
+    return updatedUser || undefined;
   }
 
   async getAllEmployees(): Promise<Employee[]> {

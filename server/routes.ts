@@ -17,6 +17,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
   await setupAuth(app);
 
+  // Auto-initialization routes for first-time setup
+  app.get('/api/init/status', async (req, res) => {
+    try {
+      const hasAdmins = await storage.hasAdminUsers();
+      res.json({ needsInitialization: !hasAdmins });
+    } catch (error) {
+      console.error("Error checking initialization status:", error);
+      res.status(500).json({ message: "Failed to check initialization status" });
+    }
+  });
+
+  app.post('/api/init/setup', isAuthenticated, async (req: any, res) => {
+    try {
+      const hasAdmins = await storage.hasAdminUsers();
+      if (hasAdmins) {
+        return res.status(400).json({ message: "System already initialized" });
+      }
+
+      const userId = req.user.claims.sub;
+      const promotedUser = await storage.promoteToAdmin(userId);
+      
+      if (!promotedUser) {
+        return res.status(500).json({ message: "Failed to promote user to admin" });
+      }
+
+      res.json({ message: "System initialized successfully", user: promotedUser });
+    } catch (error) {
+      console.error("Error during initialization:", error);
+      res.status(500).json({ message: "Failed to initialize system" });
+    }
+  });
+
   // Auth routes
   app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
     try {
