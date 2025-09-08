@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Plus, Edit, Trash2 } from "lucide-react";
 import { calculateLeaveStats, calculateSalaryDeduction } from "@/lib/leave-calculator";
@@ -211,7 +212,6 @@ export default function EmployeeDetail({ employeeId }: EmployeeDetailProps) {
                               {leave.startDate} to {leave.endDate}
                             </p>
                             <Badge 
-                              size="sm"
                               variant={
                                 (leave as any).leaveType === 'sick' ? 'destructive' : 
                                 (leave as any).leaveType === 'casual' ? 'default' : 
