@@ -87,6 +87,15 @@ export default function SuperAdminDashboard() {
     staleTime: 0, // Always refetch to ensure fresh data
   });
 
+  // TEMP DEBUG: Log what we're getting
+  console.log("=== SUPER ADMIN DEBUG ===");
+  console.log("Stats Loading:", statsLoading);
+  console.log("Stats Data:", stats);
+  console.log("Individual values:", {
+    totalOrgs: stats?.totalOrganizations,
+    totalEmps: stats?.totalEmployees,
+    totalDeductions: stats?.totalDeductions
+  });
 
   // Fetch all organizations
   const { data: organizations = [], isLoading: orgsLoading } = useQuery<Organization[]>({
