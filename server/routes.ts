@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage, type UserContext } from "./storage";
-import { insertEmployeeSchema, insertLeaveRecordSchema, csvLeaveImportSchema, insertOrganizationConfigSchema } from "@shared/schema";
+import { insertEmployeeSchema, insertLeaveRecordSchema, csvLeaveImportSchema, insertOrganizationConfigSchema, insertInviteTokenSchema, inviteTokenRedemptionSchema } from "@shared/schema";
 import { db } from "./db";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -498,6 +498,120 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch employee summary" });
+    }
+  });
+
+  // ===== INVITE TOKEN ROUTES =====
+  
+  // Generate invite token (super admin only)
+  app.post("/api/invites", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const context = await createUserContext(req);
+      
+      // Only super admins can generate invite tokens
+      if (context.role !== 'super_admin') {
+        return res.status(403).json({ message: "Super admin access required to generate invite tokens" });
+      }
+      
+      const validated = insertInviteTokenSchema.parse({
+        ...req.body,
+        inviterUserId: context.userId
+      });
+      
+      const invite = await storage.createInviteToken(validated);
+      
+      // Return invite with generated token
+      res.status(201).json({
+        id: invite.id,
+        token: invite.token,
+        organizationName: invite.organizationName,
+        organizationSlug: invite.organizationSlug,
+        createdAt: invite.createdAt,
+        expiresAt: invite.expiresAt
+      });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: fromZodError(error).toString() });
+      }
+      console.error("Failed to create invite token:", error);
+      res.status(500).json({ message: "Failed to create invite token" });
+    }
+  });
+  
+  // List user's invite tokens (super admin only)
+  app.get("/api/invites", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const context = await createUserContext(req);
+      
+      // Only super admins can list invite tokens
+      if (context.role !== 'super_admin') {
+        return res.status(403).json({ message: "Super admin access required to view invite tokens" });
+      }
+      
+      const invites = await storage.getUserInviteTokens(context.userId);
+      res.json(invites);
+    } catch (error) {
+      console.error("Failed to fetch invite tokens:", error);
+      res.status(500).json({ message: "Failed to fetch invite tokens" });
+    }
+  });
+  
+  // Redeem invite token (authenticated users)
+  app.post("/api/invites/redeem", isAuthenticated, async (req: any, res) => {
+    try {
+      const context = await createUserContext(req);
+      const validated = inviteTokenRedemptionSchema.parse(req.body);
+      
+      const result = await storage.redeemInviteToken(validated.token, context.userId);
+      
+      if (!result) {
+        return res.status(400).json({ 
+          message: "Invalid, expired, or already used invite token" 
+        });
+      }
+      
+      res.status(201).json({
+        message: "Organization created successfully",
+        organization: result.organization,
+        membership: result.membership
+      });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: fromZodError(error).toString() });
+      }
+      console.error("Failed to redeem invite token:", error);
+      res.status(500).json({ message: "Failed to redeem invite token" });
+    }
+  });
+  
+  // Get invite token info (for invite link pages)
+  app.get("/api/invites/:token/info", async (req, res) => {
+    try {
+      const token = req.params.token;
+      const invite = await storage.getInviteToken(token);
+      
+      if (!invite) {
+        return res.status(404).json({ message: "Invite token not found" });
+      }
+      
+      if (invite.isUsed) {
+        return res.status(400).json({ message: "Invite token has already been used" });
+      }
+      
+      if (invite.expiresAt && new Date() > invite.expiresAt) {
+        return res.status(400).json({ message: "Invite token has expired" });
+      }
+      
+      // Return safe invite info (without sensitive data)
+      res.json({
+        organizationName: invite.organizationName,
+        organizationSlug: invite.organizationSlug,
+        createdAt: invite.createdAt,
+        expiresAt: invite.expiresAt
+      });
+    } catch (error) {
+      console.error("Failed to fetch invite info:", error);
+      res.status(500).json({ message: "Failed to fetch invite info" });
     }
   });
 

@@ -97,8 +97,26 @@ export type Organization = typeof organizations.$inferSelect;
 export type OrganizationUser = typeof organizationUsers.$inferSelect;
 export type Employee = typeof employees.$inferSelect;
 export type LeaveRecord = typeof leaveRecords.$inferSelect;
+export type InviteToken = typeof inviteTokens.$inferSelect;
 
 // Session storage table for authentication
+// Invite tokens table for organization invitations
+export const inviteTokens = pgTable("invite_tokens", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  token: varchar("token").notNull().unique(),
+  organizationName: varchar("organization_name").notNull(),
+  organizationSlug: varchar("organization_slug").notNull(),
+  inviterUserId: varchar("inviter_user_id").notNull().references(() => users.id),
+  isUsed: boolean("is_used").notNull().default(false),
+  usedAt: timestamp("used_at"),
+  usedByUserId: varchar("used_by_user_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  expiresAt: timestamp("expires_at"), // null means no expiration
+}, (table) => ({
+  tokenIdx: index("idx_invite_tokens_token").on(table.token),
+  slugIdx: index("idx_invite_tokens_slug").on(table.organizationSlug),
+}));
+
 export const sessions = pgTable(
   "sessions",
   {
@@ -165,6 +183,39 @@ export const insertOrganizationUserSchema = createInsertSchema(organizationUsers
 }).extend({
   role: z.enum(["org_admin", "member"]).default("member"),
 });
+
+// Invite token schemas
+export const insertInviteTokenSchema = createInsertSchema(inviteTokens).omit({
+  id: true,
+  token: true,
+  isUsed: true,
+  usedAt: true,
+  usedByUserId: true,
+  createdAt: true,
+}).extend({
+  organizationName: z.string().min(1, "Organization name is required"),
+  organizationSlug: z.string().min(1, "Organization slug is required").regex(/^[a-z0-9-]+$/, "Slug must contain only lowercase letters, numbers, and hyphens"),
+  inviterUserId: z.string().min(1, "Inviter user ID is required"),
+});
+
+export const inviteTokenRedemptionSchema = z.object({
+  token: z.string().min(1, "Invite token is required"),
+});
+
+export type InsertInviteToken = z.infer<typeof insertInviteTokenSchema>;
+export type InviteTokenRedemption = z.infer<typeof inviteTokenRedemptionSchema>;
+
+// Invite tokens relations
+export const inviteTokensRelations = relations(inviteTokens, ({ one }) => ({
+  inviter: one(users, {
+    fields: [inviteTokens.inviterUserId],
+    references: [users.id],
+  }),
+  usedBy: one(users, {
+    fields: [inviteTokens.usedByUserId],
+    references: [users.id],
+  }),
+}));
 
 // Relations
 export const organizationsRelations = relations(organizations, ({ many }) => ({

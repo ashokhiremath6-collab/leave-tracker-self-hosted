@@ -1,4 +1,5 @@
-import { users, employees, leaveRecords, organizations, organizationUsers, organizationConfig, type User, type UpsertUser, type Employee, type InsertEmployee, type LeaveRecord, type InsertLeaveRecord, type Organization, type InsertOrganization, type OrganizationUser, type InsertOrganizationUser, type OrganizationConfig, type InsertOrganizationConfig } from "@shared/schema";
+import { users, employees, leaveRecords, organizations, organizationUsers, organizationConfig, inviteTokens, type User, type UpsertUser, type Employee, type InsertEmployee, type LeaveRecord, type InsertLeaveRecord, type Organization, type InsertOrganization, type OrganizationUser, type InsertOrganizationUser, type OrganizationConfig, type InsertOrganizationConfig, type InviteToken, type InsertInviteToken } from "@shared/schema";
+import { randomBytes } from "crypto";
 import { db } from "./db";
 import { eq, and } from "drizzle-orm";
 
@@ -53,6 +54,12 @@ export interface IStorage {
     excessLeaveCases: number;
     totalDeductions: number;
   }>;
+  
+  // Invite token methods
+  createInviteToken(invite: InsertInviteToken): Promise<InviteToken>;
+  getInviteToken(token: string): Promise<InviteToken | undefined>;
+  redeemInviteToken(token: string, userId: string): Promise<{ organization: Organization; membership: OrganizationUser } | undefined>;
+  getUserInviteTokens(userId: string): Promise<InviteToken[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -403,6 +410,71 @@ export class DatabaseStorage implements IStorage {
       excessLeaveCases,
       totalDeductions
     };
+  }
+
+  // Invite token methods
+  async createInviteToken(invite: InsertInviteToken): Promise<InviteToken> {
+    // Generate a secure random token
+    const token = randomBytes(32).toString('hex');
+    
+    const [inviteToken] = await db
+      .insert(inviteTokens)
+      .values({
+        ...invite,
+        token,
+      })
+      .returning();
+
+    return inviteToken;
+  }
+
+  async getInviteToken(token: string): Promise<InviteToken | undefined> {
+    const [invite] = await db
+      .select()
+      .from(inviteTokens)
+      .where(eq(inviteTokens.token, token))
+      .limit(1);
+
+    return invite;
+  }
+
+  async redeemInviteToken(token: string, userId: string): Promise<{ organization: Organization; membership: OrganizationUser } | undefined> {
+    // Get the invite token
+    const invite = await this.getInviteToken(token);
+    if (!invite || invite.isUsed || (invite.expiresAt && new Date() > invite.expiresAt)) {
+      return undefined;
+    }
+
+    // Create the organization
+    const organization = await this.createOrganization({
+      name: invite.organizationName,
+      slug: invite.organizationSlug,
+    });
+
+    // Add user as org admin
+    const membership = await this.addUserToOrganization(userId, organization.id, 'org_admin');
+
+    // Mark token as used
+    await db
+      .update(inviteTokens)
+      .set({
+        isUsed: true,
+        usedAt: new Date(),
+        usedByUserId: userId,
+      })
+      .where(eq(inviteTokens.id, invite.id));
+
+    return { organization, membership };
+  }
+
+  async getUserInviteTokens(userId: string): Promise<InviteToken[]> {
+    const tokens = await db
+      .select()
+      .from(inviteTokens)
+      .where(eq(inviteTokens.inviterUserId, userId))
+      .orderBy(inviteTokens.createdAt);
+
+    return tokens;
   }
 
   private isDateInRange(date: string, startDate: string, endDate: string): boolean {
