@@ -1,0 +1,32 @@
+version: '3.8'
+
+services:
+  leave-tracker:
+    build: .
+    ports:
+      - "5000:5000"
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://postgres:password@postgres:5432/leavetracker
+      - SESSION_SECRET=your-super-secret-session-key-change-this-in-production
+      - REPL_ID=your-repl-id-here
+      - ISSUER_URL=https://replit.com/oidc
+      - REPLIT_DOMAINS=localhost:5000,your-domain.com
+    depends_on:
+      - postgres
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:15
+    environment:
+      - POSTGRES_DB=leavetracker
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    restart: unless-stopped
+
+volumes:
+  postgres_data:

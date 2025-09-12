@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -10,18 +11,28 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { 
   Home,
   Users,
   User,
   LogOut,
   Settings,
-  BarChart
+  BarChart,
+  Menu
 } from "lucide-react";
+import OrganizationSwitcher from "@/components/OrganizationSwitcher";
 
 export default function Navigation() {
   const { user, isAuthenticated, isAdmin, isSuperAdmin, isOrgAdmin } = useAuth();
   const [location] = useLocation();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   if (!isAuthenticated) {
     return null;
@@ -41,7 +52,10 @@ export default function Navigation() {
               Leave Tracker
             </Link>
             
-            {/* Navigation Links */}
+            {/* Organization Switcher for Super Admins */}
+            {isSuperAdmin && <OrganizationSwitcher />}
+            
+            {/* Desktop Navigation Links */}
             <div className="hidden md:flex space-x-4">
               {isAdmin ? (
                 <>
@@ -82,6 +96,69 @@ export default function Navigation() {
                 </Button>
               )}
             </div>
+            
+            {/* Mobile Navigation Menu */}
+            <div className="md:hidden">
+              <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+                <SheetTrigger asChild>
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    data-testid="mobile-menu-trigger"
+                  >
+                    <Menu className="h-5 w-5" />
+                  </Button>
+                </SheetTrigger>
+                <SheetContent side="right" className="w-64">
+                  <SheetHeader>
+                    <SheetTitle>Navigation</SheetTitle>
+                  </SheetHeader>
+                  <div className="mt-6 space-y-2">
+                    {isAdmin ? (
+                      <>
+                        <Button
+                          variant={location === "/" ? "default" : "ghost"}
+                          className="w-full justify-start"
+                          asChild
+                          onClick={() => setMobileMenuOpen(false)}
+                          data-testid="mobile-nav-dashboard"
+                        >
+                          <Link href="/">
+                            <BarChart className="h-4 w-4 mr-2" />
+                            Dashboard
+                          </Link>
+                        </Button>
+                        <Button
+                          variant={location.startsWith("/admin/employees") ? "default" : "ghost"}
+                          className="w-full justify-start"
+                          asChild
+                          onClick={() => setMobileMenuOpen(false)}
+                          data-testid="mobile-nav-employees"
+                        >
+                          <Link href="/admin/employees">
+                            <Users className="h-4 w-4 mr-2" />
+                            Employees
+                          </Link>
+                        </Button>
+                      </>
+                    ) : (
+                      <Button
+                        variant={location === "/" ? "default" : "ghost"}
+                        className="w-full justify-start"
+                        asChild
+                        onClick={() => setMobileMenuOpen(false)}
+                        data-testid="mobile-nav-my-profile"
+                      >
+                        <Link href="/">
+                          <User className="h-4 w-4 mr-2" />
+                          My Profile
+                        </Link>
+                      </Button>
+                    )}
+                  </div>
+                </SheetContent>
+              </Sheet>
+            </div>
           </div>
 
           {/* User Menu */}
@@ -112,7 +189,7 @@ export default function Navigation() {
                   </p>
                   {isOrgAdmin && (
                     <p className="text-xs leading-none text-muted-foreground font-mono">
-                      {user?.organizationId ? "Org-specific access" : ""}
+                      Organization Admin Access
                     </p>
                   )}
                 </div>
