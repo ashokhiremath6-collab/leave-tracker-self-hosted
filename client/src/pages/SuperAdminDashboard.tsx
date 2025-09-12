@@ -85,7 +85,7 @@ export default function SuperAdminDashboard() {
     enabled: isSuperAdmin,
     staleTime: 0, // Always refetch to ensure fresh data
   });
-  
+
 
   // Fetch all organizations
   const { data: organizations = [], isLoading: orgsLoading } = useQuery<Organization[]>({
@@ -233,7 +233,7 @@ export default function SuperAdminDashboard() {
                   <div>
                     <p className="text-sm font-medium text-muted-foreground">Total Organizations</p>
                     <p className="text-3xl font-bold text-foreground" data-testid="stat-total-organizations">
-                      {statsLoading ? "..." : stats?.totalOrganizations !== undefined ? stats.totalOrganizations : "N/A"}
+                      {stats?.totalOrganizations ?? 0}
                     </p>
                   </div>
                   <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center">
@@ -249,7 +249,7 @@ export default function SuperAdminDashboard() {
                   <div>
                     <p className="text-sm font-medium text-muted-foreground">Total Employees</p>
                     <p className="text-3xl font-bold text-foreground" data-testid="stat-total-employees">
-                      {statsLoading ? "..." : stats?.totalEmployees !== undefined ? stats.totalEmployees : "N/A"}
+                      {stats?.totalEmployees ?? 0}
                     </p>
                   </div>
                   <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
@@ -265,7 +265,7 @@ export default function SuperAdminDashboard() {
                   <div>
                     <p className="text-sm font-medium text-muted-foreground">On Leave Today</p>
                     <p className="text-3xl font-bold text-foreground" data-testid="stat-on-leave-today">
-                      {statsLoading ? "..." : stats?.totalOnLeave !== undefined ? stats.totalOnLeave : "N/A"}
+                      {stats?.totalOnLeave ?? 0}
                     </p>
                   </div>
                   <div className="w-12 h-12 bg-amber-100 rounded-lg flex items-center justify-center">
@@ -281,7 +281,7 @@ export default function SuperAdminDashboard() {
                   <div>
                     <p className="text-sm font-medium text-muted-foreground">Total Deductions</p>
                     <p className="text-3xl font-bold text-destructive" data-testid="stat-total-deductions">
-                      {statsLoading ? "..." : stats?.totalDeductions !== undefined ? formatCurrency(stats.totalDeductions) : "N/A"}
+                      {formatCurrency(stats?.totalDeductions ?? 0)}
                     </p>
                   </div>
                   <div className="w-12 h-12 bg-red-100 rounded-lg flex items-center justify-center">
