@@ -1,23 +1,14 @@
 import { Switch, Route } from "wouter";
 import { queryClient } from "./lib/queryClient";
-import { QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/useAuth";
-import { OrganizationProvider } from "./contexts/OrganizationContext";
 import Navigation from "@/components/Navigation";
-import { DebugBanner } from "@/components/DebugBanner";
 import Dashboard from "@/pages/dashboard";
 import EmployeePage from "@/pages/employee";
-import EmployeeProfile from "@/pages/EmployeeProfile";
-import AdminEmployeeList from "@/pages/AdminEmployeeList";
-import AdminEmployeeDetail from "@/pages/AdminEmployeeDetail";
-import AdminProfile from "@/pages/AdminProfile";
 import AddEmployee from "@/pages/AddEmployee";
 import EditEmployee from "@/pages/EditEmployee";
-import SuperAdminDashboard from "@/pages/SuperAdminDashboard";
-import Setup from "@/pages/setup";
-import Invite from "@/pages/Invite";
 import NotFound from "@/pages/not-found";
 
 function Landing() {
@@ -29,6 +20,7 @@ function Landing() {
         <button
           onClick={() => (window.location.href = "/api/login")}
           className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-6 rounded-lg transition-colors"
+          data-testid="button-login"
         >
           Login with Replit
         </button>
@@ -38,15 +30,9 @@ function Landing() {
 }
 
 function Router() {
-  const { isAuthenticated, isLoading, isAdmin, isSuperAdmin } = useAuth();
-  
-  // Check if system needs initialization
-  const { data: initStatus, isLoading: initLoading } = useQuery({
-    queryKey: ["/api/init/status"],
-    retry: false,
-  });
+  const { isAuthenticated, isLoading } = useAuth();
 
-  if (isLoading || initLoading) {
+  if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="animate-pulse text-center">
@@ -57,71 +43,32 @@ function Router() {
     );
   }
 
-  // Handle invite route before authentication checks (available to all users)
+  if (!isAuthenticated) {
+    return <Landing />;
+  }
+
+  // Authenticated user routes
   return (
-    <Switch>
-      <Route path="/invite/:token" component={Invite} />
-      {(() => {
-        // If system needs initialization, show setup page
-        if ((initStatus as any)?.needsInitialization) {
-          return <Setup />;
-        }
-
-        if (!isAuthenticated) {
-          return <Landing />;
-        }
-
-        // Authenticated user routes with navigation
-        return (
-          <div className="min-h-screen bg-background">
-            <DebugBanner />
-            <Navigation />
-            <Switch>
-              {isSuperAdmin ? (
-                <>
-                  <Route path="/" component={SuperAdminDashboard} />
-                  <Route path="/super-admin" component={SuperAdminDashboard} />
-                  <Route path="/admin/employees" component={AdminEmployeeList} />
-                  <Route path="/admin/employees/new" component={AddEmployee} />
-                  <Route path="/admin/employees/:id/edit" component={EditEmployee} />
-                  <Route path="/admin/employees/:id" component={AdminEmployeeDetail} />
-                  <Route path="/admin/profile" component={AdminProfile} />
-                  <Route path="/employee/:id" component={EmployeePage} />
-                </>
-              ) : isAdmin ? (
-                <>
-                  <Route path="/" component={Dashboard} />
-                  <Route path="/admin/employees" component={AdminEmployeeList} />
-                  <Route path="/admin/employees/new" component={AddEmployee} />
-                  <Route path="/admin/employees/:id/edit" component={EditEmployee} />
-                  <Route path="/admin/employees/:id" component={AdminEmployeeDetail} />
-                  <Route path="/admin/profile" component={AdminProfile} />
-                  <Route path="/employee/:id" component={EmployeePage} />
-                </>
-              ) : (
-                <>
-                  <Route path="/" component={EmployeeProfile} />
-                </>
-              )}
-              <Route component={NotFound} />
-            </Switch>
-          </div>
-        );
-      })()}
-    </Switch>
+    <div className="min-h-screen bg-background">
+      <Navigation />
+      <Switch>
+        <Route path="/" component={Dashboard} />
+        <Route path="/employees/new" component={AddEmployee} />
+        <Route path="/employees/:id/edit" component={EditEmployee} />
+        <Route path="/employees/:id" component={EmployeePage} />
+        <Route component={NotFound} />
+      </Switch>
+    </div>
   );
-
 }
 
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <OrganizationProvider>
-        <TooltipProvider>
-          <Toaster />
-          <Router />
-        </TooltipProvider>
-      </OrganizationProvider>
+      <TooltipProvider>
+        <Toaster />
+        <Router />
+      </TooltipProvider>
     </QueryClientProvider>
   );
 }
