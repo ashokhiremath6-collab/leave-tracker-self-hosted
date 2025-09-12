@@ -27,7 +27,6 @@ import {
   BarChart,
   Menu
 } from "lucide-react";
-import OrganizationSwitcher from "@/components/OrganizationSwitcher";
 
 export default function Navigation() {
   const { user, isAuthenticated, isAdmin, isSuperAdmin, isOrgAdmin } = useAuth();
@@ -52,8 +51,6 @@ export default function Navigation() {
               Leave Tracker
             </Link>
             
-            {/* Organization Switcher for Super Admins */}
-            {isSuperAdmin && <OrganizationSwitcher />}
             
             {/* Desktop Navigation Links */}
             <div className="hidden md:flex space-x-4">
@@ -167,7 +164,7 @@ export default function Navigation() {
               <Button variant="ghost" className="relative h-8 w-8 rounded-full" data-testid="user-menu-trigger">
                 <Avatar className="h-8 w-8">
                   <AvatarFallback>
-                    {user?.firstName?.[0] || user?.email?.[0] || "U"}
+                    {user?.name?.[0] || user?.email?.[0] || "U"}
                   </AvatarFallback>
                 </Avatar>
               </Button>
@@ -176,10 +173,7 @@ export default function Navigation() {
               <DropdownMenuLabel className="font-normal">
                 <div className="flex flex-col space-y-1">
                   <p className="text-sm font-medium leading-none" data-testid="user-menu-name">
-                    {user?.firstName && user?.lastName 
-                      ? `${user.firstName} ${user.lastName}`
-                      : user?.email
-                    }
+                    {user?.name || user?.email}
                   </p>
                   <p className="text-xs leading-none text-muted-foreground" data-testid="user-menu-email">
                     {user?.email}

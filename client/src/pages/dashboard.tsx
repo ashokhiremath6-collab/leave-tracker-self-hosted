@@ -9,19 +9,15 @@ import EmployeeTabs from "@/components/employee-tabs";
 import EmployeeDetail from "@/components/employee-detail";
 import AddEmployeeModal from "@/components/add-employee-modal";
 import CSVImportModal from "@/components/csv-import-modal";
-import { useOrganization, useOrgScopedApi } from "@/contexts/OrganizationContext";
 import type { Employee } from "@shared/schema";
 
 export default function Dashboard() {
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>("");
   const [showAddEmployee, setShowAddEmployee] = useState(false);
   const [showCSVImport, setShowCSVImport] = useState(false);
-  const { currentOrganization } = useOrganization();
-  const { getEndpoint } = useOrgScopedApi();
 
   const { data: employees = [] } = useQuery<Employee[]>({
-    queryKey: ["/api/employees", currentOrganization?.id],
-    queryFn: () => fetch(getEndpoint("/api/employees")).then(res => res.json()),
+    queryKey: ["/api/employees"],
   });
 
   // Auto-select first employee if none selected
