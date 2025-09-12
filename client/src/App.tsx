@@ -13,6 +13,7 @@ import AdminEmployeeDetail from "@/pages/AdminEmployeeDetail";
 import AdminProfile from "@/pages/AdminProfile";
 import AddEmployee from "@/pages/AddEmployee";
 import EditEmployee from "@/pages/EditEmployee";
+import SuperAdminDashboard from "@/pages/SuperAdminDashboard";
 import Setup from "@/pages/setup";
 import NotFound from "@/pages/not-found";
 
@@ -34,7 +35,7 @@ function Landing() {
 }
 
 function Router() {
-  const { isAuthenticated, isLoading, isAdmin } = useAuth();
+  const { isAuthenticated, isLoading, isAdmin, isSuperAdmin } = useAuth();
   
   // Check if system needs initialization
   const { data: initStatus, isLoading: initLoading } = useQuery({
@@ -66,7 +67,18 @@ function Router() {
     <div className="min-h-screen bg-background">
       <Navigation />
       <Switch>
-        {isAdmin ? (
+        {isSuperAdmin ? (
+          <>
+            <Route path="/" component={SuperAdminDashboard} />
+            <Route path="/super-admin" component={SuperAdminDashboard} />
+            <Route path="/admin/employees" component={AdminEmployeeList} />
+            <Route path="/admin/employees/new" component={AddEmployee} />
+            <Route path="/admin/employees/:id/edit" component={EditEmployee} />
+            <Route path="/admin/employees/:id" component={AdminEmployeeDetail} />
+            <Route path="/admin/profile" component={AdminProfile} />
+            <Route path="/employee/:id" component={EmployeePage} />
+          </>
+        ) : isAdmin ? (
           <>
             <Route path="/" component={Dashboard} />
             <Route path="/admin/employees" component={AdminEmployeeList} />

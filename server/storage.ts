@@ -25,6 +25,7 @@ export interface IStorage {
   
   // Organization and membership methods
   getUserOrganizations(userId: string): Promise<Array<{ id: string; name: string; role: string }>>;
+  getAllOrganizations(): Promise<Organization[]>;
   getOrganizationByName(name: string): Promise<Organization | undefined>;
   createOrganization(organization: InsertOrganization): Promise<Organization>;
   addUserToOrganization(userId: string, organizationId: string, role: string): Promise<OrganizationUser>;
@@ -128,6 +129,15 @@ export class DatabaseStorage implements IStorage {
       .where(eq(organizationUsers.userId, userId));
     
     return result;
+  }
+
+  async getAllOrganizations(): Promise<Organization[]> {
+    const allOrganizations = await db
+      .select()
+      .from(organizations)
+      .orderBy(organizations.createdAt);
+    
+    return allOrganizations;
   }
 
   async getOrganizationByName(name: string): Promise<Organization | undefined> {

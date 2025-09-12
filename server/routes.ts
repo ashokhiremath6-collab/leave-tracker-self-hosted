@@ -616,6 +616,93 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ===== SUPER ADMIN ROUTES =====
+  
+  // Get super admin statistics (cross-organization)
+  app.get("/api/super-admin/stats", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const context = await createUserContext(req);
+      
+      // Only super admins can access cross-organization stats
+      if (context.role !== 'super_admin') {
+        return res.status(403).json({ message: "Super admin access required" });
+      }
+      
+      // Get all organizations
+      const organizations = await storage.getAllOrganizations();
+      
+      // Get aggregated stats across all organizations
+      let totalEmployees = 0;
+      let totalOnLeave = 0;
+      let totalDeductions = 0;
+      
+      for (const org of organizations) {
+        // Create org context for super admin
+        const orgContext = {
+          ...context,
+          organizationId: org.id,
+          organizationRole: undefined
+        };
+        
+        const orgStats = await storage.getDashboardStats(orgContext);
+        totalEmployees += orgStats.totalEmployees;
+        totalOnLeave += orgStats.onLeaveToday;
+        totalDeductions += orgStats.totalDeductions;
+      }
+      
+      res.json({
+        totalOrganizations: organizations.length,
+        totalEmployees,
+        totalOnLeave,
+        totalDeductions
+      });
+    } catch (error) {
+      console.error("Failed to fetch super admin stats:", error);
+      res.status(500).json({ message: "Failed to fetch super admin stats" });
+    }
+  });
+  
+  // Get all organizations with employee counts (super admin only)
+  app.get("/api/super-admin/organizations", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const context = await createUserContext(req);
+      
+      // Only super admins can access all organizations
+      if (context.role !== 'super_admin') {
+        return res.status(403).json({ message: "Super admin access required" });
+      }
+      
+      // Get all organizations
+      const organizations = await storage.getAllOrganizations();
+      
+      // Enhance with employee counts and stats
+      const organizationsWithStats = await Promise.all(
+        organizations.map(async (org) => {
+          // Create org context for super admin  
+          const orgContext = {
+            ...context,
+            organizationId: org.id,
+            organizationRole: undefined
+          };
+          
+          const employees = await storage.getAllEmployees(orgContext);
+          const orgStats = await storage.getDashboardStats(orgContext);
+          
+          return {
+            ...org,
+            employeeCount: employees.length,
+            onLeaveToday: orgStats.onLeaveToday
+          };
+        })
+      );
+      
+      res.json(organizationsWithStats);
+    } catch (error) {
+      console.error("Failed to fetch organizations:", error);
+      res.status(500).json({ message: "Failed to fetch organizations" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
