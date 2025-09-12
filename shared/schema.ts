@@ -96,6 +96,7 @@ export type CSVLeaveImport = z.infer<typeof csvLeaveImportSchema>;
 export type Organization = typeof organizations.$inferSelect;
 export type OrganizationUser = typeof organizationUsers.$inferSelect;
 export type Employee = typeof employees.$inferSelect;
+export type EmployeeWithOrganization = Employee & { organizationName?: string };
 export type LeaveRecord = typeof leaveRecords.$inferSelect;
 export type InviteToken = typeof inviteTokens.$inferSelect;
 

@@ -18,6 +18,5 @@ export function useAuth() {
     isAdmin,
     isSuperAdmin,
     isOrgAdmin,
-    organizationId: user?.organizationId,
   };
 }

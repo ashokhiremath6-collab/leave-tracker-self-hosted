@@ -18,6 +18,7 @@ import {
   Settings,
   BarChart
 } from "lucide-react";
+import OrganizationSwitcher from "@/components/OrganizationSwitcher";
 
 export default function Navigation() {
   const { user, isAuthenticated, isAdmin, isSuperAdmin, isOrgAdmin } = useAuth();
@@ -40,6 +41,9 @@ export default function Navigation() {
             <Link href="/" className="text-xl font-bold" data-testid="nav-brand">
               Leave Tracker
             </Link>
+            
+            {/* Organization Switcher for Super Admins */}
+            {isSuperAdmin && <OrganizationSwitcher />}
             
             {/* Navigation Links */}
             <div className="hidden md:flex space-x-4">
@@ -112,7 +116,7 @@ export default function Navigation() {
                   </p>
                   {isOrgAdmin && (
                     <p className="text-xs leading-none text-muted-foreground font-mono">
-                      {user?.organizationId ? "Org-specific access" : ""}
+                      Organization Admin Access
                     </p>
                   )}
                 </div>

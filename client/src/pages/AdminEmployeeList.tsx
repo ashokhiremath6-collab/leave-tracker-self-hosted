@@ -19,17 +19,21 @@ import {
   Banknote
 } from "lucide-react";
 import { isUnauthorizedError } from "@/lib/authUtils";
+import { useOrganization, useOrgScopedApi } from "@/contexts/OrganizationContext";
 import type { EmployeeWithOrganization } from "@shared/schema";
 
 export default function AdminEmployeeList() {
   const { toast } = useToast();
   const { user, isAuthenticated, isLoading, isAdmin } = useAuth();
+  const { currentOrganization } = useOrganization();
+  const { getEndpoint } = useOrgScopedApi();
   const [searchTerm, setSearchTerm] = useState("");
   const [filteredEmployees, setFilteredEmployees] = useState<EmployeeWithOrganization[]>([]);
 
   // Fetch all employees (admin only)
   const { data: employees = [], isLoading: employeesLoading } = useQuery<EmployeeWithOrganization[]>({
-    queryKey: ["/api/employees"],
+    queryKey: ["/api/employees", currentOrganization?.id],
+    queryFn: () => fetch(getEndpoint("/api/employees")).then(res => res.json()),
     enabled: isAuthenticated && isAdmin,
   });
 
@@ -69,7 +73,7 @@ export default function AdminEmployeeList() {
       }, 500);
       return;
     }
-  }, [isAuthenticated, isLoading, isAdmin, toast]);
+  }, [isAuthenticated, isLoading, isAdmin]);
 
   if (isLoading || employeesLoading) {
     return (
@@ -212,7 +216,7 @@ export default function AdminEmployeeList() {
                   <div className="flex items-center gap-4">
                     <Avatar data-testid={`avatar-${employee.id}`}>
                       <AvatarFallback>
-                        {employee.name.split(' ').map(n => n[0]).join('').toUpperCase()}
+                        {employee.name.split(' ').map((n: string) => n[0]).join('').toUpperCase()}
                       </AvatarFallback>
                     </Avatar>
                     
