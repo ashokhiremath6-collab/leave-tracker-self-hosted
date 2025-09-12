@@ -82,7 +82,7 @@ export default function SuperAdminDashboard() {
   const { data: stats, isLoading: statsLoading, refetch: refetchStats, error: statsError } = useQuery({
     queryKey: ["/api/super-admin/stats"],
     queryFn: getQueryFn({ on401: "throw" }),
-    select: (json: any): SuperAdminStats => json?.data ?? json,
+    select: (json: any): SuperAdminStats => json, // Data is already in correct format
     enabled: isSuperAdmin,
     staleTime: 0, // Always refetch to ensure fresh data
     refetchOnMount: true,
