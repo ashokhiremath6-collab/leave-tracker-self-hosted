@@ -79,7 +79,7 @@ async function upsertUser(
     firstName: claims["first_name"],
     lastName: claims["last_name"],
     profileImageUrl: claims["profile_image_url"],
-    role: existingUser?.role || "employee", // Preserve existing role or default to employee
+    role: existingUser?.role || "user", // Preserve existing role or default to user
   });
 }
 
@@ -180,8 +180,33 @@ export const isAdmin: RequestHandler = async (req, res, next) => {
   }
 
   const dbUser = await storage.getUser(user.claims.sub);
-  if (!dbUser || dbUser.role !== "admin") {
+  if (!dbUser || (dbUser.role !== "super_admin" && dbUser.role !== "admin")) {
     return res.status(403).json({ message: "Admin access required" });
+  }
+
+  next();
+};
+
+// Organization admin middleware - requires org_admin role within an organization
+export const isOrgAdmin: RequestHandler = async (req, res, next) => {
+  const user = req.user as any;
+  if (!user?.claims?.sub) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+
+  const dbUser = await storage.getUser(user.claims.sub);
+  if (!dbUser) {
+    return res.status(401).json({ message: "User not found" });
+  }
+
+  // Get user's organization memberships
+  const userOrgs = await storage.getUserOrganizations(user.claims.sub);
+  
+  // Check if user has org_admin role in any organization
+  const hasOrgAdminRole = userOrgs.some(org => org.role === 'org_admin');
+  
+  if (!hasOrgAdminRole) {
+    return res.status(403).json({ message: "Organization admin access required" });
   }
 
   next();

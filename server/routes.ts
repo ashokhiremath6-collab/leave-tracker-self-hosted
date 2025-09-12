@@ -1,6 +1,6 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import { storage } from "./storage";
+import { storage, type UserContext } from "./storage";
 import { insertEmployeeSchema, insertLeaveRecordSchema, csvLeaveImportSchema, insertOrganizationConfigSchema } from "@shared/schema";
 import { db } from "./db";
 import { eq } from "drizzle-orm";
@@ -9,9 +9,55 @@ import { fromZodError } from "zod-validation-error";
 import multer from "multer";
 import { parse as parseCSV } from "csv-parse/sync";
 import { calculateLeaveDays, parseDate, formatDate } from "./lib/date-utils";
-import { setupAuth, isAuthenticated, isAdmin } from "./replitAuth";
+import { setupAuth, isAuthenticated, isAdmin, isOrgAdmin } from "./replitAuth";
 
 const upload = multer({ storage: multer.memoryStorage() });
+
+// Helper function to create UserContext from authenticated request
+async function createUserContext(req: any, organizationId?: string): Promise<UserContext> {
+  try {
+    const userId = req.user.claims.sub;
+    const user = await storage.getUser(userId);
+    
+    if (!user) {
+      throw new Error('User not found');
+    }
+    
+    let context: UserContext = {
+      userId: user.id,
+      role: user.role as 'super_admin' | 'user',
+    };
+    
+    // If organizationId provided, get the user's role in that organization
+    if (organizationId) {
+      const userOrgs = await storage.getUserOrganizations(userId);
+      const orgMembership = userOrgs.find(org => org.id === organizationId);
+      
+      if (!orgMembership && user.role !== 'super_admin') {
+        throw new Error('User is not a member of this organization');
+      }
+      
+      context.organizationId = organizationId;
+      context.organizationRole = orgMembership?.role as 'org_admin' | 'member';
+    } else if (user.role !== 'super_admin') {
+      // For non-super admins, default to their first organization
+      const userOrgs = await storage.getUserOrganizations(userId);
+      if (userOrgs.length === 0) {
+        console.warn(`User ${userId} has no organization memberships, creating temporary context`);
+        // For now, return a basic context - this should be handled by invite system later
+        return context;
+      }
+      
+      context.organizationId = userOrgs[0].id;
+      context.organizationRole = userOrgs[0].role as 'org_admin' | 'member';
+    }
+    
+    return context;
+  } catch (error) {
+    console.error('Error creating user context:', error);
+    throw error;
+  }
+}
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -64,9 +110,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Dashboard stats (admin only)
   app.get("/api/dashboard/stats", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
-      const stats = await storage.getDashboardStats();
+      const context = await createUserContext(req);
+      const stats = await storage.getDashboardStats(context);
       res.json(stats);
     } catch (error) {
+      console.error('Dashboard stats error:', error);
       res.status(500).json({ message: "Failed to fetch dashboard stats" });
     }
   });
@@ -74,8 +122,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get current user's employee profile (for regular employees)
   app.get("/api/profile/employee", isAuthenticated, async (req: any, res) => {
     try {
+      const context = await createUserContext(req);
       const userEmail = req.user.claims.email;
-      const employee = await storage.getEmployeeByEmail(userEmail);
+      const employee = await storage.getEmployeeByEmail(userEmail, context);
       
       if (!employee) {
         return res.status(404).json({ message: "No employee record found for your account" });
@@ -96,7 +145,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Create default config if none exists
       if (!config) {
         config = await storage.createOrganizationConfig({
-          organizationName: "My Organization",
+          name: "My Organization",
+          slug: "my-organization",
           annualLeaveLimit: 30,
           workingDaysPerMonth: 26,
           timezone: "Asia/Kolkata",
@@ -134,49 +184,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Employee routes (admin only for all employees)
   app.get("/api/employees", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
-      const employees = await storage.getAllEmployees();
+      const context = await createUserContext(req);
+      const employees = await storage.getAllEmployees(context);
       res.json(employees);
     } catch (error) {
+      console.error('Employees fetch error:', error);
       res.status(500).json({ message: "Failed to fetch employees" });
     }
   });
 
   app.get("/api/employees/:id", isAuthenticated, async (req: any, res) => {
     try {
-      const employee = await storage.getEmployee(req.params.id);
+      const context = await createUserContext(req);
+      const employee = await storage.getEmployee(req.params.id, context);
       if (!employee) {
         return res.status(404).json({ message: "Employee not found" });
       }
       res.json(employee);
     } catch (error) {
+      console.error('Employee fetch error:', error);
       res.status(500).json({ message: "Failed to fetch employee" });
     }
   });
 
-  app.post("/api/employees", isAuthenticated, isAdmin, async (req: any, res) => {
+  app.post("/api/employees", isAuthenticated, isOrgAdmin, async (req: any, res) => {
     try {
+      const context = await createUserContext(req);
       const validated = insertEmployeeSchema.parse(req.body);
       
-      // Check if email already exists
-      const existing = await storage.getEmployeeByEmail(validated.email);
+      // Check if email already exists in the organization
+      const existing = await storage.getEmployeeByEmail(validated.email, context);
       if (existing) {
         return res.status(400).json({ message: "Employee with this email already exists" });
       }
       
-      const employee = await storage.createEmployee(validated);
+      const employee = await storage.createEmployee(validated, context);
       res.status(201).json(employee);
     } catch (error) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: fromZodError(error).toString() });
       }
+      console.error('Employee creation error:', error);
       res.status(500).json({ message: "Failed to create employee" });
     }
   });
 
-  app.put("/api/employees/:id", isAuthenticated, isAdmin, async (req, res) => {
+  app.put("/api/employees/:id", isAuthenticated, isOrgAdmin, async (req: any, res) => {
     try {
+      const context = await createUserContext(req);
       const validated = insertEmployeeSchema.partial().parse(req.body);
-      const employee = await storage.updateEmployee(req.params.id, validated);
+      const employee = await storage.updateEmployee(req.params.id, validated, context);
       
       if (!employee) {
         return res.status(404).json({ message: "Employee not found" });
@@ -187,6 +244,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: fromZodError(error).toString() });
       }
+      console.error('Employee update error:', error);
       res.status(500).json({ message: "Failed to update employee" });
     }
   });
@@ -194,33 +252,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Leave record routes
   app.get("/api/employees/:employeeId/leaves", isAuthenticated, async (req: any, res) => {
     try {
-      const user = await storage.getUser(req.user.claims.sub);
+      const context = await createUserContext(req);
       const requestedEmployeeId = req.params.employeeId;
       
       // Check if user can access this employee's leave data
-      if (user?.role !== 'admin') {
+      if (context.role !== 'super_admin' && context.organizationRole !== 'org_admin') {
         // Regular employee - can only see their own data
         const userEmail = req.user.claims.email;
-        const employee = await storage.getEmployeeByEmail(userEmail);
+        const employee = await storage.getEmployeeByEmail(userEmail, context);
         if (!employee || employee.id !== requestedEmployeeId) {
           return res.status(403).json({ message: "Access denied. You can only view your own leave records" });
         }
       }
       
       const year = req.query.year ? parseInt(req.query.year as string) : undefined;
-      const leaves = await storage.getLeaveRecordsByEmployee(requestedEmployeeId, year);
+      const leaves = await storage.getLeaveRecordsByEmployee(requestedEmployeeId, context, year);
       res.json(leaves);
     } catch (error) {
+      console.error('Leave records fetch error:', error);
       res.status(500).json({ message: "Failed to fetch leave records" });
     }
   });
 
-  app.post("/api/employees/:employeeId/leaves", isAuthenticated, isAdmin, async (req, res) => {
+  app.post("/api/employees/:employeeId/leaves", isAuthenticated, isOrgAdmin, async (req: any, res) => {
     try {
+      const context = await createUserContext(req);
       const employeeId = req.params.employeeId;
       
       // Verify employee exists
-      const employee = await storage.getEmployee(employeeId);
+      const employee = await storage.getEmployee(employeeId, context);
       if (!employee) {
         return res.status(404).json({ message: "Employee not found" });
       }
@@ -248,7 +308,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       };
 
       const validated = insertLeaveRecordSchema.parse(leaveData);
-      const leave = await storage.createLeaveRecord(validated);
+      const leave = await storage.createLeaveRecord(validated, context);
       res.status(201).json(leave);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -258,9 +318,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/leaves/:id", isAuthenticated, isAdmin, async (req, res) => {
+  app.put("/api/leaves/:id", isAuthenticated, isOrgAdmin, async (req: any, res) => {
     try {
-      const existing = await storage.getLeaveRecord(req.params.id);
+      const context = await createUserContext(req);
+      const existing = await storage.getLeaveRecord(req.params.id, context);
       if (!existing) {
         return res.status(404).json({ message: "Leave record not found" });
       }
@@ -288,7 +349,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const validated = insertLeaveRecordSchema.partial().parse(updateData);
-      const leave = await storage.updateLeaveRecord(req.params.id, validated);
+      const leave = await storage.updateLeaveRecord(req.params.id, validated, context);
       res.json(leave);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -298,9 +359,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/leaves/:id", isAuthenticated, isAdmin, async (req, res) => {
+  app.delete("/api/leaves/:id", isAuthenticated, isOrgAdmin, async (req: any, res) => {
     try {
-      const success = await storage.deleteLeaveRecord(req.params.id);
+      const context = await createUserContext(req);
+      const success = await storage.deleteLeaveRecord(req.params.id, context);
       if (!success) {
         return res.status(404).json({ message: "Leave record not found" });
       }
@@ -311,8 +373,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // CSV Import route
-  app.post("/api/import/csv", isAuthenticated, isAdmin, upload.single('csvFile'), async (req, res) => {
+  app.post("/api/import/csv", isAuthenticated, isOrgAdmin, upload.single('csvFile'), async (req: any, res) => {
     try {
+      const context = await createUserContext(req);
       if (!req.file) {
         return res.status(400).json({ message: "No CSV file uploaded" });
       }
@@ -339,7 +402,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const validated = csvLeaveImportSchema.parse(record);
           
           // Find employee by name
-          const employees = await storage.getAllEmployees();
+          const employees = await storage.getAllEmployees(context);
           const employee = employees.find(emp => 
             emp.name.toLowerCase() === validated.employeeName.toLowerCase()
           );
@@ -380,7 +443,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             reason: validated.reason || null,
           };
 
-          await storage.createLeaveRecord(leaveRecord);
+          await storage.createLeaveRecord(leaveRecord, context);
           results.successful++;
           
         } catch (error) {
@@ -398,26 +461,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Employee summary with leave calculations
   app.get("/api/employees/:employeeId/summary", isAuthenticated, async (req: any, res) => {
     try {
-      const user = await storage.getUser(req.user.claims.sub);
+      const context = await createUserContext(req);
       const requestedEmployeeId = req.params.employeeId;
       
       // Check if user can access this employee's summary (contains salary info)
-      if (user?.role !== 'admin') {
+      if (context.role !== 'super_admin' && context.organizationRole !== 'org_admin') {
         // Regular employee - can only see their own summary
         const userEmail = req.user.claims.email;
-        const userEmployee = await storage.getEmployeeByEmail(userEmail);
+        const userEmployee = await storage.getEmployeeByEmail(userEmail, context);
         if (!userEmployee || userEmployee.id !== requestedEmployeeId) {
           return res.status(403).json({ message: "Access denied. You can only view your own summary" });
         }
       }
       
-      const employee = await storage.getEmployee(requestedEmployeeId);
+      const employee = await storage.getEmployee(requestedEmployeeId, context);
       if (!employee) {
         return res.status(404).json({ message: "Employee not found" });
       }
 
       const currentYear = new Date().getFullYear();
-      const currentYearLeaves = await storage.getLeaveRecordsByEmployee(employee.id, currentYear);
+      const currentYearLeaves = await storage.getLeaveRecordsByEmployee(employee.id, context, currentYear);
       
       const totalDaysUsed = currentYearLeaves.reduce((sum, leave) => sum + leave.daysCount, 0);
       const excessDays = Math.max(0, totalDaysUsed - 30);
