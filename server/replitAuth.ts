@@ -79,7 +79,7 @@ async function upsertUser(
     firstName: claims["first_name"],
     lastName: claims["last_name"],
     profileImageUrl: claims["profile_image_url"],
-    role: existingUser?.role || "user", // Preserve existing role or default to user
+    role: existingUser?.role || "employee", // Preserve existing role or default to employee
   });
 }
 
@@ -180,15 +180,28 @@ export const isAdmin: RequestHandler = async (req, res, next) => {
   }
 
   const dbUser = await storage.getUser(user.claims.sub);
-  if (!dbUser || dbUser.role !== "super_admin") {
+  if (!dbUser || !["super_admin", "org_admin", "admin"].includes(dbUser.role)) {
     return res.status(403).json({ message: "Admin access required" });
   }
 
   next();
 };
 
-// Organization admin middleware - requires org_admin role within an organization
-export const isOrgAdmin: RequestHandler = async (req, res, next) => {
+export const isSuperAdmin: RequestHandler = async (req, res, next) => {
+  const user = req.user as any;
+  if (!user?.claims?.sub) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+
+  const dbUser = await storage.getUser(user.claims.sub);
+  if (!dbUser || dbUser.role !== "super_admin") {
+    return res.status(403).json({ message: "Super admin access required" });
+  }
+
+  next();
+};
+
+export const canAccessOrganization: RequestHandler = async (req, res, next) => {
   const user = req.user as any;
   if (!user?.claims?.sub) {
     return res.status(401).json({ message: "Unauthorized" });
@@ -196,20 +209,29 @@ export const isOrgAdmin: RequestHandler = async (req, res, next) => {
 
   const dbUser = await storage.getUser(user.claims.sub);
   if (!dbUser) {
-    return res.status(401).json({ message: "User not found" });
+    return res.status(403).json({ message: "User not found" });
   }
 
-  // Get user's organization memberships
-  const userOrgs = await storage.getUserOrganizations(user.claims.sub);
-  
-  // Check if user has org_admin role in any organization
-  const hasOrgAdminRole = userOrgs.some(org => org.role === 'org_admin');
-  
-  if (!hasOrgAdminRole) {
-    return res.status(403).json({ message: "Organization admin access required" });
+  // Super admins can access any organization  
+  if (dbUser.role === "super_admin") {
+    // Don't set userOrganizationId so they see all organizations
+    (req as any).userOrganizationId = undefined; 
+    return next();
   }
 
-  next();
+  // Org admins can only access their own organization
+  if (dbUser.role === "org_admin") {
+    // Add user's organization info to request for filtering
+    (req as any).userOrganizationId = dbUser.organizationId;
+    return next();
+  }
+
+  // Regular admins can access their organization
+  if (dbUser.role === "admin") {
+    // Add user's organization info to request for filtering
+    (req as any).userOrganizationId = dbUser.organizationId;
+    return next();
+  }
+
+  return res.status(403).json({ message: "Access denied" });
 };
-
-// Simplified authentication for self-hosted single organization

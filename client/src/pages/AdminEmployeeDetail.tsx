@@ -18,21 +18,17 @@ import {
   Settings
 } from "lucide-react";
 import EmployeeLeaves from "@/components/employee-leaves";
-import { useOrganization, useOrgScopedApi } from "@/contexts/OrganizationContext";
 import type { Employee } from "@shared/schema";
 
 export default function AdminEmployeeDetail() {
   const { toast } = useToast();
   const { user, isAuthenticated, isLoading, isAdmin } = useAuth();
-  const { currentOrganization } = useOrganization();
-  const { getEndpoint } = useOrgScopedApi();
   const params = useParams();
   const employeeId = params?.id;
 
   // Fetch employee data
   const { data: employee, isLoading: employeeLoading } = useQuery<Employee>({
-    queryKey: ["/api/employees", employeeId, currentOrganization?.id],
-    queryFn: () => fetch(getEndpoint(`/api/employees/${employeeId}`)).then(res => res.json()),
+    queryKey: [`/api/employees/${employeeId}`],
     enabled: isAuthenticated && isAdmin && !!employeeId,
   });
 

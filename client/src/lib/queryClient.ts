@@ -29,21 +29,8 @@ export const getQueryFn: <T>(options: {
 }) => QueryFunction<T> =
   ({ on401: unauthorizedBehavior }) =>
   async ({ queryKey }) => {
-    const url = queryKey.join("/") as string;
-    
-    // Add cache-busting for API requests to prevent 304 responses with no body
-    const isApiRequest = url.startsWith('/api/');
-    const finalUrl = isApiRequest ? `${url}${url.includes('?') ? '&' : '?'}_ts=${Date.now()}` : url;
-    
-    const res = await fetch(finalUrl, {
+    const res = await fetch(queryKey.join("/") as string, {
       credentials: "include",
-      // Disable caching for API requests to ensure we always get fresh data
-      ...(isApiRequest && {
-        cache: 'no-store',
-        headers: {
-          'Cache-Control': 'no-cache'
-        }
-      })
     });
 
     if (unauthorizedBehavior === "returnNull" && res.status === 401) {
