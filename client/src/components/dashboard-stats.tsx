@@ -47,7 +47,7 @@ export default function DashboardStats() {
             <div>
               <p className="text-sm font-medium text-muted-foreground">Total Employees</p>
               <p className="text-3xl font-bold text-foreground" data-testid="stat-total-employees">
-                {stats?.totalEmployees || 0}
+                {isLoading ? "..." : (stats?.totalEmployees !== undefined ? stats.totalEmployees : "N/A")}
               </p>
             </div>
             <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center">
@@ -63,7 +63,7 @@ export default function DashboardStats() {
             <div>
               <p className="text-sm font-medium text-muted-foreground">On Leave Today</p>
               <p className="text-3xl font-bold text-foreground" data-testid="stat-on-leave-today">
-                {stats?.onLeaveToday || 0}
+                {isLoading ? "..." : (stats?.onLeaveToday !== undefined ? stats.onLeaveToday : "N/A")}
               </p>
             </div>
             <div className="w-12 h-12 bg-amber-100 rounded-lg flex items-center justify-center">
@@ -79,7 +79,7 @@ export default function DashboardStats() {
             <div>
               <p className="text-sm font-medium text-muted-foreground">Excess Leave Cases</p>
               <p className="text-3xl font-bold text-destructive" data-testid="stat-excess-leave-cases">
-                {stats?.excessLeaveCases || 0}
+                {isLoading ? "..." : (stats?.excessLeaveCases !== undefined ? stats.excessLeaveCases : "N/A")}
               </p>
             </div>
             <div className="w-12 h-12 bg-destructive/10 rounded-lg flex items-center justify-center">
@@ -95,7 +95,7 @@ export default function DashboardStats() {
             <div>
               <p className="text-sm font-medium text-muted-foreground">Total Deductions</p>
               <p className="text-3xl font-bold text-foreground" data-testid="stat-total-deductions">
-                {formatCurrency(stats?.totalDeductions || 0)}
+                {isLoading ? "..." : (stats?.totalDeductions !== undefined ? formatCurrency(stats.totalDeductions) : "N/A")}
               </p>
             </div>
             <div className="w-12 h-12 bg-red-100 rounded-lg flex items-center justify-center">
