@@ -1,17 +1,33 @@
 import { sql } from "drizzle-orm";
-import { pgTable, varchar, integer, real, boolean, timestamp, jsonb, index } from "drizzle-orm/pg-core";
+import { pgTable, varchar, integer, real, boolean, timestamp, jsonb, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const employees = pgTable("employees", {
+// Organizations table for multi-tenancy
+export const organizations = pgTable("organizations", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: varchar("name").notNull(),
-  email: varchar("email").notNull().unique(),
+  slug: varchar("slug").notNull().unique(),
+  annualLeaveLimit: integer("annual_leave_limit").notNull().default(30),
+  workingDaysPerMonth: integer("working_days_per_month").notNull().default(26),
+  timezone: varchar("timezone").notNull().default("Asia/Kolkata"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const employees = pgTable("employees", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id),
+  name: varchar("name").notNull(),
+  email: varchar("email").notNull(),
   grossMonthlySalary: real("gross_monthly_salary").notNull(),
   joinDate: varchar("join_date").notNull(), // DD/MM/YYYY format
   active: boolean("active").notNull().default(true),
-});
+}, (table) => ({
+  orgIdx: index("idx_employees_org_id").on(table.organizationId),
+  uniqueOrgEmail: uniqueIndex("uq_employees_org_email").on(table.organizationId, table.email),
+}));
 
 export const leaveRecords = pgTable("leave_records", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -22,7 +38,24 @@ export const leaveRecords = pgTable("leave_records", {
   daysCount: integer("days_count").notNull(),
   leaveType: varchar("leave_type").notNull().default("annual"), // 'annual', 'sick', 'casual'
   reason: varchar("reason"),
+}, (table) => [
+  index("idx_leave_records_employee_id").on(table.employeeId),
+  index("idx_leave_records_employee_year").on(table.employeeId, table.year),
+]);
+
+// Insert schemas for organizations
+export const insertOrganizationSchema = createInsertSchema(organizations).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  name: z.string().min(1, "Organization name is required"),
+  slug: z.string().min(1, "Organization slug is required").regex(/^[a-z0-9-]+$/, "Slug must contain only lowercase letters, numbers, and hyphens"),
+  annualLeaveLimit: z.number().int().positive("Annual leave limit must be positive"),
+  workingDaysPerMonth: z.number().int().positive("Working days per month must be positive"),
 });
+
+// Insert schema will be defined after organizationUsers table
 
 export const insertEmployeeSchema = createInsertSchema(employees).omit({
   id: true,
@@ -54,10 +87,14 @@ export const csvLeaveImportSchema = z.object({
   reason: z.string().optional(),
 });
 
+export type InsertOrganization = z.infer<typeof insertOrganizationSchema>;
+export type InsertOrganizationUser = z.infer<typeof insertOrganizationUserSchema>;
 export type InsertEmployee = z.infer<typeof insertEmployeeSchema>;
 export type InsertEmployeeForm = z.infer<typeof insertEmployeeFormSchema>;
 export type InsertLeaveRecord = z.infer<typeof insertLeaveRecordSchema>;
 export type CSVLeaveImport = z.infer<typeof csvLeaveImportSchema>;
+export type Organization = typeof organizations.$inferSelect;
+export type OrganizationUser = typeof organizationUsers.$inferSelect;
 export type Employee = typeof employees.$inferSelect;
 export type LeaveRecord = typeof leaveRecords.$inferSelect;
 
@@ -72,14 +109,14 @@ export const sessions = pgTable(
   (table) => [index("IDX_session_expire").on(table.expire)],
 );
 
-// Users table for authentication with simplified roles
+// Users table for authentication with multi-tenant roles
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   email: varchar("email").unique(),
   firstName: varchar("first_name"),
   lastName: varchar("last_name"),
   profileImageUrl: varchar("profile_image_url"),
-  role: varchar("role").notNull().default("employee"), // 'admin' or 'employee'
+  role: varchar("role").notNull().default("user"), // 'super_admin' or 'user'
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -88,6 +125,8 @@ export const insertUserSchema = createInsertSchema(users).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
+}).extend({
+  role: z.enum(["super_admin", "user"]).default("user"),
 });
 
 export const upsertUserSchema = createInsertSchema(users).omit({
@@ -99,28 +138,60 @@ export type InsertUser = z.infer<typeof insertUserSchema>;
 export type UpsertUser = z.infer<typeof upsertUserSchema>;
 export type User = typeof users.$inferSelect;
 
-// Organization configuration table for self-hosted settings
-export const organizationConfig = pgTable("organization_config", {
+// Backward compatibility aliases for organizationConfig (temporary)
+export const organizationConfig = organizations;
+export type OrganizationConfig = Organization;
+export type InsertOrganizationConfig = InsertOrganization;
+export const insertOrganizationConfigSchema = insertOrganizationSchema;
+
+// Organization Users table for memberships (moved after users to avoid forward reference)
+export const organizationUsers = pgTable("organization_users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  organizationName: varchar("organization_name").notNull().default("My Organization"),
-  annualLeaveLimit: integer("annual_leave_limit").notNull().default(30),
-  workingDaysPerMonth: integer("working_days_per_month").notNull().default(26),
-  timezone: varchar("timezone").notNull().default("Asia/Kolkata"),
+  organizationId: varchar("organization_id").notNull().references(() => organizations.id),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  role: varchar("role").notNull().default("member"), // 'org_admin' or 'member'
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => ({
+  orgUserIdx: index("idx_organization_users_org_id").on(table.organizationId),
+  userIdx: index("idx_organization_users_user_id").on(table.userId),
+  uniqueOrgUser: uniqueIndex("uq_org_users_org_user").on(table.organizationId, table.userId),
+}));
 
-export const insertOrganizationConfigSchema = createInsertSchema(organizationConfig).omit({
+export const insertOrganizationUserSchema = createInsertSchema(organizationUsers).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
+}).extend({
+  role: z.enum(["org_admin", "member"]).default("member"),
 });
 
-export type InsertOrganizationConfig = z.infer<typeof insertOrganizationConfigSchema>;
-export type OrganizationConfig = typeof organizationConfig.$inferSelect;
-
 // Relations
-export const employeesRelations = relations(employees, ({ many }) => ({
+export const organizationsRelations = relations(organizations, ({ many }) => ({
+  employees: many(employees),
+  organizationUsers: many(organizationUsers),
+}));
+
+export const organizationUsersRelations = relations(organizationUsers, ({ one }) => ({
+  organization: one(organizations, {
+    fields: [organizationUsers.organizationId],
+    references: [organizations.id],
+  }),
+  user: one(users, {
+    fields: [organizationUsers.userId],
+    references: [users.id],
+  }),
+}));
+
+export const usersRelations = relations(users, ({ many }) => ({
+  organizationUsers: many(organizationUsers),
+}));
+
+export const employeesRelations = relations(employees, ({ one, many }) => ({
+  organization: one(organizations, {
+    fields: [employees.organizationId],
+    references: [organizations.id],
+  }),
   leaveRecords: many(leaveRecords),
 }));
 

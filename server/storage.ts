@@ -1,4 +1,4 @@
-import { users, employees, leaveRecords, organizationConfig, type User, type UpsertUser, type Employee, type InsertEmployee, type LeaveRecord, type InsertLeaveRecord, type OrganizationConfig, type InsertOrganizationConfig } from "@shared/schema";
+import { users, employees, leaveRecords, organizations, organizationUsers, organizationConfig, type User, type UpsertUser, type Employee, type InsertEmployee, type LeaveRecord, type InsertLeaveRecord, type Organization, type InsertOrganization, type OrganizationUser, type InsertOrganizationUser, type OrganizationConfig, type InsertOrganizationConfig } from "@shared/schema";
 import { db } from "./db";
 import { eq, and } from "drizzle-orm";
 
@@ -63,7 +63,7 @@ export class DatabaseStorage implements IStorage {
     // Set role based on whether this is the first user
     const userDataWithRole = {
       ...userData,
-      role: !hasAdmins ? "admin" as const : userData.role || "employee" as const,
+      role: !hasAdmins ? "super_admin" as const : userData.role || "user" as const,
     };
 
     const [user] = await db
@@ -81,14 +81,14 @@ export class DatabaseStorage implements IStorage {
   }
 
   async hasAdminUsers(): Promise<boolean> {
-    const [adminUser] = await db.select().from(users).where(eq(users.role, "admin")).limit(1);
+    const [adminUser] = await db.select().from(users).where(eq(users.role, "super_admin")).limit(1);
     return !!adminUser;
   }
 
   async promoteToAdmin(userId: string): Promise<User | undefined> {
     const [updatedUser] = await db
       .update(users)
-      .set({ role: "admin", updatedAt: new Date() })
+      .set({ role: "super_admin", updatedAt: new Date() })
       .where(eq(users.id, userId))
       .returning();
     return updatedUser || undefined;
