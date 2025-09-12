@@ -101,7 +101,12 @@ export default function Navigation() {
             <div className="md:hidden">
               <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
                 <SheetTrigger asChild>
-                  <Button variant="ghost" size="sm" data-testid="mobile-menu-trigger">
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    onClick={() => setMobileMenuOpen(true)}
+                    data-testid="mobile-menu-trigger"
+                  >
                     <Menu className="h-5 w-5" />
                   </Button>
                 </SheetTrigger>

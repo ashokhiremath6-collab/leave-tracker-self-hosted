@@ -82,6 +82,7 @@ export default function SuperAdminDashboard() {
   const { data: stats, isLoading: statsLoading, refetch: refetchStats, error: statsError } = useQuery<SuperAdminStats>({
     queryKey: ["/api/super-admin/stats"],
     queryFn: getQueryFn({ on401: "throw" }),
+    select: (json: any) => json?.data ?? json, // Unwrap API response envelope
     enabled: isSuperAdmin,
     staleTime: 0, // Always refetch to ensure fresh data
   });
@@ -91,6 +92,7 @@ export default function SuperAdminDashboard() {
   const { data: organizations = [], isLoading: orgsLoading } = useQuery<Organization[]>({
     queryKey: ["/api/super-admin/organizations"],
     queryFn: getQueryFn({ on401: "throw" }),
+    select: (json: any) => json?.data ?? json, // Unwrap API response envelope
     enabled: isSuperAdmin,
   });
 
@@ -98,6 +100,7 @@ export default function SuperAdminDashboard() {
   const { data: inviteTokens = [], isLoading: invitesLoading } = useQuery<InviteToken[]>({
     queryKey: ["/api/invites"],
     queryFn: getQueryFn({ on401: "throw" }),
+    select: (json: any) => json?.data ?? json, // Unwrap API response envelope
     enabled: isSuperAdmin,
   });
 
