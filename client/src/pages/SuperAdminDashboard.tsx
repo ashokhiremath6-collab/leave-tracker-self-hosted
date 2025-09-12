@@ -298,7 +298,9 @@ export default function SuperAdminDashboard() {
                         <p className="text-sm text-muted-foreground">@{org.slug}</p>
                       </div>
                       <div className="text-right">
-                        <p className="text-sm font-medium">{org.employeeCount || 0} employees</p>
+                        <p className="text-sm font-medium">
+                          {org.employeeCount !== undefined ? `${org.employeeCount} employees` : 'Loading...'}
+                        </p>
                         <p className="text-xs text-muted-foreground">
                           Created {new Date(org.createdAt).toLocaleDateString()}
                         </p>
@@ -343,11 +345,15 @@ export default function SuperAdminDashboard() {
                       </div>
                       <div className="flex items-center space-x-6">
                         <div className="text-center">
-                          <p className="text-lg font-semibold">{org.employeeCount || 0}</p>
+                          <p className="text-lg font-semibold">
+                            {org.employeeCount !== undefined ? org.employeeCount : '–'}
+                          </p>
                           <p className="text-xs text-muted-foreground">Employees</p>
                         </div>
                         <div className="text-center">
-                          <p className="text-lg font-semibold">{org.onLeaveToday || 0}</p>
+                          <p className="text-lg font-semibold">
+                            {org.onLeaveToday !== undefined ? org.onLeaveToday : '–'}
+                          </p>
                           <p className="text-xs text-muted-foreground">On Leave</p>
                         </div>
                         <div className="text-right">

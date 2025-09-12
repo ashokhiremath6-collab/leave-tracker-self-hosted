@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/useAuth";
 import { OrganizationProvider } from "./contexts/OrganizationContext";
 import Navigation from "@/components/Navigation";
+import { DebugBanner } from "@/components/DebugBanner";
 import Dashboard from "@/pages/dashboard";
 import EmployeePage from "@/pages/employee";
 import EmployeeProfile from "@/pages/EmployeeProfile";
@@ -73,6 +74,7 @@ function Router() {
         // Authenticated user routes with navigation
         return (
           <div className="min-h-screen bg-background">
+            <DebugBanner />
             <Navigation />
             <Switch>
               {isSuperAdmin ? (
