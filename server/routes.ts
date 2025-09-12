@@ -16,7 +16,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   await setupAuth(app);
 
   // Dashboard stats
-  app.get('/api/dashboard/stats', isAuthenticated, async (req, res) => {
+  app.get('/api/dashboard/stats', async (req, res) => {
     try {
       const stats = await storage.getDashboardStats();
       res.json(stats);
@@ -27,7 +27,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Employee routes
-  app.get('/api/employees', isAuthenticated, async (req, res) => {
+  app.get('/api/employees', async (req, res) => {
     try {
       const employees = await storage.getAllEmployees();
       res.json(employees);
@@ -37,7 +37,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get('/api/employees/:id', isAuthenticated, async (req, res) => {
+  app.get('/api/employees/:id', async (req, res) => {
     try {
       const employee = await storage.getEmployee(req.params.id);
       if (!employee) {
@@ -50,7 +50,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/employees', isAuthenticated, async (req, res) => {
+  app.post('/api/employees', async (req, res) => {
     try {
       const validatedData = insertEmployeeSchema.parse(req.body);
       const employee = await storage.createEmployee(validatedData);
@@ -65,7 +65,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put('/api/employees/:id', isAuthenticated, async (req, res) => {
+  app.put('/api/employees/:id', async (req, res) => {
     try {
       const validatedData = insertEmployeeSchema.partial().parse(req.body);
       const employee = await storage.updateEmployee(req.params.id, validatedData);
@@ -84,7 +84,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Leave record routes
-  app.get('/api/employees/:employeeId/leave-records', isAuthenticated, async (req, res) => {
+  app.get('/api/employees/:employeeId/leave-records', async (req, res) => {
     try {
       const year = req.query.year ? parseInt(req.query.year as string) : undefined;
       const leaveRecords = await storage.getLeaveRecordsByEmployee(req.params.employeeId, year);
@@ -95,7 +95,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get('/api/leave-records/:id', isAuthenticated, async (req, res) => {
+  app.get('/api/leave-records/:id', async (req, res) => {
     try {
       const leaveRecord = await storage.getLeaveRecord(req.params.id);
       if (!leaveRecord) {
@@ -108,7 +108,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/leave-records', isAuthenticated, async (req, res) => {
+  app.post('/api/leave-records', async (req, res) => {
     try {
       const validatedData = insertLeaveRecordSchema.parse(req.body);
       const leaveRecord = await storage.createLeaveRecord(validatedData);
@@ -123,7 +123,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put('/api/leave-records/:id', isAuthenticated, async (req, res) => {
+  app.put('/api/leave-records/:id', async (req, res) => {
     try {
       const validatedData = insertLeaveRecordSchema.partial().parse(req.body);
       const leaveRecord = await storage.updateLeaveRecord(req.params.id, validatedData);
@@ -141,7 +141,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete('/api/leave-records/:id', isAuthenticated, async (req, res) => {
+  app.delete('/api/leave-records/:id', async (req, res) => {
     try {
       const success = await storage.deleteLeaveRecord(req.params.id);
       if (!success) {
@@ -155,7 +155,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // CSV import route
-  app.post('/api/import/leave-records', isAuthenticated, upload.single('file'), async (req, res) => {
+  app.post('/api/import/leave-records', upload.single('file'), async (req, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ message: "No file uploaded" });
