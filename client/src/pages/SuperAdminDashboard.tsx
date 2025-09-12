@@ -79,23 +79,16 @@ export default function SuperAdminDashboard() {
   const [activeTab, setActiveTab] = useState("overview");
 
   // Fetch super admin statistics
-  const { data: stats, isLoading: statsLoading, refetch: refetchStats, error: statsError } = useQuery<SuperAdminStats>({
+  const { data: stats, isLoading: statsLoading, refetch: refetchStats, error: statsError } = useQuery({
     queryKey: ["/api/super-admin/stats"],
     queryFn: getQueryFn({ on401: "throw" }),
-    select: (json: any) => json?.data ?? json, // Unwrap API response envelope
+    select: (json: any): SuperAdminStats => json?.data ?? json,
     enabled: isSuperAdmin,
     staleTime: 0, // Always refetch to ensure fresh data
+    refetchOnMount: true,
+    refetchOnWindowFocus: true,
   });
 
-  // TEMP DEBUG: Log what we're getting
-  console.log("=== SUPER ADMIN DEBUG ===");
-  console.log("Stats Loading:", statsLoading);
-  console.log("Stats Data:", stats);
-  console.log("Individual values:", {
-    totalOrgs: stats?.totalOrganizations,
-    totalEmps: stats?.totalEmployees,
-    totalDeductions: stats?.totalDeductions
-  });
 
   // Fetch all organizations
   const { data: organizations = [], isLoading: orgsLoading } = useQuery<Organization[]>({
