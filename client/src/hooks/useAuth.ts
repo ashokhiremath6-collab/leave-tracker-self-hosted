@@ -19,7 +19,7 @@ export function useAuth() {
 
   const isSuperAdmin = user?.role === "super_admin";
   const isOrgAdmin = userOrganizations.some(org => org.role === "org_admin");
-  const isAdmin = isSuperAdmin || isOrgAdmin;
+  const isAdmin = isOrgAdmin; // Only org admins, NOT super admins
 
   return {
     user,

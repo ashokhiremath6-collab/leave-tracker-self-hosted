@@ -1,4 +1,4 @@
-import { useState } from "react";
+import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -78,35 +78,25 @@ export default function SuperAdminDashboard() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState("overview");
 
-  console.log("🚀 RENDER DEBUG - isSuperAdmin:", isSuperAdmin);
-  console.log("🚀 RENDER DEBUG - user:", user);
 
   // Fetch super admin statistics
   const { data: stats, isLoading: statsLoading, refetch: refetchStats, error: statsError } = useQuery({
     queryKey: ["/api/super-admin/stats"],
     queryFn: getQueryFn({ on401: "throw" }),
     select: (json: any): SuperAdminStats => {
-      console.log("🔍 SELECT DEBUG - Raw response:", json);
       const p = json?.data ?? json;
-      console.log("🔍 SELECT DEBUG - Processed:", p);
-      const result = {
+      return {
         totalOrganizations: Number(p.totalOrganizations ?? 0),
         totalEmployees: Number(p.totalEmployees ?? 0),
         totalOnLeave: Number(p.totalOnLeave ?? p.onLeaveToday ?? 0),
         totalDeductions: Number(p.totalDeductions ?? 0)
       };
-      console.log("🔍 SELECT DEBUG - Final result:", result);
-      return result;
     },
     enabled: isSuperAdmin,
     staleTime: 0, // Always refetch to ensure fresh data
     refetchOnMount: true,
     refetchOnWindowFocus: true,
   });
-
-  console.log("📊 COMPONENT DEBUG - stats:", stats);
-  console.log("📊 COMPONENT DEBUG - statsLoading:", statsLoading);
-  console.log("📊 COMPONENT DEBUG - statsError:", statsError);
 
   // Fetch all organizations
   const { data: organizations = [], isLoading: orgsLoading } = useQuery<Organization[]>({
@@ -256,11 +246,7 @@ export default function SuperAdminDashboard() {
                   <div>
                     <p className="text-sm font-medium text-muted-foreground">Total Organizations</p>
                     <p className="text-3xl font-bold text-foreground" data-testid="stat-total-organizations">
-                      {(() => {
-                        const value = statsLoading ? "-" : stats?.totalOrganizations || 0;
-                        console.log("🎯 RENDER ORG VALUE:", value, "from stats:", stats?.totalOrganizations);
-                        return value;
-                      })()}
+                      {statsLoading ? "-" : stats?.totalOrganizations || 0}
                     </p>
                   </div>
                   <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center">
