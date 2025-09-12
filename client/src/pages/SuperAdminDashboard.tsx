@@ -133,14 +133,32 @@ export default function SuperAdminDashboard() {
     createInviteMutation.mutate(data);
   };
 
+  // Generate public invite URL
+  const generatePublicInviteUrl = (token: string) => {
+    // Check if we're in development mode
+    if (import.meta.env.DEV || window.location.hostname === 'localhost') {
+      return `${window.location.origin}/invite/${token}`;
+    }
+    
+    // For production, use Replit public domain
+    // The current URL format for Replit apps is: https://replit-app-name--username.replit.app
+    const currentDomain = window.location.hostname;
+    if (currentDomain.includes('.replit.app')) {
+      return `https://${currentDomain}/invite/${token}`;
+    }
+    
+    // Fallback to current origin if we can't determine the pattern
+    return `${window.location.origin}/invite/${token}`;
+  };
+
   // Copy invite link to clipboard
   const copyInviteLink = async (token: string) => {
-    const inviteUrl = `${window.location.origin}/invite/${token}`;
+    const inviteUrl = generatePublicInviteUrl(token);
     try {
       await navigator.clipboard.writeText(inviteUrl);
       toast({
         title: "Copied",
-        description: "Invite link copied to clipboard",
+        description: "Public invite link copied to clipboard",
       });
     } catch (error) {
       toast({
