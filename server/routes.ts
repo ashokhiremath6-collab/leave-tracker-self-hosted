@@ -195,6 +195,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // Calculate days and year
           const startDate = parseDate(validatedRecord.startDate);
           const endDate = parseDate(validatedRecord.endDate);
+          
+          if (!startDate || !endDate) {
+            results.errors.push({
+              row: i + 2,
+              error: "Invalid date format. Dates must be in DD/MM/YYYY format",
+              data: validatedRecord
+            });
+            continue;
+          }
+          
           const daysCount = calculateLeaveDays(startDate, endDate);
           const year = startDate.getFullYear();
 
