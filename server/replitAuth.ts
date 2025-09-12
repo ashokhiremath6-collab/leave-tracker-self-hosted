@@ -1,12 +1,13 @@
 import * as client from "openid-client";
 import { Strategy, type VerifyFunction } from "openid-client/passport";
-
 import passport from "passport";
 import session from "express-session";
 import type { Express, RequestHandler } from "express";
 import memoize from "memoizee";
-import connectPg from "connect-pg-simple";
-import { storage } from "./storage";
+import MemoryStore from "memorystore";
+
+// Create memory store for sessions instead of database
+const MemoryStoreSession = MemoryStore(session);
 
 if (!process.env.REPLIT_DOMAINS) {
   throw new Error("Environment variable REPLIT_DOMAINS not provided");
@@ -24,21 +25,21 @@ const getOidcConfig = memoize(
 
 export function getSession() {
   const sessionTtl = 365 * 24 * 60 * 60 * 1000; // 1 year
-  const pgStore = connectPg(session);
-  const sessionStore = new pgStore({
-    conString: process.env.DATABASE_URL,
-    createTableIfMissing: false,
+  
+  // Use memory store instead of database for single user app
+  const sessionStore = new MemoryStoreSession({
+    checkPeriod: 86400000, // Prune expired entries every 24h
     ttl: sessionTtl,
-    tableName: "sessions",
   });
+  
   return session({
-    secret: process.env.SESSION_SECRET!,
+    secret: process.env.SESSION_SECRET || "simple-leave-tracker-secret",
     store: sessionStore,
     resave: false,
     saveUninitialized: false,
     cookie: {
       httpOnly: true,
-      secure: true,
+      secure: false, // Set to false for development
       maxAge: sessionTtl,
     },
   });
@@ -52,35 +53,6 @@ function updateUserSession(
   user.access_token = tokens.access_token;
   user.refresh_token = tokens.refresh_token;
   user.expires_at = user.claims?.exp;
-}
-
-async function upsertUser(
-  claims: any,
-) {
-  // Check if user already exists to preserve their role (by ID or email)
-  let existingUser = await storage.getUser(claims["sub"]);
-  
-  // If not found by ID, try to find by email to handle manually created records
-  if (!existingUser && claims["email"]) {
-    try {
-      existingUser = await storage.getUserByEmail(claims["email"]);
-      // If found by email but different ID, update the ID to match Replit's
-      if (existingUser) {
-        await storage.updateUserId(existingUser.id, claims["sub"]);
-      }
-    } catch (error) {
-      // Continue with normal flow if email lookup fails
-    }
-  }
-  
-  await storage.upsertUser({
-    id: claims["sub"],
-    email: claims["email"],
-    firstName: claims["first_name"],
-    lastName: claims["last_name"],
-    profileImageUrl: claims["profile_image_url"],
-    role: existingUser?.role || "user", // Preserve existing role or default to user
-  });
 }
 
 export async function setupAuth(app: Express) {
@@ -97,7 +69,7 @@ export async function setupAuth(app: Express) {
   ) => {
     const user = {};
     updateUserSession(user, tokens);
-    await upsertUser(tokens.claims());
+    // Skip complex user database operations for single user app
     verified(null, user);
   };
 
@@ -144,10 +116,11 @@ export async function setupAuth(app: Express) {
   });
 }
 
+// Simplified authentication middleware for single user app
 export const isAuthenticated: RequestHandler = async (req, res, next) => {
   const user = req.user as any;
 
-  if (!req.isAuthenticated() || !user.expires_at) {
+  if (!req.isAuthenticated() || !user?.expires_at) {
     return res.status(401).json({ message: "Unauthorized" });
   }
 
@@ -173,43 +146,13 @@ export const isAuthenticated: RequestHandler = async (req, res, next) => {
   }
 };
 
-export const isAdmin: RequestHandler = async (req, res, next) => {
-  const user = req.user as any;
-  if (!user?.claims?.sub) {
+// Simple admin check for single user app - anyone authenticated is admin
+export const isAdmin: RequestHandler = (req, res, next) => {
+  if (!req.isAuthenticated()) {
     return res.status(401).json({ message: "Unauthorized" });
   }
-
-  const dbUser = await storage.getUser(user.claims.sub);
-  if (!dbUser || dbUser.role !== "super_admin") {
-    return res.status(403).json({ message: "Admin access required" });
-  }
-
   next();
 };
 
-// Organization admin middleware - requires org_admin role within an organization
-export const isOrgAdmin: RequestHandler = async (req, res, next) => {
-  const user = req.user as any;
-  if (!user?.claims?.sub) {
-    return res.status(401).json({ message: "Unauthorized" });
-  }
-
-  const dbUser = await storage.getUser(user.claims.sub);
-  if (!dbUser) {
-    return res.status(401).json({ message: "User not found" });
-  }
-
-  // Get user's organization memberships
-  const userOrgs = await storage.getUserOrganizations(user.claims.sub);
-  
-  // Check if user has org_admin role in any organization
-  const hasOrgAdminRole = userOrgs.some(org => org.role === 'org_admin');
-  
-  if (!hasOrgAdminRole) {
-    return res.status(403).json({ message: "Organization admin access required" });
-  }
-
-  next();
-};
-
-// Simplified authentication for self-hosted single organization
+// For single user app, these are the same as admin
+export const isOrgAdmin: RequestHandler = isAdmin;
