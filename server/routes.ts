@@ -573,7 +573,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(201).json({
         message: "Organization created successfully",
         organization: result.organization,
-        membership: result.membership
+        membership: result.membership,
+        employee: result.employee
       });
     } catch (error) {
       if (error instanceof z.ZodError) {

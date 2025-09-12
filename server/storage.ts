@@ -2,6 +2,7 @@ import { users, employees, leaveRecords, organizations, organizationUsers, organ
 import { randomBytes } from "crypto";
 import { db } from "./db";
 import { eq, and } from "drizzle-orm";
+import { formatDate } from "./lib/date-utils";
 
 // Context for organization-scoped operations
 export interface UserContext {
@@ -58,7 +59,7 @@ export interface IStorage {
   // Invite token methods
   createInviteToken(invite: InsertInviteToken): Promise<InviteToken>;
   getInviteToken(token: string): Promise<InviteToken | undefined>;
-  redeemInviteToken(token: string, userId: string): Promise<{ organization: Organization; membership: OrganizationUser } | undefined>;
+  redeemInviteToken(token: string, userId: string): Promise<{ organization: Organization; membership: OrganizationUser; employee: Employee } | undefined>;
   getUserInviteTokens(userId: string): Promise<InviteToken[]>;
 }
 
@@ -438,33 +439,71 @@ export class DatabaseStorage implements IStorage {
     return invite;
   }
 
-  async redeemInviteToken(token: string, userId: string): Promise<{ organization: Organization; membership: OrganizationUser } | undefined> {
-    // Get the invite token
+  async redeemInviteToken(token: string, userId: string): Promise<{ organization: Organization; membership: OrganizationUser; employee: Employee } | undefined> {
+    // Get the invite token and validate
     const invite = await this.getInviteToken(token);
     if (!invite || invite.isUsed || (invite.expiresAt && new Date() > invite.expiresAt)) {
       return undefined;
     }
 
-    // Create the organization
-    const organization = await this.createOrganization({
-      name: invite.organizationName,
-      slug: invite.organizationSlug,
+    // Get user details and validate
+    const user = await this.getUser(userId);
+    if (!user || !user.email) {
+      throw new Error('Valid user with email required for invite redemption');
+    }
+
+    // Execute all operations in a transaction for atomicity
+    return await db.transaction(async (tx) => {
+      // Create the organization
+      const [organization] = await tx
+        .insert(organizations)
+        .values({
+          name: invite.organizationName,
+          slug: invite.organizationSlug,
+        })
+        .returning();
+
+      // Add user as org admin
+      const [membership] = await tx
+        .insert(organizationUsers)
+        .values({
+          organizationId: organization.id,
+          userId: userId,
+          role: 'org_admin',
+        })
+        .returning();
+
+      // Create employee profile for the new org admin
+      const employeeName = user.firstName && user.lastName 
+        ? `${user.firstName} ${user.lastName}`.trim()
+        : user.email.split('@')[0] || 'Admin';
+      
+      const joinDate = formatDate(new Date()); // Use consistent date formatting
+      
+      const [employee] = await tx
+        .insert(employees)
+        .values({
+          organizationId: organization.id,
+          name: employeeName,
+          email: user.email,
+          grossMonthlySalary: 50000, // Default salary - can be updated later
+          joinDate: joinDate,
+          active: true,
+        })
+        .returning();
+
+      // Mark token as used
+      await tx
+        .update(inviteTokens)
+        .set({
+          isUsed: true,
+          usedAt: new Date(),
+          usedByUserId: userId,
+        })
+        .where(eq(inviteTokens.id, invite.id));
+
+      return { organization, membership, employee };
     });
-
-    // Add user as org admin
-    const membership = await this.addUserToOrganization(userId, organization.id, 'org_admin');
-
-    // Mark token as used
-    await db
-      .update(inviteTokens)
-      .set({
-        isUsed: true,
-        usedAt: new Date(),
-        usedByUserId: userId,
-      })
-      .where(eq(inviteTokens.id, invite.id));
-
-    return { organization, membership };
   }
 
   async getUserInviteTokens(userId: string): Promise<InviteToken[]> {
