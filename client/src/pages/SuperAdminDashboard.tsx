@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, getQueryFn } from "@/lib/queryClient";
 import { 
   Building, 
   Users, 
@@ -81,6 +81,7 @@ export default function SuperAdminDashboard() {
   // Fetch super admin statistics
   const { data: stats, isLoading: statsLoading, refetch: refetchStats } = useQuery<SuperAdminStats>({
     queryKey: ["/api/super-admin/stats"],
+    queryFn: getQueryFn({ on401: "throw" }),
     enabled: isSuperAdmin,
     staleTime: 0, // Always refetch to ensure fresh data
   });
@@ -88,12 +89,14 @@ export default function SuperAdminDashboard() {
   // Fetch all organizations
   const { data: organizations = [], isLoading: orgsLoading } = useQuery<Organization[]>({
     queryKey: ["/api/super-admin/organizations"],
+    queryFn: getQueryFn({ on401: "throw" }),
     enabled: isSuperAdmin,
   });
 
   // Fetch invite tokens
   const { data: inviteTokens = [], isLoading: invitesLoading } = useQuery<InviteToken[]>({
     queryKey: ["/api/invites"],
+    queryFn: getQueryFn({ on401: "throw" }),
     enabled: isSuperAdmin,
   });
 

@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery } from "@tanstack/react-query";
+import { getQueryFn } from "@/lib/queryClient";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,17 +25,17 @@ import type { EmployeeWithOrganization } from "@shared/schema";
 
 export default function AdminEmployeeList() {
   const { toast } = useToast();
-  const { user, isAuthenticated, isLoading, isAdmin } = useAuth();
-  const { currentOrganization } = useOrganization();
+  const { user, isAuthenticated, isLoading, isAdmin, isSuperAdmin } = useAuth();
+  const { currentOrganization, isLoading: orgLoading } = useOrganization();
   const { getEndpoint } = useOrgScopedApi();
   const [searchTerm, setSearchTerm] = useState("");
   const [filteredEmployees, setFilteredEmployees] = useState<EmployeeWithOrganization[]>([]);
 
-  // Fetch all employees (admin only)
+  // Fetch all employees (admin only) - wait for organization context to prevent data leaks
   const { data: employees = [], isLoading: employeesLoading } = useQuery<EmployeeWithOrganization[]>({
-    queryKey: ["/api/employees", currentOrganization?.id],
-    queryFn: () => fetch(getEndpoint("/api/employees")).then(res => res.json()),
-    enabled: isAuthenticated && isAdmin,
+    queryKey: [getEndpoint("/api/employees")],
+    queryFn: getQueryFn({ on401: "throw" }),
+    enabled: isAuthenticated && isAdmin && !orgLoading && (!!currentOrganization || isSuperAdmin),
   });
 
   // Filter employees based on search term
@@ -75,7 +76,7 @@ export default function AdminEmployeeList() {
     }
   }, [isAuthenticated, isLoading, isAdmin]);
 
-  if (isLoading || employeesLoading) {
+  if (isLoading || orgLoading || employeesLoading) {
     return (
       <div className="container mx-auto p-6">
         <div className="animate-pulse space-y-4">
