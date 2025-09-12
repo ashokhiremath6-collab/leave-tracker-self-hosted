@@ -54,44 +54,17 @@ export default function Navigation() {
             
             {/* Desktop Navigation Links */}
             <div className="hidden md:flex space-x-4">
-              {isAdmin ? (
-                <>
-                  <Button
-                    variant={location === "/" ? "default" : "ghost"}
-                    size="sm"
-                    asChild
-                    data-testid="nav-dashboard"
-                  >
-                    <Link href="/">
-                      <BarChart className="h-4 w-4 mr-2" />
-                      Dashboard
-                    </Link>
-                  </Button>
-                  <Button
-                    variant={location.startsWith("/admin/employees") ? "default" : "ghost"}
-                    size="sm"
-                    asChild
-                    data-testid="nav-employees"
-                  >
-                    <Link href="/admin/employees">
-                      <Users className="h-4 w-4 mr-2" />
-                      Employees
-                    </Link>
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  variant={location === "/" ? "default" : "ghost"}
-                  size="sm"
-                  asChild
-                  data-testid="nav-my-profile"
-                >
-                  <Link href="/">
-                    <User className="h-4 w-4 mr-2" />
-                    My Profile
-                  </Link>
-                </Button>
-              )}
+              <Button
+                variant={location === "/" ? "default" : "ghost"}
+                size="sm"
+                asChild
+                data-testid="nav-dashboard"
+              >
+                <Link href="/">
+                  <BarChart className="h-4 w-4 mr-2" />
+                  Dashboard
+                </Link>
+              </Button>
             </div>
             
             {/* Mobile Navigation Menu */}
@@ -111,47 +84,18 @@ export default function Navigation() {
                     <SheetTitle>Navigation</SheetTitle>
                   </SheetHeader>
                   <div className="mt-6 space-y-2">
-                    {isAdmin ? (
-                      <>
-                        <Button
-                          variant={location === "/" ? "default" : "ghost"}
-                          className="w-full justify-start"
-                          asChild
-                          onClick={() => setMobileMenuOpen(false)}
-                          data-testid="mobile-nav-dashboard"
-                        >
-                          <Link href="/">
-                            <BarChart className="h-4 w-4 mr-2" />
-                            Dashboard
-                          </Link>
-                        </Button>
-                        <Button
-                          variant={location.startsWith("/admin/employees") ? "default" : "ghost"}
-                          className="w-full justify-start"
-                          asChild
-                          onClick={() => setMobileMenuOpen(false)}
-                          data-testid="mobile-nav-employees"
-                        >
-                          <Link href="/admin/employees">
-                            <Users className="h-4 w-4 mr-2" />
-                            Employees
-                          </Link>
-                        </Button>
-                      </>
-                    ) : (
-                      <Button
-                        variant={location === "/" ? "default" : "ghost"}
-                        className="w-full justify-start"
-                        asChild
-                        onClick={() => setMobileMenuOpen(false)}
-                        data-testid="mobile-nav-my-profile"
-                      >
-                        <Link href="/">
-                          <User className="h-4 w-4 mr-2" />
-                          My Profile
-                        </Link>
-                      </Button>
-                    )}
+                    <Button
+                      variant={location === "/" ? "default" : "ghost"}
+                      className="w-full justify-start"
+                      asChild
+                      onClick={() => setMobileMenuOpen(false)}
+                      data-testid="mobile-nav-dashboard"
+                    >
+                      <Link href="/">
+                        <BarChart className="h-4 w-4 mr-2" />
+                        Dashboard
+                      </Link>
+                    </Button>
                   </div>
                 </SheetContent>
               </Sheet>
@@ -178,34 +122,8 @@ export default function Navigation() {
                   <p className="text-xs leading-none text-muted-foreground" data-testid="user-menu-email">
                     {user?.email}
                   </p>
-                  <p className="text-xs leading-none text-muted-foreground" data-testid="user-menu-role">
-                    {isSuperAdmin ? "Super Administrator" : isOrgAdmin ? "Organization Admin" : isAdmin ? "Administrator" : "Employee"}
-                  </p>
-                  {isOrgAdmin && (
-                    <p className="text-xs leading-none text-muted-foreground font-mono">
-                      Organization Admin Access
-                    </p>
-                  )}
                 </div>
               </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              
-              {isAdmin && (
-                <DropdownMenuItem asChild data-testid="nav-admin-profile">
-                  <Link href="/admin/profile">
-                    <User className="mr-2 h-4 w-4" />
-                    <span>My Profile</span>
-                  </Link>
-                </DropdownMenuItem>
-              )}
-              
-              <DropdownMenuItem asChild data-testid="nav-settings">
-                <Link href="/settings">
-                  <Settings className="mr-2 h-4 w-4" />
-                  <span>Settings</span>
-                </Link>
-              </DropdownMenuItem>
-              
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={handleLogout} data-testid="nav-logout">
                 <LogOut className="mr-2 h-4 w-4" />
