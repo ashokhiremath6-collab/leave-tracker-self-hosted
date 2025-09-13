@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 
 export default function EmployeeList() {
+  const [location, setLocation] = useLocation();
   const { data: employees, isLoading } = useQuery({
     queryKey: ["/api/employees"]
   });
@@ -61,7 +63,7 @@ export default function EmployeeList() {
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
               {employees.map((employee: any) => (
-                <tr key={employee.id} data-testid={`row-employee-${employee.id}`} className="hover:bg-gray-50 cursor-pointer" onClick={() => window.location.href = `/employees/${employee.id}`}>
+                <tr key={employee.id} data-testid={`row-employee-${employee.id}`} className="hover:bg-gray-50 cursor-pointer" onClick={() => setLocation(`/employees/${employee.id}`)}>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="font-medium text-gray-900">{employee.name}</div>
                   </td>

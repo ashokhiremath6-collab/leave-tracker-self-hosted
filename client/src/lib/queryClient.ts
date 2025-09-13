@@ -1,8 +1,29 @@
 import { QueryClient } from '@tanstack/react-query';
 
 // Default fetcher for React Query
-async function defaultQueryFn({ queryKey }: { queryKey: string[] }) {
-  const url = queryKey[0];
+async function defaultQueryFn({ queryKey }: { queryKey: any[] }) {
+  let url = queryKey[0];
+  
+  // If there are additional parameters (like year), append them as query params
+  if (queryKey.length > 1) {
+    const params = new URLSearchParams();
+    
+    // Handle the year parameter for leave-related queries
+    if (typeof queryKey[1] === 'number') {
+      params.append('year', queryKey[1].toString());
+    }
+    
+    // Handle status parameter for leave requests
+    if (typeof queryKey[1] === 'string') {
+      params.append('status', queryKey[1]);
+    }
+    
+    const queryString = params.toString();
+    if (queryString) {
+      url += `?${queryString}`;
+    }
+  }
+  
   const response = await fetch(url);
   
   if (!response.ok) {

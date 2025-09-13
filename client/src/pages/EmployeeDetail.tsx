@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRoute } from "wouter";
+import { useRoute, Link } from "wouter";
 import { apiRequest } from "../lib/queryClient";
 
 export default function EmployeeDetail() {
@@ -38,8 +38,8 @@ export default function EmployeeDetail() {
       body: JSON.stringify(data),
     }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [`/api/employees/${params?.id}/leave-requests`] });
-      queryClient.invalidateQueries({ queryKey: [`/api/employees/${params?.id}/leave-balance`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/employees/${params?.id}/leave-requests`, selectedYear] });
+      queryClient.invalidateQueries({ queryKey: [`/api/employees/${params?.id}/leave-balance`, selectedYear] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
       setIsAddingLeave(false);
       setLeaveForm({ startDate: "", endDate: "", leaveType: "annual", reason: "" });
@@ -49,6 +49,15 @@ export default function EmployeeDetail() {
   const handleLeaveSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     
+    // Validate dates
+    const start = new Date(leaveForm.startDate);
+    const end = new Date(leaveForm.endDate);
+    
+    if (end < start) {
+      alert('End date must be after or equal to start date');
+      return;
+    }
+    
     // Convert date format from YYYY-MM-DD to DD/MM/YYYY
     const formatDate = (dateStr: string) => {
       const date = new Date(dateStr);
@@ -56,8 +65,6 @@ export default function EmployeeDetail() {
     };
 
     // Calculate days count
-    const start = new Date(leaveForm.startDate);
-    const end = new Date(leaveForm.endDate);
     const diffTime = Math.abs(end.getTime() - start.getTime());
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
 
@@ -108,7 +115,7 @@ export default function EmployeeDetail() {
     return (
       <div className="text-center py-12">
         <div className="text-gray-500 text-lg mb-4">Employee not found</div>
-        <a href="/employees" className="text-blue-600 hover:text-blue-700">← Back to Employees</a>
+        <Link href="/employees" className="text-blue-600 hover:text-blue-700">← Back to Employees</Link>
       </div>
     );
   }
@@ -120,13 +127,13 @@ export default function EmployeeDetail() {
           <h1 className="text-2xl font-bold text-gray-900" data-testid="text-page-title">{employee.name}</h1>
           <p className="mt-1 text-gray-600">Employee Details & Leave Management</p>
         </div>
-        <a
+        <Link
           href="/employees"
           className="text-gray-600 hover:text-gray-800"
           data-testid="link-back-to-employees"
         >
           ← Back to Employees
-        </a>
+        </Link>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
