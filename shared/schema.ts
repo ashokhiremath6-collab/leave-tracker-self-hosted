@@ -1,20 +1,33 @@
 import { sql } from "drizzle-orm";
-import { pgTable, varchar, integer, real, boolean, index } from "drizzle-orm/pg-core";
+import { pgTable, varchar, integer, real, boolean, index, unique } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const employees = pgTable("employees", {
+// Organizations table - supports multi-tenant architecture
+export const organizations = pgTable("organizations", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: varchar("name").notNull(),
-  email: varchar("email").notNull().unique(),
-  grossMonthlySalary: real("gross_monthly_salary").notNull(),
-  joinDate: varchar("join_date").notNull(), // DD/MM/YYYY format
   active: boolean("active").notNull().default(true),
 });
 
+export const employees = pgTable("employees", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => organizations.id),
+  name: varchar("name").notNull(),
+  email: varchar("email").notNull(),
+  grossMonthlySalary: real("gross_monthly_salary").notNull(),
+  joinDate: varchar("join_date").notNull(), // DD/MM/YYYY format
+  active: boolean("active").notNull().default(true),
+}, (table) => [
+  // Composite unique constraint - email must be unique per tenant
+  unique("employees_email_tenant_unique").on(table.email, table.tenantId),
+  index("idx_employees_tenant_id").on(table.tenantId),
+]);
+
 export const leaveRecords = pgTable("leave_records", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => organizations.id),
   employeeId: varchar("employee_id").notNull().references(() => employees.id),
   year: integer("year").notNull(),
   startDate: varchar("start_date").notNull(), // DD/MM/YYYY format
@@ -23,8 +36,10 @@ export const leaveRecords = pgTable("leave_records", {
   leaveType: varchar("leave_type").notNull().default("annual"), // 'annual', 'sick', 'casual'
   reason: varchar("reason"),
 }, (table) => [
+  index("idx_leave_records_tenant_id").on(table.tenantId),
   index("idx_leave_records_employee_id").on(table.employeeId),
   index("idx_leave_records_employee_year").on(table.employeeId, table.year),
+  index("idx_leave_records_tenant_employee").on(table.tenantId, table.employeeId),
 ]);
 
 export const insertEmployeeSchema = createInsertSchema(employees).omit({
