@@ -1,0 +1,523 @@
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "../lib/queryClient";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { insertLeaveRequestSchema } from "@shared/schema";
+import { z } from "zod";
+import { format, parse } from "date-fns";
+
+// Custom form schema that includes status for admin control
+const leaveFormSchema = insertLeaveRequestSchema.extend({
+  status: z.enum(["pending", "approved", "rejected"]).default("approved"),
+});
+
+type LeaveFormValues = z.infer<typeof leaveFormSchema>;
+
+interface Employee {
+  id: string;
+  name: string;
+  email: string;
+  grossMonthlySalary: number;
+  joinDate: string;
+  active: boolean;
+}
+
+interface LeaveRequest {
+  id: string;
+  employeeId: string;
+  startDate: string;
+  endDate: string;
+  reason: string;
+  status: string;
+  daysCount: number;
+  year: number;
+  leaveType: string;
+}
+
+interface LeaveBalance {
+  allowableLeave: number;
+  usedLeave: number;
+  remainingLeave: number;
+  excessLeave: number;
+  deductionAmount: number;
+  dailySalary: number;
+}
+
+function formatCurrency(amount: number): string {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+  }).format(amount);
+}
+
+function formatDate(dateString: string): string {
+  const [day, month, year] = dateString.split('/');
+  return `${day}-${month}-${year}`;
+}
+
+function calculateDays(startDate: string, endDate: string): number {
+  const start = parse(startDate, 'dd/MM/yyyy', new Date());
+  const end = parse(endDate, 'dd/MM/yyyy', new Date());
+  const diffTime = Math.abs(end.getTime() - start.getTime());
+  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+  return diffDays + 1; // Include both start and end date
+}
+
+function EmployeeLeaveTab({ employee }: { employee: Employee }) {
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [editingLeave, setEditingLeave] = useState<LeaveRequest | null>(null);
+  const queryClient = useQueryClient();
+
+  const { data: leaveRequests, isLoading: leavesLoading } = useQuery({
+    queryKey: ["/api/leave-requests", { employeeId: employee.id }]
+  });
+
+  const { data: leaveBalance } = useQuery<LeaveBalance>({
+    queryKey: ["/api/employees", employee.id, "leave-balance"]
+  });
+
+  const { register, handleSubmit, reset, watch, setValue, formState: { errors } } = useForm<LeaveFormValues>({
+    resolver: zodResolver(leaveFormSchema),
+    defaultValues: {
+      employeeId: employee.id,
+      year: new Date().getFullYear(),
+      startDate: "",
+      endDate: "",
+      daysCount: 1,
+      leaveType: "annual",
+      reason: "",
+      status: "approved",
+    },
+  });
+
+  const createLeave = useMutation({
+    mutationFn: (data: LeaveFormValues) => {
+      const daysCount = calculateDays(data.startDate, data.endDate);
+      const year = parse(data.startDate, 'dd/MM/yyyy', new Date()).getFullYear();
+      
+      return apiRequest("/api/leave-requests", {
+        method: "POST",
+        body: JSON.stringify({
+          ...data,
+          daysCount,
+          year,
+        }),
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/leave-requests"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/employees", employee.id, "leave-balance"] });
+      setShowAddForm(false);
+      reset();
+      alert("Leave record added successfully");
+    },
+    onError: () => {
+      alert("Error adding leave record");
+    },
+  });
+
+  const updateLeave = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Partial<LeaveFormValues> }) => {
+      let updateData = { ...data };
+      if (data.startDate && data.endDate) {
+        const daysCount = calculateDays(data.startDate, data.endDate);
+        const year = parse(data.startDate, 'dd/MM/yyyy', new Date()).getFullYear();
+        updateData = {
+          ...data,
+          daysCount,
+          year,
+        };
+      }
+      return apiRequest(`/api/leave-requests/${id}`, {
+        method: "PUT",
+        body: JSON.stringify(updateData),
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/leave-requests"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/employees", employee.id, "leave-balance"] });
+      setEditingLeave(null);
+      setShowAddForm(false);
+      reset();
+      alert("Leave record updated successfully");
+    },
+    onError: () => {
+      alert("Error updating leave record");
+    },
+  });
+
+  const deleteLeave = useMutation({
+    mutationFn: (id: string) => apiRequest(`/api/leave-requests/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/leave-requests"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/employees", employee.id, "leave-balance"] });
+      alert("Leave record deleted successfully");
+    },
+    onError: () => {
+      alert("Error deleting leave record");
+    },
+  });
+
+  const onSubmit = (data: LeaveFormValues) => {
+    if (editingLeave) {
+      updateLeave.mutate({ id: editingLeave.id, data });
+    } else {
+      createLeave.mutate(data);
+    }
+  };
+
+  const handleEdit = (leave: LeaveRequest) => {
+    setEditingLeave(leave);
+    setShowAddForm(true);
+    reset({
+      employeeId: employee.id,
+      year: leave.year,
+      startDate: leave.startDate,
+      endDate: leave.endDate,
+      daysCount: leave.daysCount,
+      leaveType: leave.leaveType,
+      reason: leave.reason || "",
+      status: leave.status,
+    });
+  };
+
+  const handleCancelEdit = () => {
+    setEditingLeave(null);
+    setShowAddForm(false);
+    reset({
+      employeeId: employee.id,
+      year: new Date().getFullYear(),
+      startDate: "",
+      endDate: "",
+      daysCount: 1,
+      leaveType: "annual",
+      reason: "",
+      status: "approved",
+    });
+  };
+
+  const getStatusBadge = (status: string) => {
+    const colors = {
+      approved: "bg-green-100 text-green-800",
+      pending: "bg-yellow-100 text-yellow-800", 
+      rejected: "bg-red-100 text-red-800",
+    } as const;
+    
+    return (
+      <span className={`px-2 py-1 rounded-full text-xs font-medium ${colors[status as keyof typeof colors] || "bg-gray-100 text-gray-800"}`}>
+        {status.charAt(0).toUpperCase() + status.slice(1)}
+      </span>
+    );
+  };
+
+  const handleDateChange = (field: 'startDate' | 'endDate', value: string) => {
+    if (value) {
+      const formatted = format(new Date(value), 'dd/MM/yyyy');
+      setValue(field, formatted);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Employee Info & Leave Balance */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white rounded-lg shadow p-6">
+          <h3 className="text-lg font-semibold text-gray-900 mb-4">Employee Information</h3>
+          <div className="space-y-2">
+            <div className="flex justify-between">
+              <span className="text-sm text-gray-500">Name:</span>
+              <span className="font-medium">{employee.name}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-sm text-gray-500">Email:</span>
+              <span className="font-medium">{employee.email}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-sm text-gray-500">Monthly Salary:</span>
+              <span className="font-medium">{formatCurrency(employee.grossMonthlySalary)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-sm text-gray-500">Join Date:</span>
+              <span className="font-medium">{formatDate(employee.joinDate)}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-lg shadow p-6">
+          <h3 className="text-lg font-semibold text-gray-900 mb-4">Leave Balance & Deductions</h3>
+          <div className="space-y-2">
+            {leaveBalance ? (
+              <>
+                <div className="flex justify-between">
+                  <span className="text-sm text-gray-500">Allowable Leave:</span>
+                  <span className="font-medium">{leaveBalance.allowableLeave} days</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm text-gray-500">Used Leave:</span>
+                  <span className="font-medium">{leaveBalance.usedLeave} days</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm text-gray-500">Remaining:</span>
+                  <span className={`font-medium ${leaveBalance.remainingLeave > 0 ? 'text-green-600' : 'text-red-600'}`}>
+                    {leaveBalance.remainingLeave} days
+                  </span>
+                </div>
+                {leaveBalance.excessLeave > 0 && (
+                  <>
+                    <div className="flex justify-between">
+                      <span className="text-sm text-gray-500">Excess Leave:</span>
+                      <span className="font-medium text-red-600">{leaveBalance.excessLeave} days</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-sm text-gray-500">Daily Salary:</span>
+                      <span className="font-medium">{formatCurrency(leaveBalance.dailySalary)}</span>
+                    </div>
+                    <div className="flex justify-between border-t pt-2">
+                      <span className="text-sm font-medium text-red-600">Deduction Amount:</span>
+                      <span className="font-bold text-red-600">{formatCurrency(leaveBalance.deductionAmount)}</span>
+                    </div>
+                  </>
+                )}
+              </>
+            ) : (
+              <div className="text-center text-gray-500">Loading balance...</div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Add Leave Button */}
+      {!showAddForm && (
+        <button 
+          onClick={() => setShowAddForm(true)} 
+          className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg transition-colors"
+          data-testid="button-add-leave"
+        >
+          + Add Leave Record
+        </button>
+      )}
+
+      {/* Add/Edit Leave Form */}
+      {showAddForm && (
+        <div className="bg-white rounded-lg shadow p-6">
+          <h3 className="text-lg font-semibold text-gray-900 mb-4">
+            {editingLeave ? 'Edit Leave Record' : 'Add Leave Record'}
+          </h3>
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
+                <input
+                  type="date"
+                  onChange={(e) => handleDateChange('startDate', e.target.value)}
+                  value={watch('startDate') ? format(parse(watch('startDate'), 'dd/MM/yyyy', new Date()), 'yyyy-MM-dd') : ''}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  data-testid="input-start-date"
+                />
+                {errors.startDate && <p className="text-red-500 text-xs mt-1">{errors.startDate.message}</p>}
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">End Date</label>
+                <input
+                  type="date"
+                  onChange={(e) => handleDateChange('endDate', e.target.value)}
+                  value={watch('endDate') ? format(parse(watch('endDate'), 'dd/MM/yyyy', new Date()), 'yyyy-MM-dd') : ''}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  data-testid="input-end-date"
+                />
+                {errors.endDate && <p className="text-red-500 text-xs mt-1">{errors.endDate.message}</p>}
+              </div>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Leave Type</label>
+                <select 
+                  {...register("leaveType")}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  data-testid="select-leave-type"
+                >
+                  <option value="annual">Annual</option>
+                  <option value="sick">Sick</option>
+                  <option value="casual">Casual</option>
+                </select>
+                {errors.leaveType && <p className="text-red-500 text-xs mt-1">{errors.leaveType.message}</p>}
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                <select 
+                  {...register("status")}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  data-testid="select-status"
+                >
+                  <option value="approved">Approved</option>
+                  <option value="pending">Pending</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+                {errors.status && <p className="text-red-500 text-xs mt-1">{errors.status.message}</p>}
+              </div>
+            </div>
+            
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Reason</label>
+              <textarea
+                {...register("reason")}
+                rows={3}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                placeholder="Enter leave reason..."
+                data-testid="textarea-reason"
+              />
+              {errors.reason && <p className="text-red-500 text-xs mt-1">{errors.reason.message}</p>}
+            </div>
+            
+            <div className="flex gap-2">
+              <button 
+                type="submit" 
+                disabled={createLeave.isPending || updateLeave.isPending}
+                className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg transition-colors disabled:opacity-50"
+                data-testid="button-save-leave"
+              >
+                {createLeave.isPending || updateLeave.isPending ? 'Saving...' : editingLeave ? 'Update' : 'Add'} Leave
+              </button>
+              <button 
+                type="button" 
+                onClick={handleCancelEdit}
+                className="bg-gray-500 hover:bg-gray-600 text-white font-medium py-2 px-4 rounded-lg transition-colors"
+                data-testid="button-cancel"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Leave Records */}
+      <div className="bg-white rounded-lg shadow p-6">
+        <h3 className="text-lg font-semibold text-gray-900 mb-4">Leave Records</h3>
+        <p className="text-sm text-gray-600 mb-4">All leave records for {employee.name}</p>
+        
+        {leavesLoading ? (
+          <div className="space-y-4">
+            {[1, 2, 3].map(i => (
+              <div key={i} className="animate-pulse">
+                <div className="h-4 bg-gray-200 rounded w-3/4 mb-2"></div>
+                <div className="h-3 bg-gray-200 rounded w-1/2"></div>
+              </div>
+            ))}
+          </div>
+        ) : leaveRequests && leaveRequests.length > 0 ? (
+          <div className="space-y-4">
+            {leaveRequests.map((leave: LeaveRequest) => (
+              <div key={leave.id} className="border rounded-lg p-4 space-y-2" data-testid={`card-leave-${leave.id}`}>
+                <div className="flex justify-between items-start">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-medium">
+                        {formatDate(leave.startDate)} to {formatDate(leave.endDate)}
+                      </span>
+                      <span className="px-2 py-1 bg-gray-100 text-gray-800 text-xs rounded">{leave.daysCount} days</span>
+                      <span className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded">{leave.leaveType}</span>
+                      {getStatusBadge(leave.status)}
+                    </div>
+                    <p className="text-gray-600 text-sm">{leave.reason}</p>
+                    <p className="text-xs text-gray-500">Year: {leave.year}</p>
+                  </div>
+                  <div className="flex gap-2">
+                    <button 
+                      onClick={() => handleEdit(leave)}
+                      className="bg-blue-100 hover:bg-blue-200 text-blue-700 px-2 py-1 rounded text-xs font-medium transition-colors"
+                      data-testid={`button-edit-${leave.id}`}
+                    >
+                      Edit
+                    </button>
+                    <button 
+                      onClick={() => {
+                        if (confirm('Are you sure you want to delete this leave record?')) {
+                          deleteLeave.mutate(leave.id);
+                        }
+                      }}
+                      className="bg-red-100 hover:bg-red-200 text-red-700 px-2 py-1 rounded text-xs font-medium transition-colors"
+                      data-testid={`button-delete-${leave.id}`}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="text-center text-gray-500 py-8">
+            No leave records found for {employee.name}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function LeaveStatus() {
+  const [activeTab, setActiveTab] = useState<string>("");
+  const { data: employees, isLoading } = useQuery<Employee[]>({
+    queryKey: ["/api/employees"]
+  });
+
+  // Set active tab to first employee when data loads
+  if (employees && employees.length > 0 && !activeTab) {
+    setActiveTab(employees[0].id);
+  }
+
+  if (isLoading) {
+    return (
+      <div className="animate-pulse">
+        <div className="h-8 bg-gray-200 rounded w-1/4 mb-6"></div>
+        <div className="h-32 bg-gray-200 rounded"></div>
+      </div>
+    );
+  }
+
+  if (!employees || employees.length === 0) {
+    return (
+      <div className="text-center py-12">
+        <h1 className="text-2xl font-bold text-gray-900 mb-4">Leave Status</h1>
+        <p className="text-gray-600">No employees found. Add employees first.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold text-gray-900" data-testid="text-page-title">Leave Status</h1>
+        <p className="mt-1 text-gray-600">Manage employee leave records and track balances</p>
+      </div>
+
+      {/* Employee Tabs */}
+      <div className="border-b border-gray-200 mb-6">
+        <nav className="-mb-px flex space-x-8 overflow-x-auto">
+          {employees.map((employee) => (
+            <button
+              key={employee.id}
+              onClick={() => setActiveTab(employee.id)}
+              className={`py-2 px-1 border-b-2 font-medium text-sm whitespace-nowrap ${
+                activeTab === employee.id
+                  ? 'border-blue-500 text-blue-600'
+                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+              }`}
+              data-testid={`tab-employee-${employee.id}`}
+            >
+              {employee.name}
+            </button>
+          ))}
+        </nav>
+      </div>
+
+      {/* Active Employee Content */}
+      {activeTab && employees.find(emp => emp.id === activeTab) && (
+        <EmployeeLeaveTab employee={employees.find(emp => emp.id === activeTab)!} />
+      )}
+    </div>
+  );
+}
