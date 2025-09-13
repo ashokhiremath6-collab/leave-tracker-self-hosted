@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useLocation, Link } from "wouter";
 import { apiRequest } from "../lib/queryClient";
 
 export default function AddEmployee() {
+  const [location, setLocation] = useLocation();
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -26,7 +28,7 @@ export default function AddEmployee() {
       // Reset form
       setFormData({ name: "", email: "", grossMonthlySalary: "", joinDate: "" });
       // Navigate back to employees list
-      window.location.href = "/employees";
+      setLocation("/employees");
     },
   });
 
@@ -123,13 +125,13 @@ export default function AddEmployee() {
           </div>
 
           <div className="mt-8 flex justify-end space-x-4">
-            <a
+            <Link
               href="/employees"
               className="px-4 py-2 text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
               data-testid="button-cancel"
             >
               Cancel
-            </a>
+            </Link>
             <button
               type="submit"
               disabled={createEmployee.isPending}
