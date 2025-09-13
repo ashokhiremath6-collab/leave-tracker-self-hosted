@@ -1,8 +1,8 @@
 import { QueryClient } from '@tanstack/react-query';
 
 // Default fetcher for React Query
-async function defaultQueryFn({ queryKey }: { queryKey: any[] }) {
-  let url = queryKey[0];
+async function defaultQueryFn({ queryKey }: { queryKey: readonly unknown[] }) {
+  let url = queryKey[0] as string;
   
   // If there are additional parameters (like year), append them as query params
   if (queryKey.length > 1) {
