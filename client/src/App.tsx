@@ -8,8 +8,7 @@ import Dashboard from "./pages/Dashboard";
 import EmployeeList from "./pages/EmployeeList";
 import EmployeeDetail from "./pages/EmployeeDetail";
 import AddEmployee from "./pages/AddEmployee";
-import LeaveRequests from "./pages/LeaveRequests";
-import AddLeaveRequest from "./pages/AddLeaveRequest";
+import LeaveStatus from "./pages/LeaveStatus";
 
 function Landing() {
   const { login } = useAuth();
@@ -47,8 +46,8 @@ function Navigation() {
               <a href="/employees" className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium" data-testid="nav-employees">
                 Employees
               </a>
-              <a href="/leave-requests" className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium" data-testid="nav-leave-requests">
-                Leave Requests
+              <a href="/leave-status" className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium" data-testid="nav-leave-status">
+                Leave Status
               </a>
             </div>
           </div>
@@ -77,8 +76,7 @@ function AuthenticatedApp() {
           <Route path="/employees" component={EmployeeList} />
           <Route path="/employees/new" component={AddEmployee} />
           <Route path="/employees/:id" component={EmployeeDetail} />
-          <Route path="/leave-requests" component={LeaveRequests} />
-          <Route path="/leave-requests/new" component={AddLeaveRequest} />
+          <Route path="/leave-status" component={LeaveStatus} />
         </Switch>
       </main>
     </div>
