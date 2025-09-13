@@ -61,7 +61,7 @@ export default function EmployeeList() {
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
               {employees.map((employee: any) => (
-                <tr key={employee.id} data-testid={`row-employee-${employee.id}`}>
+                <tr key={employee.id} data-testid={`row-employee-${employee.id}`} className="hover:bg-gray-50 cursor-pointer" onClick={() => window.location.href = `/employees/${employee.id}`}>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="font-medium text-gray-900">{employee.name}</div>
                   </td>
@@ -72,7 +72,7 @@ export default function EmployeeList() {
                     <div className="text-gray-600">{employee.joinDate}</div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="text-gray-600">${employee.grossMonthlySalary?.toLocaleString()}</div>
+                    <div className="text-gray-600">₹{employee.grossMonthlySalary?.toLocaleString('en-IN')}</div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${

@@ -88,7 +88,7 @@ export default function AddEmployee() {
 
             <div>
               <label htmlFor="grossMonthlySalary" className="block text-sm font-medium text-gray-700 mb-1">
-                Monthly Salary ($)
+                Monthly Salary (₹)
               </label>
               <input
                 type="number"
@@ -100,7 +100,7 @@ export default function AddEmployee() {
                 min="0"
                 step="0.01"
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                placeholder="Enter monthly salary"
+                placeholder="Enter monthly salary in Rupees"
                 data-testid="input-salary"
               />
             </div>

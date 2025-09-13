@@ -117,6 +117,21 @@ router.delete('/api/leave-requests/:id', async (req, res) => {
   }
 });
 
+// Leave balance routes
+router.get('/api/employees/:employeeId/leave-balance', async (req, res) => {
+  try {
+    const { year } = req.query;
+    const balance = await storage.getEmployeeLeaveBalance(
+      req.params.employeeId,
+      req.tenantId,
+      year ? parseInt(String(year)) : undefined
+    );
+    res.json(balance);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch leave balance' });
+  }
+});
+
 // Dashboard routes
 router.get('/api/dashboard/stats', async (req, res) => {
   try {

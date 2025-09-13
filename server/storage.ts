@@ -38,6 +38,16 @@ export interface IStorage {
     pendingRequests: number;
     totalLeaveBalance: number;
   }>;
+  
+  // Leave balance methods
+  getEmployeeLeaveBalance(employeeId: string, tenantId: string, year?: number): Promise<{
+    allowableLeave: number;
+    usedLeave: number;
+    remainingLeave: number;
+    excessLeave: number;
+    deductionAmount: number;
+    dailySalary: number;
+  }>;
 }
 
 // In-memory storage implementation for development
@@ -189,10 +199,49 @@ export class MemStorage implements IStorage {
       totalEmployees: employees.length,
       onLeaveToday: onLeaveToday.size,
       pendingRequests,
-      totalLeaveBalance: 0, // Could calculate actual balances later
+      totalLeaveBalance: employees.length * 30, // 30 days per employee
     };
   }
 
+  async getEmployeeLeaveBalance(employeeId: string, tenantId: string, year?: number): Promise<{
+    allowableLeave: number;
+    usedLeave: number;
+    remainingLeave: number;
+    excessLeave: number;
+    deductionAmount: number;
+    dailySalary: number;
+  }> {
+    const employee = await this.getEmployee(employeeId, tenantId);
+    if (!employee) {
+      throw new Error('Employee not found');
+    }
+    
+    const currentYear = year || new Date().getFullYear();
+    const leaveRequests = await this.getLeaveRequestsByEmployee(employeeId, tenantId, currentYear);
+    
+    // Calculate used leave (only approved requests)
+    const approvedRequests = leaveRequests.filter(req => req.status === 'approved');
+    const usedLeave = approvedRequests.reduce((total, req) => total + req.daysCount, 0);
+    
+    // Constants
+    const allowableLeave = 30; // 30 days per year
+    const remainingLeave = Math.max(0, allowableLeave - usedLeave);
+    const excessLeave = Math.max(0, usedLeave - allowableLeave);
+    
+    // Calculate daily salary (26 working days per month)
+    const dailySalary = employee.grossMonthlySalary / 26;
+    const deductionAmount = excessLeave * dailySalary;
+    
+    return {
+      allowableLeave,
+      usedLeave,
+      remainingLeave,
+      excessLeave,
+      deductionAmount,
+      dailySalary,
+    };
+  }
+  
   private isDateInRange(date: string, startDate: string, endDate: string): boolean {
     const parseDate = (dateStr: string) => {
       const [day, month, year] = dateStr.split('/');

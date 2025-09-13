@@ -6,6 +6,7 @@ import { useAuth } from "./hooks/useAuth";
 // Import pages
 import Dashboard from "./pages/Dashboard";
 import EmployeeList from "./pages/EmployeeList";
+import EmployeeDetail from "./pages/EmployeeDetail";
 import AddEmployee from "./pages/AddEmployee";
 import LeaveRequests from "./pages/LeaveRequests";
 import AddLeaveRequest from "./pages/AddLeaveRequest";
@@ -75,6 +76,7 @@ function AuthenticatedApp() {
           <Route path="/" component={Dashboard} />
           <Route path="/employees" component={EmployeeList} />
           <Route path="/employees/new" component={AddEmployee} />
+          <Route path="/employees/:id" component={EmployeeDetail} />
           <Route path="/leave-requests" component={LeaveRequests} />
           <Route path="/leave-requests/new" component={AddLeaveRequest} />
         </Switch>
