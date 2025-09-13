@@ -1,3 +1,4 @@
+import { eq, and, sql } from "drizzle-orm";
 import {
   organizations,
   employees,
@@ -9,6 +10,7 @@ import {
   type InsertEmployee,
   type InsertLeaveRequest
 } from "@shared/schema";
+import { db } from "./db";
 
 // Tenant-scoped storage interface
 export interface IStorage {
@@ -255,4 +257,139 @@ export class MemStorage implements IStorage {
   }
 }
 
-export const storage = new MemStorage();
+// Database storage implementation using PostgreSQL
+export class DatabaseStorage implements IStorage {
+  async getDefaultOrganization(): Promise<Organization> {
+    const result = await db.select().from(organizations).where(eq(organizations.id, "default-org-id")).limit(1);
+    if (result.length === 0) {
+      // Create default organization if it doesn't exist
+      const defaultOrg = await this.createOrganization({ name: "Default Organization" });
+      return defaultOrg;
+    }
+    return result[0];
+  }
+
+  async createOrganization(org: InsertOrganization): Promise<Organization> {
+    const result = await db.insert(organizations).values(org).returning();
+    return result[0];
+  }
+
+  async getAllEmployees(tenantId: string): Promise<Employee[]> {
+    return await db.select().from(employees).where(eq(employees.tenantId, tenantId));
+  }
+
+  async getEmployee(id: string, tenantId: string): Promise<Employee | undefined> {
+    const result = await db.select().from(employees).where(and(eq(employees.id, id), eq(employees.tenantId, tenantId))).limit(1);
+    return result[0];
+  }
+
+  async getEmployeeByEmail(email: string, tenantId: string): Promise<Employee | undefined> {
+    const result = await db.select().from(employees).where(and(eq(employees.email, email), eq(employees.tenantId, tenantId))).limit(1);
+    return result[0];
+  }
+
+  async createEmployee(employee: InsertEmployee & { tenantId: string }): Promise<Employee> {
+    const result = await db.insert(employees).values(employee).returning();
+    return result[0];
+  }
+
+  async updateEmployee(id: string, employee: Partial<InsertEmployee>, tenantId: string): Promise<Employee | undefined> {
+    const result = await db.update(employees).set(employee).where(and(eq(employees.id, id), eq(employees.tenantId, tenantId))).returning();
+    return result[0];
+  }
+
+  async getLeaveRequestsByEmployee(employeeId: string, tenantId: string, year?: number): Promise<LeaveRequest[]> {
+    let query = db.select().from(leaveRequests).where(and(eq(leaveRequests.employeeId, employeeId), eq(leaveRequests.tenantId, tenantId)));
+    if (year) {
+      query = query.where(and(eq(leaveRequests.employeeId, employeeId), eq(leaveRequests.tenantId, tenantId), eq(leaveRequests.year, year)));
+    }
+    return await query;
+  }
+
+  async getAllLeaveRequests(tenantId: string, status?: string): Promise<LeaveRequest[]> {
+    let query = db.select().from(leaveRequests).where(eq(leaveRequests.tenantId, tenantId));
+    if (status) {
+      query = query.where(and(eq(leaveRequests.tenantId, tenantId), eq(leaveRequests.status, status)));
+    }
+    return await query;
+  }
+
+  async getLeaveRequest(id: string, tenantId: string): Promise<LeaveRequest | undefined> {
+    const result = await db.select().from(leaveRequests).where(and(eq(leaveRequests.id, id), eq(leaveRequests.tenantId, tenantId))).limit(1);
+    return result[0];
+  }
+
+  async createLeaveRequest(request: InsertLeaveRequest & { tenantId: string }): Promise<LeaveRequest> {
+    const result = await db.insert(leaveRequests).values(request).returning();
+    return result[0];
+  }
+
+  async updateLeaveRequest(id: string, request: Partial<InsertLeaveRequest>, tenantId: string): Promise<LeaveRequest | undefined> {
+    const result = await db.update(leaveRequests).set(request).where(and(eq(leaveRequests.id, id), eq(leaveRequests.tenantId, tenantId))).returning();
+    return result[0];
+  }
+
+  async deleteLeaveRequest(id: string, tenantId: string): Promise<boolean> {
+    const result = await db.delete(leaveRequests).where(and(eq(leaveRequests.id, id), eq(leaveRequests.tenantId, tenantId))).returning();
+    return result.length > 0;
+  }
+
+  async getDashboardStats(tenantId: string): Promise<{
+    totalEmployees: number;
+    onLeaveToday: number;
+    pendingRequests: number;
+    totalLeaveBalance: number;
+  }> {
+    const totalEmployees = (await db.select().from(employees).where(eq(employees.tenantId, tenantId))).length;
+    const pendingRequests = (await db.select().from(leaveRequests).where(and(eq(leaveRequests.tenantId, tenantId), eq(leaveRequests.status, "pending")))).length;
+    
+    return {
+      totalEmployees,
+      onLeaveToday: 0, // TODO: Implement based on current date
+      pendingRequests,
+      totalLeaveBalance: 0, // TODO: Calculate total leave balance
+    };
+  }
+
+  async getEmployeeLeaveBalance(employeeId: string, tenantId: string, year?: number): Promise<{
+    allowableLeave: number;
+    usedLeave: number;
+    remainingLeave: number;
+    excessLeave: number;
+    deductionAmount: number;
+    dailySalary: number;
+  }> {
+    const employee = await this.getEmployee(employeeId, tenantId);
+    if (!employee) {
+      throw new Error('Employee not found');
+    }
+    
+    const currentYear = year || new Date().getFullYear();
+    const leaveRequestsData = await this.getLeaveRequestsByEmployee(employeeId, tenantId, currentYear);
+    
+    // Calculate used leave (only approved requests)
+    const approvedRequests = leaveRequestsData.filter(req => req.status === 'approved');
+    const usedLeave = approvedRequests.reduce((total, req) => total + req.daysCount, 0);
+    
+    // Constants
+    const allowableLeave = 30; // 30 days per year
+    const remainingLeave = Math.max(0, allowableLeave - usedLeave);
+    const excessLeave = Math.max(0, usedLeave - allowableLeave);
+    
+    // Calculate daily salary (26 working days per month)
+    const dailySalary = employee.grossMonthlySalary / 26;
+    const deductionAmount = excessLeave * dailySalary;
+    
+    return {
+      allowableLeave,
+      usedLeave,
+      remainingLeave,
+      excessLeave,
+      deductionAmount,
+      dailySalary,
+    };
+  }
+}
+
+// Use database storage
+export const storage = new DatabaseStorage();
