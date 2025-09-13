@@ -1,254 +1,152 @@
-import { useState, useEffect } from "react";
-import { Link, useLocation } from "wouter";
-import { useAuth } from "@/hooks/useAuth";
-import { useToast } from "@/hooks/use-toast";
+import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
-import { ArrowLeft, User, Save } from "lucide-react";
-import { apiRequest } from "@/lib/queryClient";
-import { isUnauthorizedError } from "@/lib/authUtils";
-
-const addEmployeeSchema = z.object({
-  name: z.string().min(1, "Name is required"),
-  email: z.string().email("Valid email is required"),
-  joinDate: z.string().min(1, "Join date is required"),
-  grossMonthlySalary: z.number().min(0, "Salary must be positive"),
-  active: z.boolean().default(true),
-});
-
-type AddEmployeeFormData = z.infer<typeof addEmployeeSchema>;
+import { apiRequest } from "../lib/queryClient";
 
 export default function AddEmployee() {
-  const { toast } = useToast();
-  const { isAuthenticated, isLoading, isAdmin } = useAuth();
-  const queryClient = useQueryClient();
-  const [, navigate] = useLocation();
-
-  const form = useForm<AddEmployeeFormData>({
-    resolver: zodResolver(addEmployeeSchema),
-    defaultValues: {
-      name: "",
-      email: "",
-      joinDate: "",
-      grossMonthlySalary: 0,
-      active: true,
-    },
+  const [formData, setFormData] = useState({
+    name: "",
+    email: "",
+    grossMonthlySalary: "",
+    joinDate: "",
   });
 
-  // Add employee mutation
-  const addEmployeeMutation = useMutation({
-    mutationFn: async (data: AddEmployeeFormData) => {
-      return await apiRequest("POST", "/api/employees", data);
-    },
+  const queryClient = useQueryClient();
+  
+  const createEmployee = useMutation({
+    mutationFn: (data: any) => apiRequest("/api/employees", {
+      method: "POST",
+      body: JSON.stringify({
+        ...data,
+        grossMonthlySalary: parseFloat(data.grossMonthlySalary),
+      }),
+    }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/employees"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
-      toast({
-        title: "Success",
-        description: "Employee added successfully",
-      });
-      navigate("/admin/employees");
-    },
-    onError: (error: Error) => {
-      if (isUnauthorizedError(error)) {
-        toast({
-          title: "Unauthorized",
-          description: "You are logged out. Logging in again...",
-          variant: "destructive",
-        });
-        setTimeout(() => {
-          window.location.href = "/api/login";
-        }, 500);
-        return;
-      }
-      toast({
-        title: "Error",
-        description: "Failed to add employee",
-        variant: "destructive",
-      });
+      // Reset form
+      setFormData({ name: "", email: "", grossMonthlySalary: "", joinDate: "" });
+      // Navigate back to employees list
+      window.location.href = "/employees";
     },
   });
 
-  // Redirect if not admin
-  useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
-      toast({
-        title: "Unauthorized",
-        description: "You are logged out. Logging in again...",
-        variant: "destructive",
-      });
-      setTimeout(() => {
-        window.location.href = "/api/login";
-      }, 500);
-      return;
-    }
-    
-    if (!isLoading && isAuthenticated && !isAdmin) {
-      toast({
-        title: "Access Denied",
-        description: "Admin access required",
-        variant: "destructive",
-      });
-      setTimeout(() => {
-        window.location.href = "/";
-      }, 500);
-      return;
-    }
-  }, [isAuthenticated, isLoading, isAdmin, toast]);
-
-  const onSubmit = (data: AddEmployeeFormData) => {
-    addEmployeeMutation.mutate(data);
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    createEmployee.mutate(formData);
   };
 
-  if (isLoading) {
-    return (
-      <div className="container mx-auto p-6">
-        <div className="animate-pulse space-y-4">
-          <div className="h-8 bg-gray-200 rounded w-1/4"></div>
-          <div className="h-64 bg-gray-200 rounded"></div>
-        </div>
-      </div>
-    );
-  }
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value,
+    });
+  };
 
   return (
-    <div className="container mx-auto p-6" data-testid="add-employee">
-      {/* Header */}
+    <div>
       <div className="mb-6">
-        <div className="flex items-center gap-4 mb-4">
-          <Button variant="outline" size="sm" asChild data-testid="button-back">
-            <Link href="/admin/employees">
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Back to Employee List
-            </Link>
-          </Button>
-        </div>
-        
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight" data-testid="text-page-title">
-            Add New Employee
-          </h1>
-          <p className="text-muted-foreground">
-            Create a new employee profile with their personal and employment details
-          </p>
-        </div>
+        <h1 className="text-2xl font-bold text-gray-900" data-testid="text-page-title">Add Employee</h1>
+        <p className="mt-1 text-gray-600">Add a new employee to your organization</p>
       </div>
 
-      {/* Add Employee Form */}
-      <Card data-testid="card-add-employee">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <User className="h-5 w-5" />
-            Employee Information
-          </CardTitle>
-          <CardDescription>
-            Fill in the employee's details below. All fields are required.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-2">
-                <Label htmlFor="name">Full Name *</Label>
-                <Input
-                  id="name"
-                  {...form.register("name")}
-                  placeholder="Enter employee's full name"
-                  data-testid="input-name"
-                />
-                {form.formState.errors.name && (
-                  <p className="text-sm text-red-600" data-testid="error-name">
-                    {form.formState.errors.name.message}
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="email">Email Address *</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  {...form.register("email")}
-                  placeholder="Enter email address"
-                  data-testid="input-email"
-                />
-                {form.formState.errors.email && (
-                  <p className="text-sm text-red-600" data-testid="error-email">
-                    {form.formState.errors.email.message}
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="joinDate">Join Date *</Label>
-                <Input
-                  id="joinDate"
-                  {...form.register("joinDate")}
-                  placeholder="DD/MM/YYYY"
-                  data-testid="input-join-date"
-                />
-                {form.formState.errors.joinDate && (
-                  <p className="text-sm text-red-600" data-testid="error-join-date">
-                    {form.formState.errors.joinDate.message}
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="grossMonthlySalary">Monthly Salary (₹) *</Label>
-                <Input
-                  id="grossMonthlySalary"
-                  type="number"
-                  {...form.register("grossMonthlySalary", { valueAsNumber: true })}
-                  placeholder="Enter monthly salary"
-                  data-testid="input-salary"
-                />
-                {form.formState.errors.grossMonthlySalary && (
-                  <p className="text-sm text-red-600" data-testid="error-salary">
-                    {form.formState.errors.grossMonthlySalary.message}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div className="flex items-center space-x-2">
-              <Switch
-                id="active"
-                {...form.register("active")}
-                defaultChecked={true}
-                data-testid="switch-active"
+      <div className="bg-white shadow rounded-lg">
+        <form onSubmit={handleSubmit} className="p-6">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <div>
+              <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-1">
+                Full Name
+              </label>
+              <input
+                type="text"
+                id="name"
+                name="name"
+                value={formData.name}
+                onChange={handleChange}
+                required
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                placeholder="Enter full name"
+                data-testid="input-name"
               />
-              <Label htmlFor="active">Active Employee</Label>
             </div>
 
-            <div className="flex justify-end gap-4 pt-6">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => navigate("/admin/employees")}
-                data-testid="button-cancel"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={addEmployeeMutation.isPending}
-                data-testid="button-save"
-              >
-                <Save className="h-4 w-4 mr-2" />
-                {addEmployeeMutation.isPending ? "Adding..." : "Add Employee"}
-              </Button>
+            <div>
+              <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
+                Email Address
+              </label>
+              <input
+                type="email"
+                id="email"
+                name="email"
+                value={formData.email}
+                onChange={handleChange}
+                required
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                placeholder="Enter email address"
+                data-testid="input-email"
+              />
             </div>
-          </form>
-        </CardContent>
-      </Card>
+
+            <div>
+              <label htmlFor="grossMonthlySalary" className="block text-sm font-medium text-gray-700 mb-1">
+                Monthly Salary ($)
+              </label>
+              <input
+                type="number"
+                id="grossMonthlySalary"
+                name="grossMonthlySalary"
+                value={formData.grossMonthlySalary}
+                onChange={handleChange}
+                required
+                min="0"
+                step="0.01"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                placeholder="Enter monthly salary"
+                data-testid="input-salary"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="joinDate" className="block text-sm font-medium text-gray-700 mb-1">
+                Join Date
+              </label>
+              <input
+                type="date"
+                id="joinDate"
+                name="joinDate"
+                value={formData.joinDate}
+                onChange={handleChange}
+                required
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                data-testid="input-join-date"
+              />
+            </div>
+          </div>
+
+          <div className="mt-8 flex justify-end space-x-4">
+            <a
+              href="/employees"
+              className="px-4 py-2 text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
+              data-testid="button-cancel"
+            >
+              Cancel
+            </a>
+            <button
+              type="submit"
+              disabled={createEmployee.isPending}
+              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white rounded-lg transition-colors"
+              data-testid="button-submit"
+            >
+              {createEmployee.isPending ? "Adding..." : "Add Employee"}
+            </button>
+          </div>
+
+          {createEmployee.error && (
+            <div className="mt-4 p-4 bg-red-50 border border-red-200 rounded-lg">
+              <p className="text-red-700">Failed to add employee. Please try again.</p>
+            </div>
+          )}
+        </form>
+      </div>
     </div>
   );
 }
