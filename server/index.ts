@@ -3,6 +3,7 @@ import { createServer } from 'http';
 import routes from './routes';
 import { setupVite, serveStatic, log } from './vite';
 import { setupAuth } from './replitAuth';
+import { storage } from './storage';
 
 const app = express();
 const server = createServer(app);
@@ -22,6 +23,14 @@ async function startServer() {
     // Mount routes for regular /api/* paths and tenant-scoped /t/:slug/api/* paths
     app.use('/t/:slug', routes); // for tenant-scoped routes
     app.use('/', routes); // for regular routes
+    
+    // Initialize default organization to ensure it exists in production
+    try {
+      await storage.getDefaultOrganization();
+      log('✅ Default organization initialized');
+    } catch (error) {
+      console.error('❌ Failed to initialize default organization:', error);
+    }
     
     if (isProduction) {
       // In production, serve static files
