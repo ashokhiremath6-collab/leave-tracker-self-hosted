@@ -11,6 +11,7 @@ import {
   type InsertLeaveRequest
 } from "@shared/schema";
 import { db } from "./db";
+import { calculateLeaveBalance, calculateLeaveDays } from "@shared/leave-utils";
 
 // Tenant-scoped storage interface
 export interface IStorage {
@@ -299,19 +300,17 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getLeaveRequestsByEmployee(employeeId: string, tenantId: string, year?: number): Promise<LeaveRequest[]> {
-    let query = db.select().from(leaveRequests).where(and(eq(leaveRequests.employeeId, employeeId), eq(leaveRequests.tenantId, tenantId)));
     if (year) {
-      query = query.where(and(eq(leaveRequests.employeeId, employeeId), eq(leaveRequests.tenantId, tenantId), eq(leaveRequests.year, year)));
+      return await db.select().from(leaveRequests).where(and(eq(leaveRequests.employeeId, employeeId), eq(leaveRequests.tenantId, tenantId), eq(leaveRequests.year, year)));
     }
-    return await query;
+    return await db.select().from(leaveRequests).where(and(eq(leaveRequests.employeeId, employeeId), eq(leaveRequests.tenantId, tenantId)));
   }
 
   async getAllLeaveRequests(tenantId: string, status?: string): Promise<LeaveRequest[]> {
-    let query = db.select().from(leaveRequests).where(eq(leaveRequests.tenantId, tenantId));
     if (status) {
-      query = query.where(and(eq(leaveRequests.tenantId, tenantId), eq(leaveRequests.status, status)));
+      return await db.select().from(leaveRequests).where(and(eq(leaveRequests.tenantId, tenantId), eq(leaveRequests.status, status)));
     }
-    return await query;
+    return await db.select().from(leaveRequests).where(eq(leaveRequests.tenantId, tenantId));
   }
 
   async getLeaveRequest(id: string, tenantId: string): Promise<LeaveRequest | undefined> {
@@ -367,27 +366,16 @@ export class DatabaseStorage implements IStorage {
     const currentYear = year || new Date().getFullYear();
     const leaveRequestsData = await this.getLeaveRequestsByEmployee(employeeId, tenantId, currentYear);
     
-    // Calculate used leave (only approved requests)
+    // Calculate used leave (only approved requests) - recalculate excluding Sundays
     const approvedRequests = leaveRequestsData.filter(req => req.status === 'approved');
-    const usedLeave = approvedRequests.reduce((total, req) => total + req.daysCount, 0);
+    const usedLeave = approvedRequests.reduce((total, req) => {
+      // Recalculate days excluding Sundays for accurate count
+      const actualDays = calculateLeaveDays(req.startDate, req.endDate);
+      return total + actualDays;
+    }, 0);
     
-    // Constants
-    const allowableLeave = 30; // 30 days per year
-    const remainingLeave = Math.max(0, allowableLeave - usedLeave);
-    const excessLeave = Math.max(0, usedLeave - allowableLeave);
-    
-    // Calculate daily salary (26 working days per month)
-    const dailySalary = employee.grossMonthlySalary / 26;
-    const deductionAmount = excessLeave * dailySalary;
-    
-    return {
-      allowableLeave,
-      usedLeave,
-      remainingLeave,
-      excessLeave,
-      deductionAmount,
-      dailySalary,
-    };
+    // Use the enhanced leave balance calculation
+    return calculateLeaveBalance(usedLeave, employee.grossMonthlySalary);
   }
 }
 

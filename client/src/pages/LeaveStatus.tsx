@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { insertLeaveRequestSchema } from "@shared/schema";
 import { z } from "zod";
 import { format, parse } from "date-fns";
+import { calculateLeaveDays } from "@shared/leave-utils";
 
 // Custom form schema that includes status for admin control
 const leaveFormSchema = insertLeaveRequestSchema.extend({
@@ -56,12 +57,9 @@ function formatDate(dateString: string): string {
   return `${day}-${month}-${year}`;
 }
 
-function calculateDays(startDate: string, endDate: string): number {
-  const start = parse(startDate, 'dd/MM/yyyy', new Date());
-  const end = parse(endDate, 'dd/MM/yyyy', new Date());
-  const diffTime = Math.abs(end.getTime() - start.getTime());
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-  return diffDays + 1; // Include both start and end date
+// Use the enhanced calculation that excludes Sundays
+function calculateWorkingDays(startDate: string, endDate: string): number {
+  return calculateLeaveDays(startDate, endDate);
 }
 
 function EmployeeLeaveTab({ employee }: { employee: Employee }) {
@@ -93,7 +91,7 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
 
   const createLeave = useMutation({
     mutationFn: (data: LeaveFormValues) => {
-      const daysCount = calculateDays(data.startDate, data.endDate);
+      const daysCount = calculateWorkingDays(data.startDate, data.endDate);
       const year = parse(data.startDate, 'dd/MM/yyyy', new Date()).getFullYear();
       
       return apiRequest("/api/leave-requests", {
@@ -121,7 +119,7 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
     mutationFn: ({ id, data }: { id: string; data: Partial<LeaveFormValues> }) => {
       let updateData = { ...data };
       if (data.startDate && data.endDate) {
-        const daysCount = calculateDays(data.startDate, data.endDate);
+        const daysCount = calculateWorkingDays(data.startDate, data.endDate);
         const year = parse(data.startDate, 'dd/MM/yyyy', new Date()).getFullYear();
         updateData = {
           ...data,
@@ -251,11 +249,11 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
               <>
                 <div className="flex justify-between">
                   <span className="text-sm text-gray-500">Allowable Leave:</span>
-                  <span className="font-medium">{leaveBalance.allowableLeave} days</span>
+                  <span className="font-medium">{leaveBalance.allowableLeave} days/year</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-sm text-gray-500">Used Leave:</span>
-                  <span className="font-medium">{leaveBalance.usedLeave} days</span>
+                  <span className="font-medium">{leaveBalance.usedLeave} days (excl. Sundays)</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-sm text-gray-500">Remaining:</span>
@@ -265,20 +263,31 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
                 </div>
                 {leaveBalance.excessLeave > 0 && (
                   <>
-                    <div className="flex justify-between">
-                      <span className="text-sm text-gray-500">Excess Leave:</span>
-                      <span className="font-medium text-red-600">{leaveBalance.excessLeave} days</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-sm text-gray-500">Daily Salary:</span>
-                      <span className="font-medium">{formatCurrency(leaveBalance.dailySalary)}</span>
-                    </div>
-                    <div className="flex justify-between border-t pt-2">
-                      <span className="text-sm font-medium text-red-600">Deduction Amount:</span>
-                      <span className="font-bold text-red-600">{formatCurrency(leaveBalance.deductionAmount)}</span>
+                    <div className="border-t pt-2 mt-3">
+                      <h4 className="text-sm font-semibold text-red-700 mb-2">Excess Leave Deduction</h4>
+                      <div className="space-y-1">
+                        <div className="flex justify-between">
+                          <span className="text-sm text-gray-500">Excess Days:</span>
+                          <span className="font-medium text-red-600">{leaveBalance.excessLeave} days</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-sm text-gray-500">Daily Rate:</span>
+                          <span className="font-medium text-gray-700">{formatCurrency(leaveBalance.dailySalary)}/day</span>
+                        </div>
+                        <div className="text-xs text-gray-400 mb-2">
+                          (Monthly Salary ÷ 26 working days)
+                        </div>
+                        <div className="flex justify-between border-t pt-2">
+                          <span className="text-sm font-medium text-red-600">Total Deduction:</span>
+                          <span className="font-bold text-red-600">{formatCurrency(leaveBalance.deductionAmount)}</span>
+                        </div>
+                      </div>
                     </div>
                   </>
                 )}
+                <div className="text-xs text-gray-400 mt-3 pt-2 border-t">
+                  * Leave calculation excludes Sundays from total days
+                </div>
               </>
             ) : (
               <div className="text-center text-gray-500">Loading balance...</div>
