@@ -49,7 +49,7 @@ export interface IStorage {
   getDashboardStats(tenantId: string): Promise<{
     totalEmployees: number;
     onLeaveToday: number;
-    pendingRequests: number;
+    excessLeaveCount: number;
     totalLeaveBalance: number;
   }>;
   
@@ -212,7 +212,7 @@ export class MemStorage implements IStorage {
     const newRequest: LeaveRequest = {
       id,
       ...request,
-      status: "pending",
+      status: request.status || "approved",
       reason: request.reason || null,
     };
     this.leaveRequests.set(id, newRequest);
@@ -260,12 +260,19 @@ export class MemStorage implements IStorage {
       }
     }
 
-    const pendingRequests = allRequests.filter(req => req.status === "pending").length;
+    // Count employees with excess leave
+    let excessLeaveCount = 0;
+    for (const employee of employees) {
+      const balance = await this.getEmployeeLeaveBalance(employee.id, tenantId);
+      if (balance.excessLeave > 0) {
+        excessLeaveCount++;
+      }
+    }
 
     return {
       totalEmployees: employees.length,
       onLeaveToday: onLeaveToday.size,
-      pendingRequests,
+      excessLeaveCount,
       totalLeaveBalance: employees.length * 30, // 30 days per employee
     };
   }
@@ -439,18 +446,56 @@ export class DatabaseStorage implements IStorage {
   async getDashboardStats(tenantId: string): Promise<{
     totalEmployees: number;
     onLeaveToday: number;
-    pendingRequests: number;
+    excessLeaveCount: number;
     totalLeaveBalance: number;
   }> {
     const totalEmployees = (await db.select().from(employees).where(eq(employees.tenantId, tenantId))).length;
-    const pendingRequests = (await db.select().from(leaveRequests).where(and(eq(leaveRequests.tenantId, tenantId), eq(leaveRequests.status, "pending")))).length;
+    
+    // Count approved leave requests for today's date
+    const today = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const todayRequests = await db.select().from(leaveRequests).where(
+      and(
+        eq(leaveRequests.tenantId, tenantId),
+        eq(leaveRequests.status, "approved")
+      )
+    );
+    
+    // Count those on leave today (simplified)
+    const onLeaveToday = todayRequests.filter(req => {
+      // Check if today falls between start and end date
+      try {
+        return this.isDateInRange(today, req.startDate, req.endDate);
+      } catch (e) {
+        return false;
+      }
+    }).length;
     
     return {
       totalEmployees,
-      onLeaveToday: 0, // TODO: Implement based on current date
-      pendingRequests,
+      onLeaveToday,
+      excessLeaveCount: 0, // TODO: Calculate employees with excess leave
       totalLeaveBalance: 0, // TODO: Calculate total leave balance
     };
+  }
+  
+  // Helper method for date range checking
+  private isDateInRange(date: string, startDate: string, endDate: string): boolean {
+    const parseDate = (dateStr: string): Date => {
+      // Handle both DD/MM/YYYY and DD-MM-YYYY formats
+      const separator = dateStr.includes('/') ? '/' : '-';
+      const [day, month, year] = dateStr.split(separator);
+      return new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
+    };
+    
+    try {
+      const targetDate = parseDate(date);
+      const start = parseDate(startDate);
+      const end = parseDate(endDate);
+      
+      return targetDate >= start && targetDate <= end;
+    } catch (e) {
+      return false;
+    }
   }
 
   async getEmployeeLeaveBalance(employeeId: string, tenantId: string, year?: number): Promise<{
