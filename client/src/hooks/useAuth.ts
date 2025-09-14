@@ -3,7 +3,7 @@ import { User } from "@shared/schema";
 import { isUnauthorizedError } from "@/lib/authUtils";
 
 export function useAuth() {
-  const { data: user, isLoading, error } = useQuery<User>({
+  const { data: user, isLoading, error } = useQuery<User | null>({
     queryKey: ["/api/auth/user"],
     retry: false,
   });

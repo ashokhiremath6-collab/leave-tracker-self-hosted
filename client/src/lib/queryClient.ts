@@ -43,7 +43,9 @@ async function defaultQueryFn({ queryKey }: { queryKey: readonly unknown[] }) {
     }
   }
   
-  const response = await fetch(url);
+  const response = await fetch(url, {
+    credentials: 'include', // Include auth cookies
+  });
   
   if (!response.ok) {
     throw new Error(`HTTP error! status: ${response.status}`);
@@ -58,6 +60,7 @@ export async function apiRequest(url: string, options: RequestInit = {}) {
   const tenantScopedUrl = addTenantPrefix(url);
   
   const response = await fetch(tenantScopedUrl, {
+    credentials: 'include', // Include auth cookies
     headers: {
       'Content-Type': 'application/json',
       ...options.headers,
