@@ -127,6 +127,18 @@ router.put('/api/employees/:id', isAdmin, async (req, res) => {
   }
 });
 
+router.delete('/api/employees/:id', isAdmin, async (req, res) => {
+  try {
+    const success = await storage.deleteEmployee(req.params.id, req.tenantId);
+    if (!success) {
+      return res.status(404).json({ error: 'Employee not found' });
+    }
+    res.status(204).send();
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to delete employee' });
+  }
+});
+
 // Leave request routes - Admin sees all, employees see only their own
 router.get('/api/leave-requests', async (req, res) => {
   try {
