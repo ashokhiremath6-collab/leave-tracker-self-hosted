@@ -11,7 +11,10 @@ function getCurrentTenantSlug(): string {
 function addTenantPrefix(url: string): string {
   if (url.startsWith('/api/')) {
     const tenantSlug = getCurrentTenantSlug();
-    return `/t/${tenantSlug}${url}`;
+    // Only add tenant prefix if not already prefixed with tenant path
+    if (!url.startsWith('/t/')) {
+      return `/t/${tenantSlug}${url}`;
+    }
   }
   return url;
 }

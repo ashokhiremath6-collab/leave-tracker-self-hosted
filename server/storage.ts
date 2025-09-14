@@ -235,6 +235,12 @@ export class MemStorage implements IStorage {
     const existing = this.employees.get(id);
     if (!existing || existing.tenantId !== tenantId) return false;
     
+    // Check for related leave requests before deleting
+    const relatedLeaveRequests = await this.getLeaveRequestsByEmployee(id, tenantId);
+    if (relatedLeaveRequests.length > 0) {
+      throw new Error(`Cannot delete employee: ${relatedLeaveRequests.length} leave records exist. Please delete leave records first.`);
+    }
+    
     return this.employees.delete(id);
   }
 
@@ -485,6 +491,12 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteEmployee(id: string, tenantId: string): Promise<boolean> {
+    // Check for related leave requests before deleting
+    const relatedLeaveRequests = await this.getLeaveRequestsByEmployee(id, tenantId);
+    if (relatedLeaveRequests.length > 0) {
+      throw new Error(`Cannot delete employee: ${relatedLeaveRequests.length} leave records exist. Please delete leave records first.`);
+    }
+    
     const result = await db.delete(employees).where(and(eq(employees.id, id), eq(employees.tenantId, tenantId))).returning();
     return result.length > 0;
   }

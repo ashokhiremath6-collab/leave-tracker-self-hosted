@@ -1,10 +1,37 @@
-import { useState } from "react";
+import { useState, useContext, createContext } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation, Link } from "wouter";
 import { apiRequest } from "../lib/queryClient";
 
+// Tenant context helper
+interface TenantContextType {
+  tenantSlug: string;
+  tenantPath: (path: string) => string;
+}
+
+const TenantContext = createContext<TenantContextType | null>(null);
+
+function useTenant() {
+  const context = useContext(TenantContext);
+  if (!context) {
+    // Fallback - extract tenant from current URL
+    const [location] = useLocation();
+    const tenantMatch = location.match(/^\/t\/([^\/]+)/);
+    const tenantSlug = tenantMatch ? tenantMatch[1] : 'default';
+    
+    const tenantPath = (path: string) => {
+      const cleanPath = path.startsWith('/') ? path : `/${path}`;
+      return `/t/${tenantSlug}${cleanPath}`;
+    };
+    
+    return { tenantSlug, tenantPath };
+  }
+  return context;
+}
+
 export default function AddEmployee() {
   const [location, setLocation] = useLocation();
+  const { tenantPath } = useTenant();
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -28,7 +55,7 @@ export default function AddEmployee() {
       // Reset form
       setFormData({ name: "", email: "", grossMonthlySalary: "", joinDate: "" });
       // Navigate back to employees list
-      setLocation("/employees");
+      setLocation(tenantPath("/employees"));
     },
   });
 
@@ -126,7 +153,7 @@ export default function AddEmployee() {
 
           <div className="mt-8 flex justify-end space-x-4">
             <Link
-              href="/employees"
+              href={tenantPath("/employees")}
               className="px-4 py-2 text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
               data-testid="button-cancel"
             >

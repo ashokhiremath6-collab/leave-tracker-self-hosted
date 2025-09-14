@@ -11,6 +11,7 @@ import Dashboard from "./pages/Dashboard";
 import EmployeeList from "./pages/EmployeeList";
 import EmployeeDetail from "./pages/EmployeeDetail";
 import AddEmployee from "./pages/AddEmployee";
+import EditEmployee from "./pages/EditEmployee";
 import LeaveStatus from "./pages/LeaveStatus";
 
 // Tenant Context
@@ -211,6 +212,7 @@ function AdminApp() {
           <Route path="/t/:slug/" component={Dashboard} />
           <Route path="/t/:slug/employees" component={EmployeeList} />
           <Route path="/t/:slug/employees/new" component={AddEmployee} />
+          <Route path="/t/:slug/employees/:id/edit" component={EditEmployee} />
           <Route path="/t/:slug/employees/:id" component={EmployeeDetail} />
           <Route path="/t/:slug/leave-status" component={LeaveStatus} />
         </Switch>

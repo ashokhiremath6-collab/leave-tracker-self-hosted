@@ -1,11 +1,71 @@
-import { useQuery } from "@tanstack/react-query";
-import { useLocation } from "wouter";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useLocation, useRoute } from "wouter";
+import { apiRequest } from "../lib/queryClient";
+import { useAuth } from "../hooks/useAuth";
+import { Edit2, Trash2, Eye } from "lucide-react";
+import { useContext, createContext } from "react";
+
+// Import tenant context from App.tsx - we'll create a simple version here if needed
+interface TenantContextType {
+  tenantSlug: string;
+  tenantPath: (path: string) => string;
+}
+
+const TenantContext = createContext<TenantContextType | null>(null);
+
+function useTenant() {
+  const context = useContext(TenantContext);
+  if (!context) {
+    // Fallback - extract tenant from current URL
+    const [location] = useLocation();
+    const tenantMatch = location.match(/^\/t\/([^\/]+)/);
+    const tenantSlug = tenantMatch ? tenantMatch[1] : 'default';
+    
+    const tenantPath = (path: string) => {
+      const cleanPath = path.startsWith('/') ? path : `/${path}`;
+      return `/t/${tenantSlug}${cleanPath}`;
+    };
+    
+    return { tenantSlug, tenantPath };
+  }
+  return context;
+}
 
 export default function EmployeeList() {
   const [location, setLocation] = useLocation();
+  const queryClient = useQueryClient();
+  const { isAdmin } = useAuth();
+  const { tenantPath } = useTenant();
   const { data: employees, isLoading } = useQuery({
     queryKey: ["/api/employees"]
   });
+
+  const deleteEmployee = useMutation({
+    mutationFn: (id: string) => apiRequest(`/api/employees/${id}`, {
+      method: "DELETE",
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/employees"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
+    },
+  });
+
+  const handleEdit = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setLocation(tenantPath(`/employees/${id}/edit`));
+  };
+
+  const handleDelete = (id: string, name: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (confirm(`Are you sure you want to delete employee "${name}"? This action cannot be undone.`)) {
+      deleteEmployee.mutate(id);
+    }
+  };
+
+  const handleView = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setLocation(tenantPath(`/employees/${id}`));
+  };
 
   if (isLoading) {
     return (
@@ -30,13 +90,15 @@ export default function EmployeeList() {
           <h1 className="text-2xl font-bold text-gray-900" data-testid="text-page-title">Employees</h1>
           <p className="mt-1 text-gray-600">Manage your organization's employees</p>
         </div>
-        <a
-          href="/employees/new"
-          className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg transition-colors"
-          data-testid="button-add-employee"
-        >
-          Add Employee
-        </a>
+        {isAdmin && (
+          <a
+            href={tenantPath("/employees/new")}
+            className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg transition-colors"
+            data-testid="button-add-employee"
+          >
+            Add Employee
+          </a>
+        )}
       </div>
 
       {employees && employees.length > 0 ? (
@@ -59,11 +121,14 @@ export default function EmployeeList() {
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Status
                 </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Actions
+                </th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
               {employees.map((employee: any) => (
-                <tr key={employee.id} data-testid={`row-employee-${employee.id}`} className="hover:bg-gray-50 cursor-pointer" onClick={() => setLocation(`/employees/${employee.id}`)}>
+                <tr key={employee.id} data-testid={`row-employee-${employee.id}`} className="hover:bg-gray-50">
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="font-medium text-gray-900">{employee.name}</div>
                   </td>
@@ -85,6 +150,39 @@ export default function EmployeeList() {
                       {employee.active ? 'Active' : 'Inactive'}
                     </span>
                   </td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <div className="flex space-x-2">
+                      <button
+                        onClick={(e) => handleView(employee.id, e)}
+                        className="text-blue-600 hover:text-blue-900 p-1 rounded hover:bg-blue-50"
+                        title="View Details"
+                        data-testid={`button-view-${employee.id}`}
+                      >
+                        <Eye size={16} />
+                      </button>
+                      {isAdmin && (
+                        <>
+                          <button
+                            onClick={(e) => handleEdit(employee.id, e)}
+                            className="text-green-600 hover:text-green-900 p-1 rounded hover:bg-green-50"
+                            title="Edit Employee"
+                            data-testid={`button-edit-${employee.id}`}
+                          >
+                            <Edit2 size={16} />
+                          </button>
+                          <button
+                            onClick={(e) => handleDelete(employee.id, employee.name, e)}
+                            className="text-red-600 hover:text-red-900 p-1 rounded hover:bg-red-50"
+                            title="Delete Employee"
+                            data-testid={`button-delete-${employee.id}`}
+                            disabled={deleteEmployee.isPending}
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -94,13 +192,15 @@ export default function EmployeeList() {
         <div className="text-center py-12">
           <div className="text-gray-500 text-lg mb-4">No employees found</div>
           <p className="text-gray-400 mb-6">Get started by adding your first employee</p>
-          <a
-            href="/employees/new"
-            className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg transition-colors"
-            data-testid="button-add-first-employee"
-          >
-            Add First Employee
-          </a>
+          {isAdmin && (
+            <a
+              href={tenantPath("/employees/new")}
+              className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg transition-colors"
+              data-testid="button-add-first-employee"
+            >
+              Add First Employee
+            </a>
+          )}
         </div>
       )}
     </div>

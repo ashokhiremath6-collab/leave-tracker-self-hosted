@@ -1,10 +1,37 @@
-import { useState } from "react";
+import { useState, useContext, createContext } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRoute, Link } from "wouter";
+import { useRoute, Link, useLocation } from "wouter";
 import { apiRequest } from "../lib/queryClient";
 
+// Tenant context helper
+interface TenantContextType {
+  tenantSlug: string;
+  tenantPath: (path: string) => string;
+}
+
+const TenantContext = createContext<TenantContextType | null>(null);
+
+function useTenant() {
+  const context = useContext(TenantContext);
+  if (!context) {
+    // Fallback - extract tenant from current URL
+    const [location] = useLocation();
+    const tenantMatch = location.match(/^\/t\/([^\/]+)/);
+    const tenantSlug = tenantMatch ? tenantMatch[1] : 'default';
+    
+    const tenantPath = (path: string) => {
+      const cleanPath = path.startsWith('/') ? path : `/${path}`;
+      return `/t/${tenantSlug}${cleanPath}`;
+    };
+    
+    return { tenantSlug, tenantPath };
+  }
+  return context;
+}
+
 export default function EmployeeDetail() {
-  const [match, params] = useRoute("/employees/:id");
+  const [match, params] = useRoute("/t/:slug/employees/:id");
+  const { tenantPath } = useTenant();
   const [isAddingLeave, setIsAddingLeave] = useState(false);
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   
@@ -115,7 +142,7 @@ export default function EmployeeDetail() {
     return (
       <div className="text-center py-12">
         <div className="text-gray-500 text-lg mb-4">Employee not found</div>
-        <Link href="/employees" className="text-blue-600 hover:text-blue-700">← Back to Employees</Link>
+        <Link href={tenantPath("/employees")} className="text-blue-600 hover:text-blue-700">← Back to Employees</Link>
       </div>
     );
   }
@@ -128,7 +155,7 @@ export default function EmployeeDetail() {
           <p className="mt-1 text-gray-600">Employee Details & Leave Management</p>
         </div>
         <Link
-          href="/employees"
+          href={tenantPath("/employees")}
           className="text-gray-600 hover:text-gray-800"
           data-testid="link-back-to-employees"
         >
