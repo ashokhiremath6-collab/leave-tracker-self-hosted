@@ -38,13 +38,13 @@ router.use(authMiddleware);
 router.get('/api/employees', async (req, res) => {
   try {
     // If user is admin, return all employees
-    if (req.dbUser?.role === 'admin') {
+    if ((req.dbUser as any)?.role === 'admin') {
       const employees = await storage.getAllEmployees(req.tenantId);
       res.json(employees);
     } else {
       // Non-admin users can only see themselves if they have an employee record
-      if (req.dbUser?.employeeId) {
-        const employee = await storage.getEmployee(req.dbUser.employeeId, req.tenantId);
+      if ((req.dbUser as any)?.employeeId) {
+        const employee = await storage.getEmployee((req.dbUser as any).employeeId, req.tenantId);
         res.json(employee ? [employee] : []);
       } else {
         res.json([]);
@@ -63,7 +63,7 @@ router.get('/api/employees/:id', async (req, res) => {
     }
     
     // Only admin or the employee themselves can view employee details
-    if (req.dbUser?.role !== 'admin' && req.dbUser?.employeeId !== req.params.id) {
+    if ((req.dbUser as any)?.role !== 'admin' && (req.dbUser as any)?.employeeId !== req.params.id) {
       return res.status(403).json({ error: 'Forbidden: You can only view your own employee record' });
     }
     
@@ -102,7 +102,7 @@ router.get('/api/leave-requests', async (req, res) => {
   try {
     const { employeeId } = req.query;
     
-    if (req.dbUser?.role === 'admin') {
+    if ((req.dbUser as any)?.role === 'admin') {
       // Admins can see all leave requests, optionally filtered by employee
       if (employeeId) {
         const requests = await storage.getLeaveRequestsByEmployee(
@@ -134,7 +134,7 @@ router.get('/api/leave-requests', async (req, res) => {
 router.get('/api/employees/:employeeId/leave-requests', async (req, res) => {
   try {
     // Only admin or the employee themselves can view their leave requests
-    if (req.dbUser?.role !== 'admin' && req.dbUser?.employeeId !== req.params.employeeId) {
+    if ((req.dbUser as any)?.role !== 'admin' && (req.dbUser as any)?.employeeId !== req.params.employeeId) {
       return res.status(403).json({ error: 'Forbidden: You can only view your own leave requests' });
     }
     
@@ -244,7 +244,7 @@ router.delete('/api/leave-requests/:id', isAdmin, async (req, res) => {
 router.get('/api/employees/:employeeId/leave-balance', async (req, res) => {
   try {
     // Only admin or the employee themselves can view their leave balance
-    if (req.dbUser?.role !== 'admin' && req.dbUser?.employeeId !== req.params.employeeId) {
+    if ((req.dbUser as any)?.role !== 'admin' && (req.dbUser as any)?.employeeId !== req.params.employeeId) {
       return res.status(403).json({ error: 'Forbidden: You can only view your own leave balance' });
     }
     
