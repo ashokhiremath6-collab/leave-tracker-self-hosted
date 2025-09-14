@@ -380,4 +380,31 @@ router.put('/api/organizations/:id', isSuperAdmin, async (req, res) => {
   }
 });
 
+// User management routes - Admin only
+router.get('/api/users', isAdmin, async (req, res) => {
+  try {
+    const users = await storage.getAllUsers(req.tenantId);
+    res.json(users);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch users' });
+  }
+});
+
+router.put('/api/users/:id/role', isAdmin, async (req, res) => {
+  try {
+    const { role } = req.body;
+    if (!role || !['admin', 'employee'].includes(role)) {
+      return res.status(400).json({ error: 'Invalid role. Must be "admin" or "employee"' });
+    }
+    
+    const user = await storage.updateUserRole(req.params.id, role, req.tenantId);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    res.json(user);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to update user role' });
+  }
+});
+
 export default router;
