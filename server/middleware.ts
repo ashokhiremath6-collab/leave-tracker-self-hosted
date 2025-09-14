@@ -94,6 +94,8 @@ export async function tenantMiddleware(req: Request, res: Response, next: NextFu
     
     req.tenantId = organization.id;
     
+    // Add debug logging for production troubleshooting
+    console.log(`[tenant] slug="${tenantSlug}" tenantId="${organization.id}" org="${organization.name}"`);
     
     next();
   } catch (error) {

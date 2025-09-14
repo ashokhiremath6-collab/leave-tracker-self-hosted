@@ -4,7 +4,7 @@ import { insertEmployeeSchema, insertLeaveRequestSchema, insertOrganizationSchem
 import { tenantMiddleware, authMiddleware } from './middleware';
 import { isAuthenticated, isAdmin, isSuperAdmin } from './replitAuth';
 
-const router = Router();
+const router = Router({ mergeParams: true });
 
 // Apply tenant middleware to all routes
 router.use(tenantMiddleware);
