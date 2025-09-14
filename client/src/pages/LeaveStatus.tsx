@@ -72,7 +72,7 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
   });
 
   const { data: leaveBalance } = useQuery<LeaveBalance>({
-    queryKey: ["/api/employees", employee.id, "leave-balance"]
+    queryKey: [`/api/employees/${employee.id}/leave-balance`]
   });
 
   const { register, handleSubmit, reset, watch, setValue, formState: { errors } } = useForm<LeaveFormValues>({
@@ -105,7 +105,7 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/leave-requests"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/employees", employee.id, "leave-balance"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/employees/${employee.id}/leave-balance`] });
       setShowAddForm(false);
       reset();
       alert("Leave record added successfully");
@@ -134,7 +134,7 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/leave-requests"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/employees", employee.id, "leave-balance"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/employees/${employee.id}/leave-balance`] });
       setEditingLeave(null);
       setShowAddForm(false);
       reset();
