@@ -8,10 +8,8 @@ import { z } from "zod";
 import { format, parse } from "date-fns";
 import { calculateLeaveDays } from "@shared/leave-utils";
 
-// Simple form schema without status field - admin created records are automatically approved
+// Simple form schema for client-side - employeeId and year handled server-side
 const leaveFormSchema = z.object({
-  employeeId: z.string(),
-  year: z.number(),
   startDate: z.string(),
   endDate: z.string(),
   daysCount: z.number(),
@@ -96,8 +94,6 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
   const { register, handleSubmit, reset, watch, setValue, formState: { errors } } = useForm<LeaveFormValues>({
     resolver: zodResolver(leaveFormSchema),
     defaultValues: {
-      employeeId: employee.id,
-      year: new Date().getFullYear(),
       startDate: "",
       endDate: "",
       daysCount: 1,
@@ -109,14 +105,17 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
   const createLeave = useMutation({
     mutationFn: (data: LeaveFormValues) => {
       const daysCount = calculateWorkingDays(data.startDate, data.endDate);
-      // Let server calculate year from startDate - don't send year from client
+      // Use employee-scoped endpoint - employeeId comes from URL, not form data
       
-      return apiRequest("/api/leave-requests", {
+      return apiRequest(`/api/employees/${employee.id}/leave-requests`, {
         method: "POST",
         body: JSON.stringify({
-          ...data,
+          startDate: data.startDate,
+          endDate: data.endDate,
+          leaveType: data.leaveType,
+          reason: data.reason,
           daysCount,
-          // Remove year - server will calculate it
+          // employeeId and year are handled server-side
         }),
       });
     },
@@ -203,8 +202,6 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
     setEditingLeave(null);
     setShowAddForm(false);
     reset({
-      employeeId: employee.id,
-      year: new Date().getFullYear(),
       startDate: "",
       endDate: "",
       daysCount: 1,
@@ -319,8 +316,6 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
             {editingLeave ? 'Edit Leave Record' : 'Add Leave Record'}
           </h3>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            {/* Hidden field to ensure employeeId is sent with form */}
-            <input type="hidden" {...register("employeeId")} />
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>

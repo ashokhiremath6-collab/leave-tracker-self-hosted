@@ -150,11 +150,14 @@ router.get('/api/employees/:employeeId/leave-requests', async (req, res) => {
   }
 });
 
-// Only admins can create leave requests (as per requirements)
-router.post('/api/leave-requests', isAdmin, async (req, res) => {
+// Employee-scoped leave request creation - employeeId comes from URL params (not form data)
+router.post('/api/employees/:employeeId/leave-requests', isAdmin, async (req, res) => {
   try {
-    // Validate request body without status and year fields
-    const validatedData = insertLeaveRequestSchema.omit({ status: true, year: true }).parse(req.body);
+    // Validate request body without status, year, and employeeId fields (employeeId comes from URL)
+    const validatedData = insertLeaveRequestSchema.omit({ status: true, year: true, employeeId: true }).parse(req.body);
+    
+    // Use employeeId from URL params to ensure correct employee assignment
+    const employeeId = req.params.employeeId;
     
     // Calculate year from startDate server-side (support both dd/MM/yyyy and dd-MM-yyyy)
     const parseDate = (dateStr: string): Date => {
@@ -176,6 +179,7 @@ router.post('/api/leave-requests', isAdmin, async (req, res) => {
     
     const request = await storage.createLeaveRequest({ 
       ...validatedData, 
+      employeeId,  // Use employeeId from URL params
       year,
       status: 'approved',
       tenantId: req.tenantId 
