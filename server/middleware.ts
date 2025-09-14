@@ -33,6 +33,22 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
     return next();
   }
 
+  const isDevelopment = process.env.NODE_ENV === 'development';
+  
+  // In development, allow fallback to test user if no authentication
+  if (isDevelopment && !req.isAuthenticated()) {
+    try {
+      const dbUser = await storage.getUserByEmail('admin@example.com', req.tenantId);
+      if (dbUser && dbUser.active) {
+        req.dbUser = dbUser;
+        console.log('🔧 Development mode: Using fallback admin user');
+        return next();
+      }
+    } catch (error) {
+      console.error("Development fallback error:", error);
+    }
+  }
+
   const user = req.user as any;
   
   if (!req.isAuthenticated() || !user?.claims?.email) {
