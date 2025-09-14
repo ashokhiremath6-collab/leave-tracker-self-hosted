@@ -86,7 +86,7 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
   const queryClient = useQueryClient();
 
   const { data: leaveRequests, isLoading: leavesLoading } = useQuery({
-    queryKey: ["/api/leave-requests", { employeeId: employee.id }]
+    queryKey: [`/api/employees/${employee.id}/leave-requests`]
   });
 
   const { data: leaveBalance } = useQuery<LeaveBalance>({
@@ -109,19 +109,19 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
   const createLeave = useMutation({
     mutationFn: (data: LeaveFormValues) => {
       const daysCount = calculateWorkingDays(data.startDate, data.endDate);
-      const year = parse(data.startDate, 'dd/MM/yyyy', new Date()).getFullYear();
+      // Let server calculate year from startDate - don't send year from client
       
       return apiRequest("/api/leave-requests", {
         method: "POST",
         body: JSON.stringify({
           ...data,
           daysCount,
-          year,
+          // Remove year - server will calculate it
         }),
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/leave-requests", { employeeId: employee.id }] });
+      queryClient.invalidateQueries({ queryKey: [`/api/employees/${employee.id}/leave-requests`] });
       queryClient.invalidateQueries({ queryKey: [`/api/employees/${employee.id}/leave-balance`] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] }); // Update dashboard stats
       setShowAddForm(false);
@@ -138,11 +138,11 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
       let updateData = { ...data };
       if (data.startDate && data.endDate) {
         const daysCount = calculateWorkingDays(data.startDate, data.endDate);
-        const year = parse(data.startDate, 'dd/MM/yyyy', new Date()).getFullYear();
+        // Let server calculate year from startDate - don't send year from client
         updateData = {
           ...data,
           daysCount,
-          year,
+          // Remove year - server will calculate it
         };
       }
       return apiRequest(`/api/leave-requests/${id}`, {
@@ -151,7 +151,7 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/leave-requests", { employeeId: employee.id }] });
+      queryClient.invalidateQueries({ queryKey: [`/api/employees/${employee.id}/leave-requests`] });
       queryClient.invalidateQueries({ queryKey: [`/api/employees/${employee.id}/leave-balance`] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] }); // Update dashboard stats
       setEditingLeave(null);
@@ -167,7 +167,7 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
   const deleteLeave = useMutation({
     mutationFn: (id: string) => apiRequest(`/api/leave-requests/${id}`, { method: "DELETE" }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/leave-requests", { employeeId: employee.id }] });
+      queryClient.invalidateQueries({ queryKey: [`/api/employees/${employee.id}/leave-requests`] });
       queryClient.invalidateQueries({ queryKey: [`/api/employees/${employee.id}/leave-balance`] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] }); // Update dashboard stats
       alert("Leave record deleted successfully");

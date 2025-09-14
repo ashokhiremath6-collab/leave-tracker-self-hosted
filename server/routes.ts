@@ -153,10 +153,30 @@ router.get('/api/employees/:employeeId/leave-requests', async (req, res) => {
 // Only admins can create leave requests (as per requirements)
 router.post('/api/leave-requests', isAdmin, async (req, res) => {
   try {
-    // Validate request body without status field, then add approved status
-    const validatedData = insertLeaveRequestSchema.omit({ status: true }).parse(req.body);
+    // Validate request body without status and year fields
+    const validatedData = insertLeaveRequestSchema.omit({ status: true, year: true }).parse(req.body);
+    
+    // Calculate year from startDate server-side (support both dd/MM/yyyy and dd-MM-yyyy)
+    const parseDate = (dateStr: string): Date => {
+      const separator = dateStr.includes('/') ? '/' : '-';
+      const [day, month, year] = dateStr.split(separator);
+      return new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
+    };
+    
+    let year: number;
+    try {
+      const parsedDate = parseDate(validatedData.startDate);
+      year = parsedDate.getFullYear();
+      if (!Number.isFinite(year) || year < 1900 || year > 2100) {
+        throw new Error('Invalid year calculated from startDate');
+      }
+    } catch (error) {
+      return res.status(400).json({ error: 'Invalid startDate format or calculated year', details: error });
+    }
+    
     const request = await storage.createLeaveRequest({ 
       ...validatedData, 
+      year,
       status: 'approved',
       tenantId: req.tenantId 
     });
@@ -169,9 +189,31 @@ router.post('/api/leave-requests', isAdmin, async (req, res) => {
 // Only admins can edit leave requests
 router.put('/api/leave-requests/:id', isAdmin, async (req, res) => {
   try {
-    // Allow partial updates but omit status field from validation (it's auto-managed)
-    const validatedData = insertLeaveRequestSchema.omit({ status: true }).partial().parse(req.body);
-    const request = await storage.updateLeaveRequest(req.params.id, validatedData, req.tenantId);
+    // Allow partial updates but omit status and year fields from validation
+    const validatedData = insertLeaveRequestSchema.omit({ status: true, year: true }).partial().parse(req.body);
+    
+    // If startDate is being updated, recalculate year server-side
+    let updateData = { ...validatedData };
+    if (validatedData.startDate) {
+      const parseDate = (dateStr: string): Date => {
+        const separator = dateStr.includes('/') ? '/' : '-';
+        const [day, month, year] = dateStr.split(separator);
+        return new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
+      };
+      
+      try {
+        const parsedDate = parseDate(validatedData.startDate);
+        const year = parsedDate.getFullYear();
+        if (!Number.isFinite(year) || year < 1900 || year > 2100) {
+          throw new Error('Invalid year calculated from startDate');
+        }
+        updateData.year = year;
+      } catch (error) {
+        return res.status(400).json({ error: 'Invalid startDate format or calculated year', details: error });
+      }
+    }
+    
+    const request = await storage.updateLeaveRequest(req.params.id, updateData, req.tenantId);
     if (!request) {
       return res.status(404).json({ error: 'Leave request not found' });
     }
