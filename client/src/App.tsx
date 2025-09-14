@@ -76,10 +76,6 @@ function AdminNavigation() {
   const { tenantPath } = useTenant();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   
-  // Debug logging to see what's happening
-  console.log('AdminNavigation - user:', user);
-  console.log('AdminNavigation - isSuperAdmin:', isSuperAdmin);
-  
   const toggleMobileMenu = () => setIsMobileMenuOpen(!isMobileMenuOpen);
   const closeMobileMenu = () => setIsMobileMenuOpen(false);
   
