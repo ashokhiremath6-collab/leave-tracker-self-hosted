@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import { storage } from './storage';
-import { insertEmployeeSchema, insertLeaveRequestSchema, User } from '@shared/schema';
+import { insertEmployeeSchema, insertLeaveRequestSchema, insertOrganizationSchema, User } from '@shared/schema';
 import { tenantMiddleware, authMiddleware } from './middleware';
-import { isAuthenticated, isAdmin } from './replitAuth';
+import { isAuthenticated, isAdmin, isSuperAdmin } from './replitAuth';
 
 const router = Router();
 
@@ -307,6 +307,59 @@ router.get('/api/dashboard/stats', async (req, res) => {
     res.json(stats);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch dashboard stats' });
+  }
+});
+
+// Organization management routes (Admin only)
+router.get('/api/organizations', isSuperAdmin, async (req, res) => {
+  try {
+    const organizations = await storage.getAllOrganizations();
+    res.json(organizations);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch organizations' });
+  }
+});
+
+router.get('/api/organizations/:id', isSuperAdmin, async (req, res) => {
+  try {
+    const organization = await storage.getOrganizationById(req.params.id);
+    if (!organization) {
+      return res.status(404).json({ error: 'Organization not found' });
+    }
+    res.json(organization);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch organization' });
+  }
+});
+
+router.post('/api/organizations', isSuperAdmin, async (req, res) => {
+  try {
+    const validatedData = insertOrganizationSchema.parse(req.body);
+    const organization = await storage.createOrganization(validatedData);
+    res.status(201).json(organization);
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('unique')) {
+      res.status(409).json({ error: 'Organization slug already exists' });
+    } else {
+      res.status(400).json({ error: 'Invalid organization data' });
+    }
+  }
+});
+
+router.put('/api/organizations/:id', isSuperAdmin, async (req, res) => {
+  try {
+    const validatedData = insertOrganizationSchema.partial().parse(req.body);
+    const organization = await storage.updateOrganization(req.params.id, validatedData);
+    if (!organization) {
+      return res.status(404).json({ error: 'Organization not found' });
+    }
+    res.json(organization);
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('unique')) {
+      res.status(409).json({ error: 'Organization slug already exists' });
+    } else {
+      res.status(400).json({ error: 'Invalid organization data' });
+    }
   }
 });
 

@@ -86,10 +86,20 @@ export const insertOrganizationSchema = createInsertSchema(organizations).omit({
   name: z.string().min(1, "Organization name is required").max(100, "Name too long"),
   slug: z.string()
     .min(1, "Slug is required")
-    .max(50, "Slug too long")
-    .regex(/^[a-z0-9-]+$/, "Slug can only contain lowercase letters, numbers, and hyphens")
-    .regex(/^[a-z0-9]/, "Slug must start with a letter or number")
-    .regex(/[a-z0-9]$/, "Slug must end with a letter or number"),
+    .transform((val) => {
+      // Normalize slug input: trim, lowercase, replace spaces and invalid chars with hyphens
+      return val
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9-]/g, '-') // Replace invalid characters with hyphens
+        .replace(/^-+|-+$/g, '') // Remove leading and trailing hyphens
+        .replace(/-+/g, '-'); // Collapse multiple consecutive hyphens
+    })
+    .refine((val) => val.length > 0, "Slug is required after normalization")
+    .refine((val) => val.length <= 50, "Slug too long")
+    .refine((val) => /^[a-z0-9-]+$/.test(val), "Slug can only contain lowercase letters, numbers, and hyphens")
+    .refine((val) => /^[a-z0-9]/.test(val), "Slug must start with a letter or number")
+    .refine((val) => /[a-z0-9]$/.test(val), "Slug must end with a letter or number"),
 });
 
 export const insertUserSchema = createInsertSchema(users).omit({

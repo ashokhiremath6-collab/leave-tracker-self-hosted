@@ -212,3 +212,22 @@ export const isAdmin: RequestHandler = async (req, res, next) => {
 
   next();
 };
+
+// Super admin middleware - for platform-wide operations like organization management
+export const isSuperAdmin: RequestHandler = async (req, res, next) => {
+  if (!req.isAuthenticated()) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+
+  const user = req.user as any;
+  const email = user?.claims?.email;
+  
+  // Only specific email(s) can perform super admin operations
+  const superAdminEmails = ["ashokhiremath6@gmail.com"]; // Can be expanded to multiple super admins
+  
+  if (!email || !superAdminEmails.includes(email)) {
+    return res.status(403).json({ message: "Super admin access required" });
+  }
+
+  next();
+};

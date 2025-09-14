@@ -20,8 +20,11 @@ import { calculateLeaveBalance, calculateLeaveDays } from "@shared/leave-utils";
 export interface IStorage {
   // Organization methods
   getDefaultOrganization(): Promise<Organization>;
+  getAllOrganizations(): Promise<Organization[]>;
   getOrganizationBySlug(slug: string): Promise<Organization | undefined>;
+  getOrganizationById(id: string): Promise<Organization | undefined>;
   createOrganization(org: InsertOrganization): Promise<Organization>;
+  updateOrganization(id: string, org: Partial<InsertOrganization>): Promise<Organization | undefined>;
   
   // User methods (tenant-scoped)
   getUserCount(tenantId: string): Promise<number>;
@@ -99,7 +102,21 @@ export class MemStorage implements IStorage {
     return undefined;
   }
 
+  async getAllOrganizations(): Promise<Organization[]> {
+    return Array.from(this.organizations.values());
+  }
+
+  async getOrganizationById(id: string): Promise<Organization | undefined> {
+    return this.organizations.get(id);
+  }
+
   async createOrganization(org: InsertOrganization): Promise<Organization> {
+    // Check for slug uniqueness
+    const existingOrgWithSlug = await this.getOrganizationBySlug(org.slug);
+    if (existingOrgWithSlug) {
+      throw new Error('Organization slug already exists - unique constraint violation');
+    }
+    
     const id = `org-${Date.now()}`;
     const newOrg: Organization = {
       id,
@@ -108,6 +125,23 @@ export class MemStorage implements IStorage {
     };
     this.organizations.set(id, newOrg);
     return newOrg;
+  }
+
+  async updateOrganization(id: string, org: Partial<InsertOrganization>): Promise<Organization | undefined> {
+    const existing = this.organizations.get(id);
+    if (!existing) return undefined;
+    
+    // Check for slug uniqueness if slug is being updated
+    if (org.slug && org.slug !== existing.slug) {
+      const existingOrgWithSlug = await this.getOrganizationBySlug(org.slug);
+      if (existingOrgWithSlug) {
+        throw new Error('Organization slug already exists - unique constraint violation');
+      }
+    }
+    
+    const updated = { ...existing, ...org };
+    this.organizations.set(id, updated);
+    return updated;
   }
 
   // User management methods
@@ -369,8 +403,22 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
+  async getAllOrganizations(): Promise<Organization[]> {
+    return await db.select().from(organizations);
+  }
+
+  async getOrganizationById(id: string): Promise<Organization | undefined> {
+    const result = await db.select().from(organizations).where(eq(organizations.id, id)).limit(1);
+    return result[0];
+  }
+
   async createOrganization(org: InsertOrganization): Promise<Organization> {
     const result = await db.insert(organizations).values(org).returning();
+    return result[0];
+  }
+
+  async updateOrganization(id: string, org: Partial<InsertOrganization>): Promise<Organization | undefined> {
+    const result = await db.update(organizations).set(org).where(eq(organizations.id, id)).returning();
     return result[0];
   }
 
