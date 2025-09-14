@@ -1,6 +1,6 @@
 # Overview
 
-This is a Leave Tracker application built as a full-stack web application to manage employee leave records and track salary deductions for excess leave usage. The system provides dashboard analytics, employee management, leave record tracking with automatic day calculations, and CSV import functionality for bulk leave data entry.
+This is a complete multi-tenant Leave Tracker application built as a full-stack web application to manage employee leave records and track salary deductions for excess leave usage. The system provides dashboard analytics, employee management, leave record tracking with automatic day calculations, CSV import functionality for bulk leave data entry, and comprehensive user management with role-based access control.
 
 # User Preferences
 
@@ -47,6 +47,14 @@ Preferred communication style: Simple, everyday language.
 - Real-time statistics including total employees, current leave status, excess leave cases, and total deductions
 - Year-based filtering and leave record aggregation
 
+**Multi-Tenancy & User Management**:
+- Complete multi-tenant architecture with unique URL routing (/t/company-slug/dashboard)
+- Row-level data isolation between organizations using shared database with tenant scoping
+- Role-based access control with three user levels: employee, admin, and super admin
+- User management interface for super admins to change user roles between admin and employee
+- Replit OAuth authentication with automatic user creation and tenant assignment
+- Super admin privileges based on email whitelist (ashokhiremath6@gmail.com)
+
 ## External Dependencies
 
 **UI Framework**: Radix UI primitives for accessible, unstyled components
@@ -54,7 +62,7 @@ Preferred communication style: Simple, everyday language.
 **Validation**: Zod for runtime type checking and schema validation
 **File Processing**: CSV-parse for parsing uploaded CSV files
 **Development**: Replit-specific plugins for development environment integration
-**Authentication**: Framework prepared but not currently implemented (User table exists in schema)
+**Authentication**: Full user authentication system with Replit OAuth integration and role-based access control
 
 ## Development and Deployment
 
