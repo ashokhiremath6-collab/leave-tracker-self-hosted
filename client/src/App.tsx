@@ -72,7 +72,7 @@ function Navigation() {
             {/* Mobile Menu Button */}
             <button
               onClick={toggleMobileMenu}
-              className="md:hidden relative z-20 p-3 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-md text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors"
+              className="md:hidden relative z-20 p-3 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-md text-gray-600 hover:text-gray-900 hover:bg-gray-100 touch-manipulation smooth-button"
               aria-label="Open menu"
               aria-controls="mobile-menu"
               aria-expanded={isMobileMenuOpen}
@@ -86,7 +86,7 @@ function Navigation() {
         {/* Mobile Navigation Panel */}
         <div 
           id="mobile-menu" 
-          className={`md:hidden absolute top-full left-0 right-0 bg-white border-t shadow-lg z-10 ${isMobileMenuOpen ? 'block' : 'hidden'}`}
+          className={`md:hidden absolute top-full left-0 right-0 bg-white border-t shadow-lg z-10 mobile-smooth ${isMobileMenuOpen ? 'block' : 'hidden'}`}
           role="menu"
         >
           <div className="px-4 py-2 space-y-1">

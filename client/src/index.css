@@ -80,5 +80,37 @@ body {
   /* Smooth scrolling for mobile */
   .scroll-smooth {
     scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch; /* iOS momentum scrolling */
+  }
+
+  /* Mobile UI smoothness optimizations */
+  .mobile-smooth {
+    transition: all 0.2s ease-out;
+    -webkit-transform: translateZ(0); /* Hardware acceleration */
+    transform: translateZ(0);
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+  }
+
+  /* Smooth button interactions */
+  .smooth-button {
+    transition: all 0.15s ease-out;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* Smooth tab transitions */
+  .smooth-tab {
+    transition: border-color 0.2s ease-out, background-color 0.2s ease-out, color 0.2s ease-out;
+    -webkit-transform: translateZ(0);
+    transform: translateZ(0);
+  }
+
+  /* Momentum scrolling for containers */
+  .momentum-scroll {
+    -webkit-overflow-scrolling: touch;
+    scroll-behavior: smooth;
   }
 }

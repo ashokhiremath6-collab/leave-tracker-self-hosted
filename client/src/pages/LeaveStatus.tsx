@@ -313,7 +313,7 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
       {!showAddForm && (
         <button 
           onClick={() => setShowAddForm(true)} 
-          className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-6 rounded-lg transition-colors touch-manipulation w-full sm:w-auto"
+          className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-6 rounded-lg touch-manipulation smooth-button w-full sm:w-auto"
           data-testid="button-add-leave"
         >
           + Add Leave Record
@@ -451,7 +451,7 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
                   <div className="flex gap-2 flex-shrink-0 w-full sm:w-auto">
                     <button 
                       onClick={() => handleEdit(leave)}
-                      className="bg-blue-100 hover:bg-blue-200 text-blue-700 px-4 py-3 rounded text-xs font-medium transition-colors flex-1 sm:flex-none touch-manipulation min-h-[44px]"
+                      className="bg-blue-100 hover:bg-blue-200 text-blue-700 px-4 py-3 rounded text-xs font-medium flex-1 sm:flex-none touch-manipulation smooth-button min-h-[44px]"
                       data-testid={`button-edit-${leave.id}`}
                     >
                       Edit
@@ -462,7 +462,7 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
                           deleteLeave.mutate(leave.id);
                         }
                       }}
-                      className="bg-red-100 hover:bg-red-200 text-red-700 px-4 py-3 rounded text-xs font-medium transition-colors flex-1 sm:flex-none touch-manipulation min-h-[44px]"
+                      className="bg-red-100 hover:bg-red-200 text-red-700 px-4 py-3 rounded text-xs font-medium flex-1 sm:flex-none touch-manipulation smooth-button min-h-[44px]"
                       data-testid={`button-delete-${leave.id}`}
                     >
                       Delete
@@ -520,13 +520,13 @@ export default function LeaveStatus() {
 
       {/* Employee Tabs - Mobile Optimized */}
       <div className="border-b border-gray-200 mb-6">
-        <nav className="-mb-px flex overflow-x-auto scrollbar-hide">
+        <nav className="-mb-px flex overflow-x-auto scrollbar-hide momentum-scroll">
           <div className="flex space-x-1 sm:space-x-4 min-w-full">
             {employees.map((employee) => (
               <button
                 key={employee.id}
                 onClick={() => setActiveTab(employee.id)}
-                className={`py-3 px-3 sm:px-4 border-b-2 font-medium text-sm whitespace-nowrap flex-shrink-0 min-w-0 touch-manipulation ${
+                className={`py-3 px-3 sm:px-4 border-b-2 font-medium text-sm whitespace-nowrap flex-shrink-0 min-w-0 touch-manipulation smooth-tab ${
                   activeTab === employee.id
                     ? 'border-blue-500 text-blue-600 bg-blue-50'
                     : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 hover:bg-gray-50'
