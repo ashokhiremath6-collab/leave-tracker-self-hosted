@@ -81,15 +81,31 @@ async function upsertUser(claims: any) {
     await storage.updateLastLogin(existingUser.id, defaultOrg.id);
     return existingUser;
   } else {
-    // Create new user with admin role (since this is the first user/owner)
-    // The person setting up this app should be the admin
+    // Check if this user corresponds to an existing employee
+    const existingEmployee = await storage.getEmployeeByEmail(claims["email"], defaultOrg.id);
+    
+    let role: "employee" | "admin" = "employee"; // Default role
+    let employeeId: string | null = null;
+    
+    if (existingEmployee) {
+      // Link user to existing employee record
+      employeeId = existingEmployee.id;
+    } else {
+      // Check if this is the first user in the system - make them admin
+      const allUsers = await storage.getAllEmployees(defaultOrg.id); // Using getAllEmployees as a proxy for checking if there are any users
+      if (allUsers.length === 0) {
+        role = "admin"; // First user becomes admin
+      }
+    }
+    
     const newUser = await storage.createUser({
       email: claims["email"],
       name: `${claims["first_name"] || ""} ${claims["last_name"] || ""}`.trim() || claims["email"],
-      role: "admin", // First users are admins who can manage the system
+      role,
+      employeeId,
       tenantId: defaultOrg.id,
     });
-    console.log(`✅ Created new admin user: ${claims["email"]}`);
+    console.log(`✅ Created new ${role} user: ${claims["email"]} ${employeeId ? `(linked to employee ${employeeId})` : ''}`);
     return newUser;
   }
 }
