@@ -1,5 +1,5 @@
 import { Switch, Route, Link } from "wouter";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { queryClient } from "./lib/queryClient";
 import { useAuth } from "./hooks/useAuth";
 import { useState } from "react";
@@ -195,15 +195,17 @@ function EmployeeApp() {
 function EmployeeDashboard() {
   const { user } = useAuth();
   
-  // Fetch employee data using the user's email (email-based mapping)
-  const { data: employees } = useQuery({
-    queryKey: ["/api/employees"],
+  // Fetch current user's employee profile using self-scoped endpoint
+  const { data: employee, isLoading } = useQuery({
+    queryKey: ["/api/me/employee"],
     enabled: !!user?.email
   });
   
-  // Find the employee record that matches the current user's email
-  const employee = employees?.find((emp: any) => emp.email === user?.email);
-  
+  // Show loading state
+  if (isLoading) {
+    return <div className="text-center py-8">Loading your profile...</div>;
+  }
+
   // If no employee record found, show the setup message
   if (!employee) {
     return (
