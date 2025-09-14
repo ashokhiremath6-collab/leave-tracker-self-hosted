@@ -21,11 +21,15 @@ export function useAuth() {
   // If we get a 401 error, user needs to authenticate
   const needsAuth = error && isUnauthorizedError(error as Error);
 
+  // Check if user is super admin based on email (matches backend logic)
+  const isSuperAdmin = user?.email === "ashokhiremath6@gmail.com";
+
   return {
     user,
     isLoading,
     isAuthenticated: !!user,
     isAdmin: user?.role === "admin",
+    isSuperAdmin,
     isEmployee: user?.role === "employee",
     needsAuth,
     login,

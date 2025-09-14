@@ -1,5 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
-import { Users, Calendar, AlertTriangle, IndianRupee } from "lucide-react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Users, Calendar, AlertTriangle, IndianRupee, Building2, Plus } from "lucide-react";
+import { useState } from "react";
+import { useAuth } from "../hooks/useAuth";
+import { apiRequest } from "../lib/queryClient";
 
 interface DashboardStats {
   totalEmployees: number;
@@ -9,6 +12,11 @@ interface DashboardStats {
 }
 
 export default function Dashboard() {
+  const { isSuperAdmin } = useAuth();
+  const queryClient = useQueryClient();
+  const [showOrgForm, setShowOrgForm] = useState(false);
+  const [orgFormData, setOrgFormData] = useState({ name: "", slug: "" });
+
   const { data: stats, isLoading } = useQuery<DashboardStats>({
     queryKey: ["/api/dashboard/stats"]
   });
@@ -21,11 +29,47 @@ export default function Dashboard() {
     queryKey: ["/api/leave-requests"]
   });
 
+  // Super admin functionality - fetch organizations
+  const { data: organizations = [] } = useQuery({
+    queryKey: ["/api/organizations"],
+    enabled: isSuperAdmin
+  });
+
+  // Create organization mutation
+  const createOrgMutation = useMutation({
+    mutationFn: async (orgData: { name: string; slug: string }) => {
+      return await apiRequest("POST", "/api/organizations", orgData);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/organizations"] });
+      setOrgFormData({ name: "", slug: "" });
+      setShowOrgForm(false);
+      alert("Organization created successfully!");
+    },
+    onError: (error: any) => {
+      alert(error.message || "Failed to create organization");
+    }
+  });
+
   // Create employee lookup map for displaying names
   const employeeMap = employees.reduce((acc: any, emp: any) => {
     acc[emp.id] = emp.name;
     return acc;
   }, {});
+
+  // Auto-generate slug from organization name
+  const generateSlug = (name: string) => {
+    return name.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+  };
+
+  const handleOrgSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!orgFormData.name.trim() || !orgFormData.slug.trim()) {
+      alert("Please fill in all fields");
+      return;
+    }
+    createOrgMutation.mutate(orgFormData);
+  };
 
   if (isLoading) {
     return (
@@ -101,6 +145,119 @@ export default function Dashboard() {
           </div>
         </div>
       </div>
+
+      {/* Super Admin Organization Management */}
+      {isSuperAdmin && (
+        <div className="mb-8">
+          <div className="bg-white p-6 rounded-lg shadow border-l-4 border-purple-500">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center">
+                <Building2 className="h-6 w-6 text-purple-600 mr-2" />
+                <h2 className="text-lg font-semibold text-gray-900">Organization Management</h2>
+              </div>
+              <button
+                onClick={() => setShowOrgForm(!showOrgForm)}
+                className="flex items-center px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors"
+                data-testid="button-create-organization"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Create Organization
+              </button>
+            </div>
+
+            {/* Organization Creation Form */}
+            {showOrgForm && (
+              <div className="mb-6 p-4 bg-purple-50 rounded-lg border">
+                <h3 className="font-medium text-gray-900 mb-3">Create New Organization</h3>
+                <form onSubmit={handleOrgSubmit} className="space-y-3">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Organization Name
+                      </label>
+                      <input
+                        type="text"
+                        value={orgFormData.name}
+                        onChange={(e) => {
+                          const name = e.target.value;
+                          setOrgFormData({
+                            name,
+                            slug: generateSlug(name)
+                          });
+                        }}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                        placeholder="e.g., Acme Corporation"
+                        data-testid="input-org-name"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Organization Slug
+                      </label>
+                      <input
+                        type="text"
+                        value={orgFormData.slug}
+                        onChange={(e) => setOrgFormData({...orgFormData, slug: e.target.value})}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                        placeholder="e.g., acme-corp"
+                        pattern="^[a-z0-9-]+$"
+                        data-testid="input-org-slug"
+                        required
+                      />
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="submit"
+                      disabled={createOrgMutation.isPending}
+                      className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                      data-testid="button-submit-org"
+                    >
+                      {createOrgMutation.isPending ? "Creating..." : "Create Organization"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowOrgForm(false)}
+                      className="px-4 py-2 bg-gray-300 text-gray-700 rounded-lg hover:bg-gray-400"
+                      data-testid="button-cancel-org"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              </div>
+            )}
+
+            {/* Organizations List */}
+            <div>
+              <h3 className="font-medium text-gray-900 mb-3">Existing Organizations</h3>
+              <div className="space-y-2">
+                {organizations.map((org: any) => (
+                  <div key={org.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                    <div>
+                      <span className="font-medium text-gray-900">{org.name}</span>
+                      <span className="ml-2 text-sm text-gray-500">@{org.slug}</span>
+                    </div>
+                    <a
+                      href={`/t/${org.slug}/`}
+                      className="px-3 py-1 bg-blue-100 text-blue-700 text-sm rounded-lg hover:bg-blue-200 transition-colors"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-testid={`link-org-${org.slug}`}
+                    >
+                      Visit
+                    </a>
+                  </div>
+                ))}
+                {organizations.length === 0 && (
+                  <p className="text-gray-500 text-center py-4">No organizations yet. Create one above!</p>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Quick Actions */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
