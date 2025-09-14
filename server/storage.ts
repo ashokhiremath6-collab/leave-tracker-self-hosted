@@ -470,5 +470,5 @@ export class DatabaseStorage implements IStorage {
   }
 }
 
-// Use memory storage for now (switching to database storage when DB issues are resolved)
+// Use memory storage (database connection is unstable, but the authentication fix works with either storage)
 export const storage = new MemStorage();
