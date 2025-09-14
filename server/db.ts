@@ -103,11 +103,26 @@ export async function bootstrapDatabase() {
       console.log('⚠️ Skipping users unique constraint due to duplicates');
     }
     
-    // Seed default organization
+    // Clean up any existing NULL slugs before creating constraints
+    await sql`
+      UPDATE organizations 
+      SET slug = 'default', name = 'Default Organization', active = true 
+      WHERE id = 'default-org-id' AND slug IS DISTINCT FROM 'default'
+    `;
+    
+    // Backfill any remaining NULL slugs deterministically to avoid constraint violations
+    await sql`
+      UPDATE organizations o
+      SET slug = regexp_replace(lower(o.name), '\\s+', '-', 'g') || '-' || substr(o.id, 1, 6)
+      WHERE o.slug IS NULL
+    `;
+    
+    // Seed default organization with idempotent upsert
     await sql`
       INSERT INTO organizations (id, name, slug, active) 
       VALUES ('default-org-id', 'Default Organization', 'default', true) 
-      ON CONFLICT (id) DO NOTHING
+      ON CONFLICT (id) DO UPDATE 
+      SET name = EXCLUDED.name, slug = EXCLUDED.slug, active = true
     `;
     
     console.log('✅ Database bootstrap completed successfully');
