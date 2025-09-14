@@ -6,10 +6,10 @@ import type { User } from "@shared/schema";
 
 export default function UserManagement() {
   const queryClient = useQueryClient();
-  const { user: currentUser } = useAuth();
+  const { user: currentUser, isSuperAdmin } = useAuth();
 
   // Check if user is super admin
-  if (currentUser?.role !== 'super_admin') {
+  if (!isSuperAdmin) {
     return (
       <div className="max-w-7xl mx-auto p-6">
         <div className="bg-white rounded-lg shadow p-6 text-center">
@@ -24,12 +24,6 @@ export default function UserManagement() {
   const { data: users = [], isLoading, error } = useQuery<User[]>({
     queryKey: ['/api/users']
   });
-
-  // Debug logging to help troubleshoot
-  console.log('UserManagement - currentUser:', currentUser);
-  console.log('UserManagement - users:', users);
-  console.log('UserManagement - isLoading:', isLoading);
-  console.log('UserManagement - error:', error);
 
   const updateRoleMutation = useMutation({
     mutationFn: (data: { userId: string; role: string }) =>
