@@ -121,8 +121,9 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/leave-requests"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/leave-requests", { employeeId: employee.id }] });
       queryClient.invalidateQueries({ queryKey: [`/api/employees/${employee.id}/leave-balance`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] }); // Update dashboard stats
       setShowAddForm(false);
       reset();
       alert("Leave record added successfully");
@@ -150,8 +151,9 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/leave-requests"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/leave-requests", { employeeId: employee.id }] });
       queryClient.invalidateQueries({ queryKey: [`/api/employees/${employee.id}/leave-balance`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] }); // Update dashboard stats
       setEditingLeave(null);
       setShowAddForm(false);
       reset();
@@ -165,8 +167,9 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
   const deleteLeave = useMutation({
     mutationFn: (id: string) => apiRequest(`/api/leave-requests/${id}`, { method: "DELETE" }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/leave-requests"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/employees", employee.id, "leave-balance"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/leave-requests", { employeeId: employee.id }] });
+      queryClient.invalidateQueries({ queryKey: [`/api/employees/${employee.id}/leave-balance`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] }); // Update dashboard stats
       alert("Leave record deleted successfully");
     },
     onError: () => {
