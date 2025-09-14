@@ -48,6 +48,15 @@ export default function EmployeeList() {
       queryClient.invalidateQueries({ queryKey: ["/api/employees"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
     },
+    onError: (error: any) => {
+      // Show user-friendly error message
+      const errorMessage = error.message || "Failed to delete employee";
+      if (errorMessage.includes("leave records exist")) {
+        alert("Cannot delete employee: This employee has leave records. Please delete their leave records first before removing the employee.");
+      } else {
+        alert(`Failed to delete employee: ${errorMessage}`);
+      }
+    },
   });
 
   const handleEdit = (id: string, e: React.MouseEvent) => {
