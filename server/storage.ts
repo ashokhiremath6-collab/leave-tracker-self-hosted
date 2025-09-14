@@ -472,11 +472,28 @@ export class DatabaseStorage implements IStorage {
       }
     }).length;
     
+    // Calculate excess leave and total deductions for all employees
+    const allEmployees = await db.select().from(employees).where(eq(employees.tenantId, tenantId));
+    let excessLeaveCount = 0;
+    let totalDeductions = 0;
+    
+    for (const employee of allEmployees) {
+      try {
+        const balance = await this.getEmployeeLeaveBalance(employee.id, tenantId);
+        if (balance.excessLeave > 0) {
+          excessLeaveCount++;
+        }
+        totalDeductions += balance.deductionAmount;
+      } catch (error) {
+        console.warn(`Failed to calculate leave balance for employee ${employee.id}:`, error);
+      }
+    }
+
     return {
       totalEmployees,
       onLeaveToday,
-      excessLeaveCount: 0, // TODO: Calculate employees with excess leave
-      totalDeductions: 0, // TODO: Calculate total deductions
+      excessLeaveCount,
+      totalDeductions: Math.round(totalDeductions), // Round to nearest rupee
     };
   }
   
