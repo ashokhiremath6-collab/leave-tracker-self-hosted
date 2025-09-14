@@ -11,17 +11,32 @@ export default function LeaveRequests() {
     queryKey: ["/api/employees"]
   });
 
+  // Check current user auth status for debugging
+  const { data: currentUser } = useQuery({
+    queryKey: ["/api/auth/user"]
+  });
+
   const queryClient = useQueryClient();
 
   const updateLeaveRequest = useMutation({
-    mutationFn: ({ id, status }: { id: string, status: string }) => 
-      apiRequest(`/api/leave-requests/${id}`, {
+    mutationFn: ({ id, status }: { id: string, status: string }) => {
+      console.log(`Attempting to update leave request ${id} to status: ${status}`);
+      return apiRequest(`/api/leave-requests/${id}`, {
         method: "PUT",
         body: JSON.stringify({ status }),
-      }),
-    onSuccess: () => {
+      });
+    },
+    onSuccess: (data, variables) => {
+      console.log(`Successfully updated leave request ${variables.id} to ${variables.status}`);
       queryClient.invalidateQueries({ queryKey: ["/api/leave-requests"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
+      alert(`Leave request ${variables.status} successfully!`);
+    },
+    onError: (error: any, variables) => {
+      console.error("Failed to update leave request:", error);
+      const errorMessage = error?.response?.data?.message || error?.message || "Failed to update leave request";
+      console.error("Full error object:", error);
+      alert(`Error: ${errorMessage}. Check console for details.`);
     },
   });
 
@@ -60,6 +75,12 @@ export default function LeaveRequests() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900" data-testid="text-page-title">Leave Requests</h1>
           <p className="mt-1 text-gray-600">Manage employee leave requests</p>
+          {/* Debug info for authentication */}
+          {currentUser && (
+            <div className="mt-2 text-xs text-gray-500 border border-gray-200 rounded p-2">
+              Debug: User: {currentUser.email}, Role: {currentUser.role}
+            </div>
+          )}
         </div>
         <a
           href="/leave-requests/new"
