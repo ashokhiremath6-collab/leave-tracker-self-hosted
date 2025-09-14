@@ -1,12 +1,15 @@
 import { eq, and, sql } from "drizzle-orm";
 import {
   organizations,
+  users,
   employees,
   leaveRequests,
   type Organization,
+  type User,
   type Employee,
   type LeaveRequest,
   type InsertOrganization,
+  type InsertUser,
   type InsertEmployee,
   type InsertLeaveRequest
 } from "@shared/schema";
@@ -18,6 +21,13 @@ export interface IStorage {
   // Organization methods
   getDefaultOrganization(): Promise<Organization>;
   createOrganization(org: InsertOrganization): Promise<Organization>;
+  
+  // User methods (tenant-scoped)
+  getUserByEmail(email: string, tenantId: string): Promise<User | undefined>;
+  getUserById(id: string, tenantId: string): Promise<User | undefined>;
+  createUser(user: InsertUser & { tenantId: string }): Promise<User>;
+  updateUser(id: string, user: Partial<InsertUser>, tenantId: string): Promise<User | undefined>;
+  updateLastLogin(id: string, tenantId: string): Promise<void>;
   
   // Employee methods (tenant-scoped)
   getAllEmployees(tenantId: string): Promise<Employee[]>;
@@ -273,6 +283,31 @@ export class DatabaseStorage implements IStorage {
   async createOrganization(org: InsertOrganization): Promise<Organization> {
     const result = await db.insert(organizations).values(org).returning();
     return result[0];
+  }
+
+  // User management methods
+  async getUserByEmail(email: string, tenantId: string): Promise<User | undefined> {
+    const result = await db.select().from(users).where(and(eq(users.email, email), eq(users.tenantId, tenantId))).limit(1);
+    return result[0];
+  }
+
+  async getUserById(id: string, tenantId: string): Promise<User | undefined> {
+    const result = await db.select().from(users).where(and(eq(users.id, id), eq(users.tenantId, tenantId))).limit(1);
+    return result[0];
+  }
+
+  async createUser(user: InsertUser & { tenantId: string }): Promise<User> {
+    const result = await db.insert(users).values(user).returning();
+    return result[0];
+  }
+
+  async updateUser(id: string, user: Partial<InsertUser>, tenantId: string): Promise<User | undefined> {
+    const result = await db.update(users).set(user).where(and(eq(users.id, id), eq(users.tenantId, tenantId))).returning();
+    return result[0];
+  }
+
+  async updateLastLogin(id: string, tenantId: string): Promise<void> {
+    await db.update(users).set({ lastLoginAt: new Date() }).where(and(eq(users.id, id), eq(users.tenantId, tenantId)));
   }
 
   async getAllEmployees(tenantId: string): Promise<Employee[]> {

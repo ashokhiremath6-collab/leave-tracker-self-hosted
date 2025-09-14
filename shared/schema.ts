@@ -11,6 +11,25 @@ export const organizations = pgTable("organizations", {
   active: boolean("active").notNull().default(true),
 });
 
+// Users table for authentication and role management
+export const users = pgTable("users", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => organizations.id),
+  email: varchar("email").notNull(),
+  name: varchar("name").notNull(),
+  role: varchar("role").notNull().default("employee"), // 'admin', 'employee'
+  employeeId: varchar("employee_id").references(() => employees.id), // Link to employee record if they're an employee
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  lastLoginAt: timestamp("last_login_at"),
+}, (table) => [
+  // Email must be unique per tenant
+  unique("users_email_tenant_unique").on(table.email, table.tenantId),
+  index("idx_users_tenant_id").on(table.tenantId),
+  index("idx_users_email").on(table.email),
+  index("idx_users_employee_id").on(table.employeeId),
+]);
+
 // Employees table with tenant isolation
 export const employees = pgTable("employees", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -51,6 +70,18 @@ export const insertOrganizationSchema = createInsertSchema(organizations).omit({
   active: true,
 });
 
+export const insertUserSchema = createInsertSchema(users).omit({
+  id: true,
+  tenantId: true, // Will be injected by middleware
+  active: true,
+  createdAt: true,
+  lastLoginAt: true,
+}).extend({
+  email: z.string().email("Invalid email format"),
+  name: z.string().min(1, "Name is required"),
+  role: z.enum(["admin", "employee"]).default("employee"),
+});
+
 export const insertEmployeeSchema = createInsertSchema(employees).omit({
   id: true,
   active: true,
@@ -75,22 +106,40 @@ export const insertLeaveRequestSchema = createInsertSchema(leaveRequests).omit({
 
 // Types
 export type Organization = typeof organizations.$inferSelect;
+export type User = typeof users.$inferSelect;
 export type Employee = typeof employees.$inferSelect;
 export type LeaveRequest = typeof leaveRequests.$inferSelect;
 export type InsertOrganization = z.infer<typeof insertOrganizationSchema>;
+export type InsertUser = z.infer<typeof insertUserSchema>;
 export type InsertEmployee = z.infer<typeof insertEmployeeSchema>;
 export type InsertLeaveRequest = z.infer<typeof insertLeaveRequestSchema>;
 
 // Relations
 export const organizationsRelations = relations(organizations, ({ many }) => ({
+  users: many(users),
   employees: many(employees),
   leaveRequests: many(leaveRequests),
+}));
+
+export const usersRelations = relations(users, ({ one }) => ({
+  organization: one(organizations, {
+    fields: [users.tenantId],
+    references: [organizations.id],
+  }),
+  employee: one(employees, {
+    fields: [users.employeeId],
+    references: [employees.id],
+  }),
 }));
 
 export const employeesRelations = relations(employees, ({ one, many }) => ({
   organization: one(organizations, {
     fields: [employees.tenantId],
     references: [organizations.id],
+  }),
+  user: one(users, {
+    fields: [employees.id],
+    references: [users.employeeId],
   }),
   leaveRequests: many(leaveRequests),
 }));
