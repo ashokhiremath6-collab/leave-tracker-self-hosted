@@ -23,6 +23,7 @@ export interface IStorage {
   createOrganization(org: InsertOrganization): Promise<Organization>;
   
   // User methods (tenant-scoped)
+  getUserCount(tenantId: string): Promise<number>;
   getUserByEmail(email: string, tenantId: string): Promise<User | undefined>;
   getUserById(id: string, tenantId: string): Promise<User | undefined>;
   createUser(user: InsertUser & { tenantId: string }): Promise<User>;
@@ -96,6 +97,12 @@ export class MemStorage implements IStorage {
     };
     this.organizations.set(id, newOrg);
     return newOrg;
+  }
+
+  // User management methods
+  async getUserCount(tenantId: string): Promise<number> {
+    return Array.from(this.users.values())
+      .filter(user => user.tenantId === tenantId && user.active).length;
   }
 
   // User management methods (in-memory stubs)
@@ -339,6 +346,11 @@ export class DatabaseStorage implements IStorage {
   async createOrganization(org: InsertOrganization): Promise<Organization> {
     const result = await db.insert(organizations).values(org).returning();
     return result[0];
+  }
+
+  async getUserCount(tenantId: string): Promise<number> {
+    const result = await db.select().from(users).where(eq(users.tenantId, tenantId));
+    return result.length;
   }
 
   // User management methods

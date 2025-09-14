@@ -92,8 +92,8 @@ async function upsertUser(claims: any) {
       employeeId = existingEmployee.id;
     } else {
       // Check if this is the first user in the system - make them admin
-      const allUsers = await storage.getAllEmployees(defaultOrg.id); // Using getAllEmployees as a proxy for checking if there are any users
-      if (allUsers.length === 0) {
+      const userCount = await storage.getUserCount(defaultOrg.id);
+      if (userCount === 0) {
         role = "admin"; // First user becomes admin
       }
     }
