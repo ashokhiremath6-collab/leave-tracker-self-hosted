@@ -100,15 +100,20 @@ router.put('/api/employees/:id', isAdmin, async (req, res) => {
 // Leave request routes - Admin sees all, employees see only their own
 router.get('/api/leave-requests', async (req, res) => {
   try {
-    const { status } = req.query;
+    const { employeeId } = req.query;
     
     if (req.dbUser?.role === 'admin') {
-      // Admins can see all leave requests
-      const requests = await storage.getAllLeaveRequests(
-        req.tenantId, 
-        status ? String(status) : undefined
-      );
-      res.json(requests);
+      // Admins can see all leave requests, optionally filtered by employee
+      if (employeeId) {
+        const requests = await storage.getLeaveRequestsByEmployee(
+          String(employeeId),
+          req.tenantId
+        );
+        res.json(requests);
+      } else {
+        const requests = await storage.getAllLeaveRequests(req.tenantId);
+        res.json(requests);
+      }
     } else {
       // Employees can only see their own leave requests
       if (req.dbUser?.employeeId) {
@@ -116,11 +121,7 @@ router.get('/api/leave-requests', async (req, res) => {
           req.dbUser.employeeId,
           req.tenantId
         );
-        // Filter by status if provided
-        const filteredRequests = status 
-          ? requests.filter(req => req.status === status)
-          : requests;
-        res.json(filteredRequests);
+        res.json(requests);
       } else {
         res.json([]);
       }
@@ -153,7 +154,12 @@ router.get('/api/employees/:employeeId/leave-requests', async (req, res) => {
 router.post('/api/leave-requests', isAdmin, async (req, res) => {
   try {
     const validatedData = insertLeaveRequestSchema.parse(req.body);
-    const request = await storage.createLeaveRequest({ ...validatedData, tenantId: req.tenantId });
+    // Automatically set status to approved for simplified workflow
+    const request = await storage.createLeaveRequest({ 
+      ...validatedData, 
+      status: 'approved',
+      tenantId: req.tenantId 
+    });
     res.status(201).json(request);
   } catch (error) {
     res.status(400).json({ error: 'Invalid leave request data', details: error });

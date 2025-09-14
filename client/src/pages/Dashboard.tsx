@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 interface DashboardStats {
   totalEmployees: number;
   onLeaveToday: number;
-  pendingRequests: number;
+  excessLeaveCount: number;
   totalLeaveBalance: number;
 }
 
@@ -17,7 +17,7 @@ export default function Dashboard() {
   });
 
   const { data: leaveRequests = [] } = useQuery<any[]>({
-    queryKey: ["/api/leave-requests", "pending"]
+    queryKey: ["/api/leave-requests"]
   });
 
   if (isLoading) {
@@ -54,9 +54,9 @@ export default function Dashboard() {
           <div className="text-2xl font-bold text-blue-600">{stats?.onLeaveToday || 0}</div>
         </div>
         
-        <div className="bg-white p-6 rounded-lg shadow" data-testid="card-stat-pending">
-          <div className="text-sm font-medium text-gray-500">Pending Requests</div>
-          <div className="text-2xl font-bold text-orange-600">{stats?.pendingRequests || 0}</div>
+        <div className="bg-white p-6 rounded-lg shadow" data-testid="card-stat-excess-leave">
+          <div className="text-sm font-medium text-gray-500">Excess Leave Cases</div>
+          <div className="text-2xl font-bold text-orange-600">{stats?.excessLeaveCount || 0}</div>
         </div>
         
         <div className="bg-white p-6 rounded-lg shadow" data-testid="card-stat-balance">
@@ -80,12 +80,12 @@ export default function Dashboard() {
             </a>
             
             <a
-              href="/leave-requests/new"
+              href="/leave-status"
               className="block w-full text-left px-4 py-3 bg-green-50 hover:bg-green-100 rounded-lg transition-colors"
               data-testid="button-add-leave-request"
             >
-              <span className="font-medium text-green-700">Submit Leave Request</span>
-              <p className="text-sm text-green-600">Request time off for an employee</p>
+              <span className="font-medium text-green-700">Manage Leave Records</span>
+              <p className="text-sm text-green-600">Add and manage employee leave records</p>
             </a>
           </div>
         </div>
@@ -99,8 +99,8 @@ export default function Dashboard() {
                   <p className="font-medium text-gray-900">{request.employeeId}</p>
                   <p className="text-sm text-gray-600">{request.leaveType} leave - {request.daysCount} days</p>
                 </div>
-                <span className="px-2 py-1 text-xs font-medium bg-orange-100 text-orange-700 rounded-full">
-                  {request.status}
+                <span className="px-2 py-1 text-xs font-medium bg-green-100 text-green-700 rounded-full">
+                  active
                 </span>
               </div>
             )) || (
