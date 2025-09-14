@@ -32,7 +32,7 @@ function Landing() {
   );
 }
 
-function Navigation() {
+function AdminNavigation() {
   const { logout } = useAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   
@@ -44,7 +44,7 @@ function Navigation() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between h-16">
           <div className="flex items-center space-x-8">
-            <h1 className="text-xl font-semibold text-gray-900">Leave Tracker</h1>
+            <h1 className="text-xl font-semibold text-gray-900">Leave Tracker - Admin</h1>
             {/* Desktop Navigation */}
             <div className="hidden md:flex space-x-4">
               <Link href="/" className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium" data-testid="nav-dashboard">
@@ -137,10 +137,37 @@ function Navigation() {
   );
 }
 
-function AuthenticatedApp() {
+function EmployeeNavigation() {
+  const { logout, user } = useAuth();
+  
+  return (
+    <nav className="bg-white shadow-sm border-b relative" role="navigation" aria-label="Primary">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex justify-between h-16">
+          <div className="flex items-center space-x-8">
+            <h1 className="text-xl font-semibold text-gray-900">Leave Tracker</h1>
+            <span className="text-sm text-gray-600">Welcome, {user?.name}</span>
+          </div>
+          
+          <div className="flex items-center space-x-4">
+            <button
+              onClick={logout}
+              className="text-gray-500 hover:text-gray-700 px-3 py-2 rounded-md text-sm font-medium"
+              data-testid="button-logout"
+            >
+              Logout
+            </button>
+          </div>
+        </div>
+      </div>
+    </nav>
+  );
+}
+
+function AdminApp() {
   return (
     <div className="min-h-screen bg-gray-50">
-      <Navigation />
+      <AdminNavigation />
       <main className="max-w-6xl mx-auto py-6 sm:px-6 lg:px-8">
         <Switch>
           <Route path="/" component={Dashboard} />
@@ -152,6 +179,70 @@ function AuthenticatedApp() {
       </main>
     </div>
   );
+}
+
+function EmployeeApp() {
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <EmployeeNavigation />
+      <main className="max-w-6xl mx-auto py-6 sm:px-6 lg:px-8">
+        <EmployeeDashboard />
+      </main>
+    </div>
+  );
+}
+
+function EmployeeDashboard() {
+  const { user } = useAuth();
+  
+  return (
+    <div className="space-y-6">
+      <div className="bg-white shadow rounded-lg p-6">
+        <h2 className="text-2xl font-bold text-gray-900 mb-4">My Profile</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div>
+            <label className="block text-sm font-medium text-gray-700">Name</label>
+            <p className="mt-1 text-sm text-gray-900" data-testid="text-employee-name">{user?.name}</p>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700">Email</label>
+            <p className="mt-1 text-sm text-gray-900" data-testid="text-employee-email">{user?.email}</p>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700">Role</label>
+            <p className="mt-1 text-sm text-gray-900" data-testid="text-employee-role">Employee</p>
+          </div>
+        </div>
+      </div>
+      
+      <div className="bg-white shadow rounded-lg p-6">
+        <h3 className="text-lg font-medium text-gray-900 mb-4">My Leave Summary</h3>
+        <div className="text-center py-8 text-gray-500">
+          <p>Leave tracking features will be available once your employee profile is set up by an administrator.</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AuthenticatedApp() {
+  const { isAdmin, isEmployee } = useAuth();
+  
+  if (isAdmin) {
+    return <AdminApp />;
+  } else if (isEmployee) {
+    return <EmployeeApp />;
+  } else {
+    // Fallback for users without a clear role
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="text-center">
+          <h2 className="text-xl font-semibold text-gray-900 mb-2">Account Setup Required</h2>
+          <p className="text-gray-600">Please contact your administrator to set up your account.</p>
+        </div>
+      </div>
+    );
+  }
 }
 
 function Router() {
