@@ -1,8 +1,17 @@
 import { sql } from "drizzle-orm";
-import { pgTable, varchar, integer, real, boolean, index, unique, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, varchar, integer, real, boolean, index, unique, timestamp, jsonb } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+
+// Session storage table (required for Replit Auth)
+export const sessions = pgTable("sessions", {
+  sid: varchar("sid").primaryKey(),
+  sess: jsonb("sess").notNull(),
+  expire: timestamp("expire").notNull(),
+}, (table) => [
+  index("IDX_session_expire").on(table.expire),
+]);
 
 // Organizations table - supports multi-tenant architecture
 export const organizations = pgTable("organizations", {

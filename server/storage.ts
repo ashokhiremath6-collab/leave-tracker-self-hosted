@@ -66,6 +66,7 @@ export interface IStorage {
 // In-memory storage implementation for development
 export class MemStorage implements IStorage {
   private organizations: Map<string, Organization> = new Map();
+  private users: Map<string, User> = new Map();
   private employees: Map<string, Employee> = new Map();
   private leaveRequests: Map<string, LeaveRequest> = new Map();
   private defaultOrgId: string = "default-org-id";
@@ -95,6 +96,50 @@ export class MemStorage implements IStorage {
     };
     this.organizations.set(id, newOrg);
     return newOrg;
+  }
+
+  // User management methods (in-memory stubs)
+  async getUserByEmail(email: string, tenantId: string): Promise<User | undefined> {
+    for (const user of this.users.values()) {
+      if (user.email === email && user.tenantId === tenantId) {
+        return user;
+      }
+    }
+    return undefined;
+  }
+
+  async getUserById(id: string, tenantId: string): Promise<User | undefined> {
+    const user = this.users.get(id);
+    return user && user.tenantId === tenantId ? user : undefined;
+  }
+
+  async createUser(user: InsertUser & { tenantId: string }): Promise<User> {
+    const id = `user-${Date.now()}`;
+    const newUser: User = { 
+      ...user, 
+      id, 
+      active: true, 
+      createdAt: new Date(), 
+      lastLoginAt: null
+    };
+    this.users.set(id, newUser);
+    return newUser;
+  }
+
+  async updateUser(id: string, user: Partial<InsertUser>, tenantId: string): Promise<User | undefined> {
+    const existing = this.users.get(id);
+    if (!existing || existing.tenantId !== tenantId) return undefined;
+    
+    const updated = { ...existing, ...user };
+    this.users.set(id, updated);
+    return updated;
+  }
+
+  async updateLastLogin(id: string, tenantId: string): Promise<void> {
+    const user = this.users.get(id);
+    if (user && user.tenantId === tenantId) {
+      user.lastLoginAt = new Date();
+    }
   }
 
   async getAllEmployees(tenantId: string): Promise<Employee[]> {
@@ -271,13 +316,22 @@ export class MemStorage implements IStorage {
 // Database storage implementation using PostgreSQL
 export class DatabaseStorage implements IStorage {
   async getDefaultOrganization(): Promise<Organization> {
-    const result = await db.select().from(organizations).where(eq(organizations.id, "default-org-id")).limit(1);
-    if (result.length === 0) {
-      // Create default organization if it doesn't exist
-      const defaultOrg = await this.createOrganization({ name: "Default Organization" });
-      return defaultOrg;
+    const defaultOrgId = "default-org-id";
+    
+    // Try to get existing default organization
+    const result = await db.select().from(organizations).where(eq(organizations.id, defaultOrgId)).limit(1);
+    if (result.length > 0) {
+      return result[0];
     }
-    return result[0];
+    
+    // Create default organization with deterministic ID if it doesn't exist
+    const defaultOrg = await db.insert(organizations).values({
+      id: defaultOrgId,
+      name: "Default Organization",
+      active: true
+    }).returning();
+    
+    return defaultOrg[0];
   }
 
   async createOrganization(org: InsertOrganization): Promise<Organization> {

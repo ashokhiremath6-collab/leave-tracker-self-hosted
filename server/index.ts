@@ -2,6 +2,7 @@ import express from 'express';
 import { createServer } from 'http';
 import routes from './routes';
 import { setupVite, serveStatic, log } from './vite';
+import { setupAuth } from './replitAuth';
 
 const app = express();
 const server = createServer(app);
@@ -10,13 +11,16 @@ const isProduction = process.env.NODE_ENV === 'production';
 // Middleware
 app.use(express.json());
 
-// API Routes (before static/Vite middleware)
-app.use(routes);
-
 const PORT = process.env.PORT || 5000;
 
 async function startServer() {
   try {
+    // Setup authentication first (must be before any routes that use req.isAuthenticated)
+    await setupAuth(app);
+    
+    // API Routes (after auth setup)
+    app.use(routes);
+    
     if (isProduction) {
       // In production, serve static files
       log('🏗️ Setting up production server with static files');

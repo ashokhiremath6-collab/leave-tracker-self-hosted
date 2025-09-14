@@ -2,18 +2,47 @@ import { Router } from 'express';
 import { storage } from './storage';
 import { insertEmployeeSchema, insertLeaveRequestSchema } from '@shared/schema';
 import { tenantMiddleware, authMiddleware } from './middleware';
+import { isAuthenticated, isAdmin } from './replitAuth';
 
 const router = Router();
 
-// Apply middleware to all routes
+// Apply tenant middleware to all routes
 router.use(tenantMiddleware);
+
+// Authentication routes (no auth middleware needed)
+router.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
+  try {
+    const userEmail = req.user.claims.email;
+    const user = await storage.getUserByEmail(userEmail, req.tenantId);
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+    res.json(user);
+  } catch (error) {
+    console.error("Error fetching user:", error);
+    res.status(500).json({ message: "Failed to fetch user" });
+  }
+});
+
+// Apply auth middleware to protected routes
 router.use(authMiddleware);
 
-// Employee routes
+// Employee routes - Admin only for listing all employees, employees can only see themselves
 router.get('/api/employees', async (req, res) => {
   try {
-    const employees = await storage.getAllEmployees(req.tenantId);
-    res.json(employees);
+    // If user is admin, return all employees
+    if (req.dbUser?.role === 'admin') {
+      const employees = await storage.getAllEmployees(req.tenantId);
+      res.json(employees);
+    } else {
+      // Non-admin users can only see themselves if they have an employee record
+      if (req.dbUser?.employeeId) {
+        const employee = await storage.getEmployee(req.dbUser.employeeId, req.tenantId);
+        res.json(employee ? [employee] : []);
+      } else {
+        res.json([]);
+      }
+    }
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch employees' });
   }
@@ -25,13 +54,20 @@ router.get('/api/employees/:id', async (req, res) => {
     if (!employee) {
       return res.status(404).json({ error: 'Employee not found' });
     }
+    
+    // Only admin or the employee themselves can view employee details
+    if (req.dbUser?.role !== 'admin' && req.dbUser?.employeeId !== req.params.id) {
+      return res.status(403).json({ error: 'Forbidden: You can only view your own employee record' });
+    }
+    
     res.json(employee);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch employee' });
   }
 });
 
-router.post('/api/employees', async (req, res) => {
+// Admin-only employee management routes
+router.post('/api/employees', isAdmin, async (req, res) => {
   try {
     const validatedData = insertEmployeeSchema.parse(req.body);
     const employee = await storage.createEmployee({ ...validatedData, tenantId: req.tenantId });
@@ -41,7 +77,7 @@ router.post('/api/employees', async (req, res) => {
   }
 });
 
-router.put('/api/employees/:id', async (req, res) => {
+router.put('/api/employees/:id', isAdmin, async (req, res) => {
   try {
     const validatedData = insertEmployeeSchema.partial().parse(req.body);
     const employee = await storage.updateEmployee(req.params.id, validatedData, req.tenantId);
@@ -54,15 +90,34 @@ router.put('/api/employees/:id', async (req, res) => {
   }
 });
 
-// Leave request routes
+// Leave request routes - Admin sees all, employees see only their own
 router.get('/api/leave-requests', async (req, res) => {
   try {
     const { status } = req.query;
-    const requests = await storage.getAllLeaveRequests(
-      req.tenantId, 
-      status ? String(status) : undefined
-    );
-    res.json(requests);
+    
+    if (req.dbUser?.role === 'admin') {
+      // Admins can see all leave requests
+      const requests = await storage.getAllLeaveRequests(
+        req.tenantId, 
+        status ? String(status) : undefined
+      );
+      res.json(requests);
+    } else {
+      // Employees can only see their own leave requests
+      if (req.dbUser?.employeeId) {
+        const requests = await storage.getLeaveRequestsByEmployee(
+          req.dbUser.employeeId,
+          req.tenantId
+        );
+        // Filter by status if provided
+        const filteredRequests = status 
+          ? requests.filter(req => req.status === status)
+          : requests;
+        res.json(filteredRequests);
+      } else {
+        res.json([]);
+      }
+    }
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch leave requests' });
   }
@@ -70,6 +125,11 @@ router.get('/api/leave-requests', async (req, res) => {
 
 router.get('/api/employees/:employeeId/leave-requests', async (req, res) => {
   try {
+    // Only admin or the employee themselves can view their leave requests
+    if (req.dbUser?.role !== 'admin' && req.dbUser?.employeeId !== req.params.employeeId) {
+      return res.status(403).json({ error: 'Forbidden: You can only view your own leave requests' });
+    }
+    
     const { year } = req.query;
     const requests = await storage.getLeaveRequestsByEmployee(
       req.params.employeeId,
@@ -82,7 +142,8 @@ router.get('/api/employees/:employeeId/leave-requests', async (req, res) => {
   }
 });
 
-router.post('/api/leave-requests', async (req, res) => {
+// Only admins can create leave requests (as per requirements)
+router.post('/api/leave-requests', isAdmin, async (req, res) => {
   try {
     const validatedData = insertLeaveRequestSchema.parse(req.body);
     const request = await storage.createLeaveRequest({ ...validatedData, tenantId: req.tenantId });
@@ -92,7 +153,8 @@ router.post('/api/leave-requests', async (req, res) => {
   }
 });
 
-router.put('/api/leave-requests/:id', async (req, res) => {
+// Only admins can edit leave requests
+router.put('/api/leave-requests/:id', isAdmin, async (req, res) => {
   try {
     const validatedData = insertLeaveRequestSchema.partial().parse(req.body);
     const request = await storage.updateLeaveRequest(req.params.id, validatedData, req.tenantId);
@@ -105,7 +167,8 @@ router.put('/api/leave-requests/:id', async (req, res) => {
   }
 });
 
-router.delete('/api/leave-requests/:id', async (req, res) => {
+// Only admins can delete leave requests
+router.delete('/api/leave-requests/:id', isAdmin, async (req, res) => {
   try {
     const deleted = await storage.deleteLeaveRequest(req.params.id, req.tenantId);
     if (!deleted) {
@@ -117,9 +180,14 @@ router.delete('/api/leave-requests/:id', async (req, res) => {
   }
 });
 
-// Leave balance routes
+// Leave balance routes - Admin or self only (contains salary-derived data)
 router.get('/api/employees/:employeeId/leave-balance', async (req, res) => {
   try {
+    // Only admin or the employee themselves can view their leave balance
+    if (req.dbUser?.role !== 'admin' && req.dbUser?.employeeId !== req.params.employeeId) {
+      return res.status(403).json({ error: 'Forbidden: You can only view your own leave balance' });
+    }
+    
     const { year } = req.query;
     const balance = await storage.getEmployeeLeaveBalance(
       req.params.employeeId,
