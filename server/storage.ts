@@ -482,5 +482,5 @@ export class DatabaseStorage implements IStorage {
   }
 }
 
-// Use memory storage (database connection is unstable, but the authentication fix works with either storage)
-export const storage = new MemStorage();
+// Use database storage for production data persistence
+export const storage = new DatabaseStorage();

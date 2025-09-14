@@ -87,16 +87,15 @@ async function upsertUser(claims: any) {
     let role: "employee" | "admin" = "employee"; // Default role
     let employeeId: string | null = null;
     
-    if (existingEmployee) {
+    // Only ashokhiremath6@gmail.com gets admin access
+    if (claims["email"] === "ashokhiremath6@gmail.com") {
+      role = "admin";
+    } else if (existingEmployee) {
       // Link user to existing employee record
       employeeId = existingEmployee.id;
-    } else {
-      // Check if this is the first user in the system - make them admin
-      const userCount = await storage.getUserCount(defaultOrg.id);
-      if (userCount === 0) {
-        role = "admin"; // First user becomes admin
-      }
+      role = "employee";
     }
+    // All other users get employee role by default
     
     const newUser = await storage.createUser({
       email: claims["email"],
