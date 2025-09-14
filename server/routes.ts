@@ -153,8 +153,8 @@ router.get('/api/employees/:employeeId/leave-requests', async (req, res) => {
 // Only admins can create leave requests (as per requirements)
 router.post('/api/leave-requests', isAdmin, async (req, res) => {
   try {
-    const validatedData = insertLeaveRequestSchema.parse(req.body);
-    // Automatically set status to approved for simplified workflow
+    // Validate request body without status field, then add approved status
+    const validatedData = insertLeaveRequestSchema.omit({ status: true }).parse(req.body);
     const request = await storage.createLeaveRequest({ 
       ...validatedData, 
       status: 'approved',
@@ -169,7 +169,8 @@ router.post('/api/leave-requests', isAdmin, async (req, res) => {
 // Only admins can edit leave requests
 router.put('/api/leave-requests/:id', isAdmin, async (req, res) => {
   try {
-    const validatedData = insertLeaveRequestSchema.partial().parse(req.body);
+    // Allow partial updates but omit status field from validation (it's auto-managed)
+    const validatedData = insertLeaveRequestSchema.omit({ status: true }).partial().parse(req.body);
     const request = await storage.updateLeaveRequest(req.params.id, validatedData, req.tenantId);
     if (!request) {
       return res.status(404).json({ error: 'Leave request not found' });
