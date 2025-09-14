@@ -319,6 +319,8 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
             {editingLeave ? 'Edit Leave Record' : 'Add Leave Record'}
           </h3>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            {/* Hidden field to ensure employeeId is sent with form */}
+            <input type="hidden" {...register("employeeId")} />
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
