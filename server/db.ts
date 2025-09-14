@@ -12,3 +12,107 @@ if (!process.env.DATABASE_URL) {
 
 const sql = neon(process.env.DATABASE_URL);
 export const db = drizzle({ client: sql, schema });
+
+// Bootstrap database schema for production
+export async function bootstrapDatabase() {
+  try {
+    console.log('🔧 Bootstrapping database schema...');
+    
+    // Enable UUID extension
+    await sql`CREATE EXTENSION IF NOT EXISTS "pgcrypto"`;
+    
+    // Create organizations table
+    await sql`
+      CREATE TABLE IF NOT EXISTS organizations (
+        id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+        name varchar NOT NULL,
+        slug varchar NOT NULL,
+        active boolean NOT NULL DEFAULT true
+      )
+    `;
+    
+    // Create users table
+    await sql`
+      CREATE TABLE IF NOT EXISTS users (
+        id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id varchar NOT NULL REFERENCES organizations(id),
+        email varchar NOT NULL,
+        name varchar NOT NULL,
+        role varchar NOT NULL DEFAULT 'employee',
+        employee_id varchar REFERENCES employees(id),
+        active boolean NOT NULL DEFAULT true,
+        created_at timestamp NOT NULL DEFAULT now(),
+        last_login_at timestamp
+      )
+    `;
+    
+    // Create employees table
+    await sql`
+      CREATE TABLE IF NOT EXISTS employees (
+        id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id varchar NOT NULL REFERENCES organizations(id),
+        name varchar NOT NULL,
+        email varchar NOT NULL,
+        gross_monthly_salary real NOT NULL,
+        join_date varchar NOT NULL,
+        active boolean NOT NULL DEFAULT true
+      )
+    `;
+    
+    // Create leave_requests table
+    await sql`
+      CREATE TABLE IF NOT EXISTS leave_requests (
+        id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id varchar NOT NULL REFERENCES organizations(id),
+        employee_id varchar NOT NULL REFERENCES employees(id),
+        year integer NOT NULL,
+        start_date varchar NOT NULL,
+        end_date varchar NOT NULL,
+        days_count integer NOT NULL,
+        leave_type varchar NOT NULL DEFAULT 'annual',
+        reason varchar,
+        status varchar NOT NULL DEFAULT 'pending'
+      )
+    `;
+    
+    // Create sessions table
+    await sql`
+      CREATE TABLE IF NOT EXISTS sessions (
+        sid varchar PRIMARY KEY,
+        sess jsonb NOT NULL,
+        expire timestamp NOT NULL
+      )
+    `;
+    
+    // Create indexes idempotently
+    await sql`CREATE UNIQUE INDEX IF NOT EXISTS organizations_slug_unique ON organizations(slug)`;
+    await sql`CREATE UNIQUE INDEX IF NOT EXISTS employees_email_tenant_unique ON employees(email, tenant_id)`;
+    await sql`CREATE INDEX IF NOT EXISTS sessions_expire_idx ON sessions(expire)`;
+    
+    // Check for duplicate users before creating unique constraint
+    const duplicateUsers = await sql`
+      SELECT email, tenant_id, COUNT(*) 
+      FROM users 
+      GROUP BY email, tenant_id 
+      HAVING COUNT(*) > 1
+    `;
+    
+    if (duplicateUsers.length === 0) {
+      await sql`CREATE UNIQUE INDEX IF NOT EXISTS users_email_tenant_unique ON users(email, tenant_id)`;
+    } else {
+      console.log('⚠️ Skipping users unique constraint due to duplicates');
+    }
+    
+    // Seed default organization
+    await sql`
+      INSERT INTO organizations (id, name, slug, active) 
+      VALUES ('default-org-id', 'Default Organization', 'default', true) 
+      ON CONFLICT (id) DO NOTHING
+    `;
+    
+    console.log('✅ Database bootstrap completed successfully');
+  } catch (error) {
+    console.error('❌ Database bootstrap failed:', error);
+    throw error;
+  }
+}

@@ -4,6 +4,7 @@ import routes from './routes';
 import { setupVite, serveStatic, log } from './vite';
 import { setupAuth } from './replitAuth';
 import { storage } from './storage';
+import { bootstrapDatabase } from './db';
 
 const app = express();
 const server = createServer(app);
@@ -16,6 +17,9 @@ const PORT = parseInt(process.env.PORT || '5000', 10);
 
 async function startServer() {
   try {
+    // Bootstrap database schema for production
+    await bootstrapDatabase();
+    
     // Setup authentication first (must be before any routes that use req.isAuthenticated)
     await setupAuth(app);
     
