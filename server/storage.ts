@@ -50,7 +50,7 @@ export interface IStorage {
     totalEmployees: number;
     onLeaveToday: number;
     excessLeaveCount: number;
-    totalLeaveBalance: number;
+    totalDeductions: number;
   }>;
   
   // Leave balance methods
@@ -260,20 +260,22 @@ export class MemStorage implements IStorage {
       }
     }
 
-    // Count employees with excess leave
+    // Count employees with excess leave and calculate total deductions
     let excessLeaveCount = 0;
+    let totalDeductions = 0;
     for (const employee of employees) {
       const balance = await this.getEmployeeLeaveBalance(employee.id, tenantId);
       if (balance.excessLeave > 0) {
         excessLeaveCount++;
       }
+      totalDeductions += balance.deductionAmount;
     }
 
     return {
       totalEmployees: employees.length,
       onLeaveToday: onLeaveToday.size,
       excessLeaveCount,
-      totalLeaveBalance: employees.length * 30, // 30 days per employee
+      totalDeductions: Math.round(totalDeductions), // Round to nearest rupee
     };
   }
 
@@ -447,7 +449,7 @@ export class DatabaseStorage implements IStorage {
     totalEmployees: number;
     onLeaveToday: number;
     excessLeaveCount: number;
-    totalLeaveBalance: number;
+    totalDeductions: number;
   }> {
     const totalEmployees = (await db.select().from(employees).where(eq(employees.tenantId, tenantId))).length;
     
@@ -474,7 +476,7 @@ export class DatabaseStorage implements IStorage {
       totalEmployees,
       onLeaveToday,
       excessLeaveCount: 0, // TODO: Calculate employees with excess leave
-      totalLeaveBalance: 0, // TODO: Calculate total leave balance
+      totalDeductions: 0, // TODO: Calculate total deductions
     };
   }
   

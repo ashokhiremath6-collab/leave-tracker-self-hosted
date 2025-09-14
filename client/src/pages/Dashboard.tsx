@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
+import { Users, Calendar, AlertTriangle, IndianRupee } from "lucide-react";
 
 interface DashboardStats {
   totalEmployees: number;
   onLeaveToday: number;
   excessLeaveCount: number;
-  totalLeaveBalance: number;
+  totalDeductions: number;
 }
 
 export default function Dashboard() {
@@ -19,6 +20,12 @@ export default function Dashboard() {
   const { data: leaveRequests = [] } = useQuery<any[]>({
     queryKey: ["/api/leave-requests"]
   });
+
+  // Create employee lookup map for displaying names
+  const employeeMap = employees.reduce((acc: any, emp: any) => {
+    acc[emp.id] = emp.name;
+    return acc;
+  }, {});
 
   if (isLoading) {
     return (
@@ -45,23 +52,53 @@ export default function Dashboard() {
       {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
         <div className="bg-white p-6 rounded-lg shadow" data-testid="card-stat-employees">
-          <div className="text-sm font-medium text-gray-500">Total Employees</div>
-          <div className="text-2xl font-bold text-gray-900">{stats?.totalEmployees || 0}</div>
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="text-sm font-medium text-gray-500">Total Employees</div>
+              <div className="text-3xl font-bold text-gray-900">{stats?.totalEmployees || 0}</div>
+            </div>
+            <div className="p-3 bg-blue-100 rounded-full">
+              <Users className="h-6 w-6 text-blue-600" />
+            </div>
+          </div>
         </div>
         
         <div className="bg-white p-6 rounded-lg shadow" data-testid="card-stat-on-leave">
-          <div className="text-sm font-medium text-gray-500">On Leave Today</div>
-          <div className="text-2xl font-bold text-blue-600">{stats?.onLeaveToday || 0}</div>
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="text-sm font-medium text-gray-500">On Leave Today</div>
+              <div className="text-3xl font-bold text-blue-600">{stats?.onLeaveToday || 0}</div>
+            </div>
+            <div className="p-3 bg-yellow-100 rounded-full">
+              <Calendar className="h-6 w-6 text-yellow-600" />
+            </div>
+          </div>
         </div>
         
         <div className="bg-white p-6 rounded-lg shadow" data-testid="card-stat-excess-leave">
-          <div className="text-sm font-medium text-gray-500">Excess Leave Cases</div>
-          <div className="text-2xl font-bold text-orange-600">{stats?.excessLeaveCount || 0}</div>
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="text-sm font-medium text-gray-500">Excess Leave Cases</div>
+              <div className="text-3xl font-bold text-red-600">{stats?.excessLeaveCount || 0}</div>
+            </div>
+            <div className="p-3 bg-red-100 rounded-full">
+              <AlertTriangle className="h-6 w-6 text-red-600" />
+            </div>
+          </div>
         </div>
         
-        <div className="bg-white p-6 rounded-lg shadow" data-testid="card-stat-balance">
-          <div className="text-sm font-medium text-gray-500">Total Leave Balance</div>
-          <div className="text-2xl font-bold text-green-600">{stats?.totalLeaveBalance || 0}</div>
+        <div className="bg-white p-6 rounded-lg shadow" data-testid="card-stat-deductions">
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="text-sm font-medium text-gray-500">Total Deductions</div>
+              <div className="text-3xl font-bold text-gray-900 flex items-center">
+                <IndianRupee className="h-6 w-6 mr-1" />{stats?.totalDeductions || 0}
+              </div>
+            </div>
+            <div className="p-3 bg-gray-100 rounded-full">
+              <IndianRupee className="h-6 w-6 text-gray-600" />
+            </div>
+          </div>
         </div>
       </div>
 
@@ -96,7 +133,7 @@ export default function Dashboard() {
             {leaveRequests.slice(0, 3).map((request: any) => (
               <div key={request.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
                 <div>
-                  <p className="font-medium text-gray-900">{request.employeeId}</p>
+                  <p className="font-medium text-gray-900">{employeeMap[request.employeeId] || 'Unknown Employee'}</p>
                   <p className="text-sm text-gray-600">{request.leaveType} leave - {request.daysCount} days</p>
                 </div>
                 <span className="px-2 py-1 text-xs font-medium bg-green-100 text-green-700 rounded-full">
