@@ -9,7 +9,15 @@ import { format, parse } from "date-fns";
 import { calculateLeaveDays } from "@shared/leave-utils";
 
 // Simple form schema without status field - admin created records are automatically approved
-const leaveFormSchema = insertLeaveRequestSchema.omit({ status: true });
+const leaveFormSchema = z.object({
+  employeeId: z.string(),
+  year: z.number(),
+  startDate: z.string(),
+  endDate: z.string(),
+  daysCount: z.number(),
+  leaveType: z.string(),
+  reason: z.string(),
+});
 
 type LeaveFormValues = z.infer<typeof leaveFormSchema>;
 
