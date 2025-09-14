@@ -27,8 +27,13 @@ export async function tenantMiddleware(req: Request, res: Response, next: NextFu
 
 // Authentication middleware - checks if user is logged in and adds user info to request
 export async function authMiddleware(req: Request, res: Response, next: NextFunction) {
-  // Skip auth for public routes
-  const publicRoutes = ['/api/auth/login', '/api/auth/logout', '/api/auth/callback'];
+  // Only apply auth to API routes, not frontend routes
+  if (!req.path.startsWith('/api/')) {
+    return next();
+  }
+
+  // Skip auth for public API routes
+  const publicRoutes = ['/api/auth/login', '/api/auth/logout', '/api/auth/callback', '/api/auth/user'];
   if (publicRoutes.some(route => req.path.startsWith(route))) {
     return next();
   }

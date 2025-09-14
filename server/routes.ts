@@ -9,18 +9,25 @@ const router = Router();
 // Apply tenant middleware to all routes
 router.use(tenantMiddleware);
 
-// Authentication routes (no auth middleware needed)
-router.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
+// Authentication routes (no auth middleware needed) - Public endpoint to check auth status
+router.get('/api/auth/user', async (req: any, res) => {
   try {
+    // Check if user is authenticated
+    if (!req.isAuthenticated() || !req.user?.claims?.email) {
+      // Return null for unauthenticated users (not an error)
+      return res.json(null);
+    }
+    
     const userEmail = req.user.claims.email;
     const user = await storage.getUserByEmail(userEmail, req.tenantId);
     if (!user) {
-      return res.status(404).json({ message: "User not found" });
+      return res.json(null); // User not found, return null instead of error
     }
     res.json(user);
   } catch (error) {
     console.error("Error fetching user:", error);
-    res.status(500).json({ message: "Failed to fetch user" });
+    // Even on error, return null instead of 500 to prevent blocking the frontend
+    res.json(null);
   }
 });
 
