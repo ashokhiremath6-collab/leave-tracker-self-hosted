@@ -231,44 +231,44 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
 
   return (
     <div className="space-y-6">
-      {/* Employee Info & Leave Balance */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-lg shadow p-6">
+      {/* Employee Info & Leave Balance - Mobile Optimized */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+        <div className="bg-white rounded-lg shadow p-4 sm:p-6">
           <h3 className="text-lg font-semibold text-gray-900 mb-4">Employee Information</h3>
-          <div className="space-y-2">
-            <div className="flex justify-between">
+          <div className="space-y-3">
+            <div className="flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-0">
               <span className="text-sm text-gray-500">Name:</span>
-              <span className="font-medium">{employee.name}</span>
+              <span className="font-medium break-words">{employee.name}</span>
             </div>
-            <div className="flex justify-between">
+            <div className="flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-0">
               <span className="text-sm text-gray-500">Email:</span>
-              <span className="font-medium">{employee.email}</span>
+              <span className="font-medium break-all text-sm sm:text-base">{employee.email}</span>
             </div>
-            <div className="flex justify-between">
+            <div className="flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-0">
               <span className="text-sm text-gray-500">Monthly Salary:</span>
               <span className="font-medium">{formatCurrency(employee.grossMonthlySalary)}</span>
             </div>
-            <div className="flex justify-between">
+            <div className="flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-0">
               <span className="text-sm text-gray-500">Join Date:</span>
               <span className="font-medium">{formatDate(employee.joinDate)}</span>
             </div>
           </div>
         </div>
 
-        <div className="bg-white rounded-lg shadow p-6">
+        <div className="bg-white rounded-lg shadow p-4 sm:p-6">
           <h3 className="text-lg font-semibold text-gray-900 mb-4">Leave Balance & Deductions</h3>
-          <div className="space-y-2">
+          <div className="space-y-3">
             {leaveBalance ? (
               <>
-                <div className="flex justify-between">
+                <div className="flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-0">
                   <span className="text-sm text-gray-500">Allowable Leave:</span>
                   <span className="font-medium">{leaveBalance.allowableLeave} days/year</span>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-0">
                   <span className="text-sm text-gray-500">Used Leave:</span>
                   <span className="font-medium">{leaveBalance.usedLeave} days (excl. Sundays)</span>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-0">
                   <span className="text-sm text-gray-500">Remaining:</span>
                   <span className={`font-medium ${leaveBalance.remainingLeave > 0 ? 'text-green-600' : 'text-red-600'}`}>
                     {leaveBalance.remainingLeave} days
@@ -313,7 +313,7 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
       {!showAddForm && (
         <button 
           onClick={() => setShowAddForm(true)} 
-          className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg transition-colors"
+          className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-6 rounded-lg transition-colors touch-manipulation w-full sm:w-auto"
           data-testid="button-add-leave"
         >
           + Add Leave Record
@@ -415,8 +415,8 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
         </div>
       )}
 
-      {/* Leave Records */}
-      <div className="bg-white rounded-lg shadow p-6">
+      {/* Leave Records - Mobile Optimized */}
+      <div className="bg-white rounded-lg shadow p-4 sm:p-6">
         <h3 className="text-lg font-semibold text-gray-900 mb-4">Leave Records</h3>
         <p className="text-sm text-gray-600 mb-4">All leave records for {employee.name}</p>
         
@@ -432,24 +432,26 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
         ) : leaveRequests && leaveRequests.length > 0 ? (
           <div className="space-y-4">
             {leaveRequests.map((leave: LeaveRequest) => (
-              <div key={leave.id} className="border rounded-lg p-4 space-y-2" data-testid={`card-leave-${leave.id}`}>
-                <div className="flex justify-between items-start">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-medium">
+              <div key={leave.id} className="border rounded-lg p-3 sm:p-4 space-y-3" data-testid={`card-leave-${leave.id}`}>
+                <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3">
+                  <div className="space-y-2 flex-1">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                      <span className="font-medium text-sm sm:text-base">
                         {formatDate(leave.startDate)} to {formatDate(leave.endDate)}
                       </span>
-                      <span className="px-2 py-1 bg-gray-100 text-gray-800 text-xs rounded">{leave.daysCount} days</span>
-                      <span className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded">{leave.leaveType}</span>
-                      {getStatusBadge(leave.status)}
+                      <div className="flex flex-wrap gap-1 sm:gap-2">
+                        <span className="px-2 py-1 bg-gray-100 text-gray-800 text-xs rounded">{leave.daysCount} days</span>
+                        <span className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded">{leave.leaveType}</span>
+                        {getStatusBadge(leave.status)}
+                      </div>
                     </div>
                     <p className="text-gray-600 text-sm">{leave.reason}</p>
                     <p className="text-xs text-gray-500">Year: {leave.year}</p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 flex-shrink-0 w-full sm:w-auto">
                     <button 
                       onClick={() => handleEdit(leave)}
-                      className="bg-blue-100 hover:bg-blue-200 text-blue-700 px-2 py-1 rounded text-xs font-medium transition-colors"
+                      className="bg-blue-100 hover:bg-blue-200 text-blue-700 px-3 py-2 rounded text-xs font-medium transition-colors flex-1 sm:flex-none touch-manipulation"
                       data-testid={`button-edit-${leave.id}`}
                     >
                       Edit
@@ -460,7 +462,7 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
                           deleteLeave.mutate(leave.id);
                         }
                       }}
-                      className="bg-red-100 hover:bg-red-200 text-red-700 px-2 py-1 rounded text-xs font-medium transition-colors"
+                      className="bg-red-100 hover:bg-red-200 text-red-700 px-3 py-2 rounded text-xs font-medium transition-colors flex-1 sm:flex-none touch-manipulation"
                       data-testid={`button-delete-${leave.id}`}
                     >
                       Delete
@@ -516,23 +518,25 @@ export default function LeaveStatus() {
         <p className="mt-1 text-gray-600">Manage employee leave records and track balances</p>
       </div>
 
-      {/* Employee Tabs */}
+      {/* Employee Tabs - Mobile Optimized */}
       <div className="border-b border-gray-200 mb-6">
-        <nav className="-mb-px flex space-x-8 overflow-x-auto">
-          {employees.map((employee) => (
-            <button
-              key={employee.id}
-              onClick={() => setActiveTab(employee.id)}
-              className={`py-2 px-1 border-b-2 font-medium text-sm whitespace-nowrap ${
-                activeTab === employee.id
-                  ? 'border-blue-500 text-blue-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-              }`}
-              data-testid={`tab-employee-${employee.id}`}
-            >
-              {employee.name}
-            </button>
-          ))}
+        <nav className="-mb-px flex overflow-x-auto scrollbar-hide">
+          <div className="flex space-x-1 sm:space-x-4 min-w-full">
+            {employees.map((employee) => (
+              <button
+                key={employee.id}
+                onClick={() => setActiveTab(employee.id)}
+                className={`py-3 px-3 sm:px-4 border-b-2 font-medium text-sm whitespace-nowrap flex-shrink-0 min-w-0 touch-manipulation ${
+                  activeTab === employee.id
+                    ? 'border-blue-500 text-blue-600 bg-blue-50'
+                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 hover:bg-gray-50'
+                }`}
+                data-testid={`tab-employee-${employee.id}`}
+              >
+                <span className="truncate max-w-[120px] sm:max-w-none">{employee.name}</span>
+              </button>
+            ))}
+          </div>
         </nav>
       </div>
 
