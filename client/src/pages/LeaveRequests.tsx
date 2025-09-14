@@ -1,12 +1,13 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "../lib/queryClient";
+import type { LeaveRequest, Employee } from "@shared/schema";
 
 export default function LeaveRequests() {
-  const { data: leaveRequests, isLoading } = useQuery({
+  const { data: leaveRequests, isLoading } = useQuery<LeaveRequest[]>({
     queryKey: ["/api/leave-requests"]
   });
 
-  const { data: employees } = useQuery({
+  const { data: employees } = useQuery<Employee[]>({
     queryKey: ["/api/employees"]
   });
 
@@ -25,7 +26,7 @@ export default function LeaveRequests() {
   });
 
   const getEmployeeName = (employeeId: string) => {
-    const employee = employees?.find((emp: any) => emp.id === employeeId);
+    const employee = employees?.find((emp) => emp.id === employeeId);
     return employee?.name || "Unknown Employee";
   };
 
@@ -71,7 +72,7 @@ export default function LeaveRequests() {
 
       {leaveRequests && leaveRequests.length > 0 ? (
         <div className="space-y-4">
-          {leaveRequests.map((request: any) => (
+          {leaveRequests.map((request) => (
             <div key={request.id} className="bg-white p-6 rounded-lg shadow" data-testid={`card-leave-request-${request.id}`}>
               <div className="flex justify-between items-start">
                 <div className="flex-1">
