@@ -100,7 +100,7 @@ export class MemStorage implements IStorage {
 
   // User management methods (in-memory stubs)
   async getUserByEmail(email: string, tenantId: string): Promise<User | undefined> {
-    for (const user of this.users.values()) {
+    for (const user of Array.from(this.users.values())) {
       if (user.email === email && user.tenantId === tenantId) {
         return user;
       }
@@ -120,7 +120,8 @@ export class MemStorage implements IStorage {
       id, 
       active: true, 
       createdAt: new Date(), 
-      lastLoginAt: null
+      lastLoginAt: null,
+      employeeId: user.employeeId || null
     };
     this.users.set(id, newUser);
     return newUser;
@@ -205,6 +206,7 @@ export class MemStorage implements IStorage {
       id,
       ...request,
       status: "pending",
+      reason: request.reason || null,
     };
     this.leaveRequests.set(id, newRequest);
     return newRequest;
@@ -468,5 +470,5 @@ export class DatabaseStorage implements IStorage {
   }
 }
 
-// Use database storage
-export const storage = new DatabaseStorage();
+// Use memory storage for now (switching to database storage when DB issues are resolved)
+export const storage = new MemStorage();
