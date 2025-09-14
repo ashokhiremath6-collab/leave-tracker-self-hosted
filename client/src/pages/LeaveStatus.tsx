@@ -8,10 +8,8 @@ import { z } from "zod";
 import { format, parse } from "date-fns";
 import { calculateLeaveDays } from "@shared/leave-utils";
 
-// Custom form schema that includes status for admin control
-const leaveFormSchema = insertLeaveRequestSchema.extend({
-  status: z.enum(["pending", "approved", "rejected"]).default("approved"),
-});
+// Simple form schema without status field - admin created records are automatically approved
+const leaveFormSchema = insertLeaveRequestSchema.omit({ status: true });
 
 type LeaveFormValues = z.infer<typeof leaveFormSchema>;
 
@@ -30,7 +28,6 @@ interface LeaveRequest {
   startDate: string;
   endDate: string;
   reason: string;
-  status: string;
   daysCount: number;
   year: number;
   leaveType: string;
@@ -98,7 +95,6 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
       daysCount: 1,
       leaveType: "annual",
       reason: "",
-      status: "approved",
     },
   });
 
@@ -189,7 +185,6 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
       daysCount: leave.daysCount,
       leaveType: leave.leaveType,
       reason: leave.reason || "",
-      status: leave.status,
     });
   };
 
@@ -204,23 +199,9 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
       daysCount: 1,
       leaveType: "annual",
       reason: "",
-      status: "approved",
     });
   };
 
-  const getStatusBadge = (status: string) => {
-    const colors = {
-      approved: "bg-green-100 text-green-800",
-      pending: "bg-yellow-100 text-yellow-800", 
-      rejected: "bg-red-100 text-red-800",
-    } as const;
-    
-    return (
-      <span className={`px-2 py-1 rounded-full text-xs font-medium ${colors[status as keyof typeof colors] || "bg-gray-100 text-gray-800"}`}>
-        {status.charAt(0).toUpperCase() + status.slice(1)}
-      </span>
-    );
-  };
 
   const handleDateChange = (field: 'startDate' | 'endDate', value: string) => {
     if (value) {
@@ -352,33 +333,18 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
               </div>
             </div>
             
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Leave Type</label>
-                <select 
-                  {...register("leaveType")}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  data-testid="select-leave-type"
-                >
-                  <option value="annual">Annual</option>
-                  <option value="sick">Sick</option>
-                  <option value="casual">Casual</option>
-                </select>
-                {errors.leaveType && <p className="text-red-500 text-xs mt-1">{errors.leaveType.message}</p>}
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
-                <select 
-                  {...register("status")}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  data-testid="select-status"
-                >
-                  <option value="approved">Approved</option>
-                  <option value="pending">Pending</option>
-                  <option value="rejected">Rejected</option>
-                </select>
-                {errors.status && <p className="text-red-500 text-xs mt-1">{errors.status.message}</p>}
-              </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Leave Type</label>
+              <select 
+                {...register("leaveType")}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                data-testid="select-leave-type"
+              >
+                <option value="annual">Annual</option>
+                <option value="sick">Sick</option>
+                <option value="casual">Casual</option>
+              </select>
+              {errors.leaveType && <p className="text-red-500 text-xs mt-1">{errors.leaveType.message}</p>}
             </div>
             
             <div>
@@ -442,7 +408,6 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
                       <div className="flex flex-wrap gap-1 sm:gap-2">
                         <span className="px-2 py-1 bg-gray-100 text-gray-800 text-xs rounded">{leave.daysCount} days</span>
                         <span className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded">{leave.leaveType}</span>
-                        {getStatusBadge(leave.status)}
                       </div>
                     </div>
                     <p className="text-gray-600 text-sm">{leave.reason}</p>

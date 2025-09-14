@@ -10,8 +10,6 @@ import Dashboard from "./pages/Dashboard";
 import EmployeeList from "./pages/EmployeeList";
 import EmployeeDetail from "./pages/EmployeeDetail";
 import AddEmployee from "./pages/AddEmployee";
-import LeaveRequests from "./pages/LeaveRequests";
-import AddLeaveRequest from "./pages/AddLeaveRequest";
 import LeaveStatus from "./pages/LeaveStatus";
 
 function Landing() {
@@ -54,9 +52,6 @@ function AdminNavigation() {
               </Link>
               <Link href="/employees" className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium" data-testid="nav-employees">
                 Employees
-              </Link>
-              <Link href="/leave-requests" className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium" data-testid="nav-leave-requests">
-                Leave Requests
               </Link>
               <Link href="/leave-status" className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium" data-testid="nav-leave-status">
                 Leave Records
@@ -112,15 +107,6 @@ function AdminNavigation() {
               role="menuitem"
             >
               Employees
-            </Link>
-            <Link 
-              href="/leave-requests" 
-              className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
-              data-testid="mobile-nav-leave-requests"
-              onClick={closeMobileMenu}
-              role="menuitem"
-            >
-              Leave Requests
             </Link>
             <Link 
               href="/leave-status" 
@@ -188,8 +174,6 @@ function AdminApp() {
           <Route path="/employees" component={EmployeeList} />
           <Route path="/employees/new" component={AddEmployee} />
           <Route path="/employees/:id" component={EmployeeDetail} />
-          <Route path="/leave-requests" component={LeaveRequests} />
-          <Route path="/leave-requests/new" component={AddLeaveRequest} />
           <Route path="/leave-status" component={LeaveStatus} />
         </Switch>
       </main>
