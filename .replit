@@ -46,9 +46,5 @@ externalPort = 3001
 localPort = 39473
 externalPort = 3000
 
-[[ports]]
-localPort = 40947
-externalPort = 3002
-
 [agent]
 integrations = ["javascript_log_in_with_replit==1.0.0", "javascript_database==1.0.0"]
