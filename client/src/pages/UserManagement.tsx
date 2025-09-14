@@ -25,6 +25,12 @@ export default function UserManagement() {
     queryKey: ['/api/users']
   });
 
+  // Debug logging to help troubleshoot
+  console.log('UserManagement - currentUser:', currentUser);
+  console.log('UserManagement - users:', users);
+  console.log('UserManagement - isLoading:', isLoading);
+  console.log('UserManagement - error:', error);
+
   const updateRoleMutation = useMutation({
     mutationFn: (data: { userId: string; role: string }) =>
       apiRequest(`/api/users/${data.userId}/role`, {
