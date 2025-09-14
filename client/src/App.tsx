@@ -1,7 +1,9 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, Link } from "wouter";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "./lib/queryClient";
 import { useAuth } from "./hooks/useAuth";
+import { useState } from "react";
+import { Menu, X } from "lucide-react";
 
 // Import pages
 import Dashboard from "./pages/Dashboard";
@@ -32,33 +34,102 @@ function Landing() {
 
 function Navigation() {
   const { logout } = useAuth();
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  
+  const toggleMobileMenu = () => setIsMobileMenuOpen(!isMobileMenuOpen);
+  const closeMobileMenu = () => setIsMobileMenuOpen(false);
   
   return (
-    <nav className="bg-white shadow-sm border-b">
+    <nav className="bg-white shadow-sm border-b relative" role="navigation" aria-label="Primary">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between h-16">
           <div className="flex items-center space-x-8">
             <h1 className="text-xl font-semibold text-gray-900">Leave Tracker</h1>
+            {/* Desktop Navigation */}
             <div className="hidden md:flex space-x-4">
-              <a href="/" className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium" data-testid="nav-dashboard">
+              <Link href="/" className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium" data-testid="nav-dashboard">
                 Dashboard
-              </a>
-              <a href="/employees" className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium" data-testid="nav-employees">
+              </Link>
+              <Link href="/employees" className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium" data-testid="nav-employees">
                 Employees
-              </a>
-              <a href="/leave-status" className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium" data-testid="nav-leave-status">
+              </Link>
+              <Link href="/leave-status" className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium" data-testid="nav-leave-status">
                 Leave Status
-              </a>
+              </Link>
             </div>
           </div>
-          <div className="flex items-center">
+          
+          <div className="flex items-center space-x-4">
+            {/* Desktop Logout */}
             <button
               onClick={logout}
-              className="text-gray-500 hover:text-gray-700 px-3 py-2 rounded-md text-sm font-medium"
+              className="hidden md:block text-gray-500 hover:text-gray-700 px-3 py-2 rounded-md text-sm font-medium"
               data-testid="button-logout"
             >
               Logout
             </button>
+            
+            {/* Mobile Menu Button */}
+            <button
+              onClick={toggleMobileMenu}
+              className="md:hidden relative z-20 p-3 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-md text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors"
+              aria-label="Open menu"
+              aria-controls="mobile-menu"
+              aria-expanded={isMobileMenuOpen}
+              data-testid="mobile-menu-trigger"
+            >
+              {isMobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+            </button>
+          </div>
+        </div>
+        
+        {/* Mobile Navigation Panel */}
+        <div 
+          id="mobile-menu" 
+          className={`md:hidden absolute top-full left-0 right-0 bg-white border-t shadow-lg z-10 ${isMobileMenuOpen ? 'block' : 'hidden'}`}
+          role="menu"
+        >
+          <div className="px-4 py-2 space-y-1">
+            <Link 
+              href="/" 
+              className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
+              data-testid="mobile-nav-dashboard"
+              onClick={closeMobileMenu}
+              role="menuitem"
+            >
+              Dashboard
+            </Link>
+            <Link 
+              href="/employees" 
+              className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
+              data-testid="mobile-nav-employees"
+              onClick={closeMobileMenu}
+              role="menuitem"
+            >
+              Employees
+            </Link>
+            <Link 
+              href="/leave-status" 
+              className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
+              data-testid="mobile-nav-leave-status"
+              onClick={closeMobileMenu}
+              role="menuitem"
+            >
+              Leave Status
+            </Link>
+            <div className="border-t pt-2">
+              <button
+                onClick={() => {
+                  logout();
+                  closeMobileMenu();
+                }}
+                className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-red-600 hover:text-red-700 hover:bg-red-50 transition-colors min-h-[44px] flex items-center"
+                data-testid="mobile-button-logout"
+                role="menuitem"
+              >
+                Logout
+              </button>
+            </div>
           </div>
         </div>
       </div>

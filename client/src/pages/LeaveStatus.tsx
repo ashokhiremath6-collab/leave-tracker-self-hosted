@@ -232,7 +232,7 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
   return (
     <div className="space-y-6">
       {/* Employee Info & Leave Balance - Mobile Optimized */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-6">
         <div className="bg-white rounded-lg shadow p-4 sm:p-6">
           <h3 className="text-lg font-semibold text-gray-900 mb-4">Employee Information</h3>
           <div className="space-y-3">
@@ -451,7 +451,7 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
                   <div className="flex gap-2 flex-shrink-0 w-full sm:w-auto">
                     <button 
                       onClick={() => handleEdit(leave)}
-                      className="bg-blue-100 hover:bg-blue-200 text-blue-700 px-3 py-2 rounded text-xs font-medium transition-colors flex-1 sm:flex-none touch-manipulation"
+                      className="bg-blue-100 hover:bg-blue-200 text-blue-700 px-4 py-3 rounded text-xs font-medium transition-colors flex-1 sm:flex-none touch-manipulation min-h-[44px]"
                       data-testid={`button-edit-${leave.id}`}
                     >
                       Edit
@@ -462,7 +462,7 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
                           deleteLeave.mutate(leave.id);
                         }
                       }}
-                      className="bg-red-100 hover:bg-red-200 text-red-700 px-3 py-2 rounded text-xs font-medium transition-colors flex-1 sm:flex-none touch-manipulation"
+                      className="bg-red-100 hover:bg-red-200 text-red-700 px-4 py-3 rounded text-xs font-medium transition-colors flex-1 sm:flex-none touch-manipulation min-h-[44px]"
                       data-testid={`button-delete-${leave.id}`}
                     >
                       Delete
