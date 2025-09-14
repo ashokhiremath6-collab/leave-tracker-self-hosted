@@ -51,7 +51,15 @@ async function defaultQueryFn({ queryKey }: { queryKey: readonly unknown[] }) {
   });
   
   if (!response.ok) {
-    throw new Error(`HTTP error! status: ${response.status}`);
+    // Try to extract error message from response body for queries
+    try {
+      const errorData = await response.json();
+      const errorMessage = errorData.error || errorData.message || `HTTP error! status: ${response.status}`;
+      throw new Error(errorMessage);
+    } catch (parseError) {
+      // If we can't parse the error response, throw generic error
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
   }
   
   return response.json();
@@ -72,7 +80,15 @@ export async function apiRequest(url: string, options: RequestInit = {}) {
   });
 
   if (!response.ok) {
-    throw new Error(`HTTP error! status: ${response.status}`);
+    // Try to extract error message from response body
+    try {
+      const errorData = await response.json();
+      const errorMessage = errorData.error || errorData.message || `HTTP error! status: ${response.status}`;
+      throw new Error(errorMessage);
+    } catch (parseError) {
+      // If we can't parse the error response, throw generic error
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
   }
 
   // Handle empty responses

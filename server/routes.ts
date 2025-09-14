@@ -135,6 +135,11 @@ router.delete('/api/employees/:id', isAdmin, async (req, res) => {
     }
     res.status(204).send();
   } catch (error) {
+    // Check if this is a data integrity error (employee has leave records)
+    if (error instanceof Error && error.message.includes('leave records exist')) {
+      return res.status(409).json({ error: error.message });
+    }
+    // For other errors, return generic message
     res.status(500).json({ error: 'Failed to delete employee' });
   }
 });
