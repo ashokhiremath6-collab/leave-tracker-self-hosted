@@ -12,12 +12,17 @@ const isProduction = process.env.NODE_ENV === 'production';
 // Middleware
 app.use(express.json());
 
-const PORT = process.env.PORT || 5000;
+const PORT = parseInt(process.env.PORT || '5000', 10);
 
 async function startServer() {
   try {
     // Setup authentication first (must be before any routes that use req.isAuthenticated)
     await setupAuth(app);
+    
+    // Health check endpoint for deployment readiness probes
+    app.get('/health', (_req, res) => {
+      res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
+    });
     
     // API Routes (after auth setup)
     // Mount routes for regular /api/* paths and tenant-scoped /t/:slug/api/* paths
@@ -36,14 +41,14 @@ async function startServer() {
       // In production, serve static files
       log('🏗️ Setting up production server with static files');
       serveStatic(app);
-      server.listen(PORT, () => {
+      server.listen(PORT, '0.0.0.0', () => {
         log(`🚀 Leave Tracker server running on port ${PORT} (production)`);
       });
     } else {
       // In development, setup Vite
       log('🏗️ Setting up development server with Vite');
       await setupVite(app, server);
-      server.listen(PORT, () => {
+      server.listen(PORT, '0.0.0.0', () => {
         log(`🚀 Leave Tracker server running on port ${PORT} (development)`);
       });
     }
