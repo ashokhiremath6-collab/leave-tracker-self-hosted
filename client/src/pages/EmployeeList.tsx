@@ -106,7 +106,7 @@ export default function EmployeeList() {
         )}
       </div>
 
-      {employees && employees.length > 0 ? (
+      {employees && Array.isArray(employees) && employees.length > 0 ? (
         <div className="bg-white shadow rounded-lg overflow-hidden">
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
@@ -132,7 +132,7 @@ export default function EmployeeList() {
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {employees.map((employee: any) => (
+              {(employees as any[]).map((employee: any) => (
                 <tr key={employee.id} data-testid={`row-employee-${employee.id}`} className="hover:bg-gray-50">
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="font-medium text-gray-900">{employee.name}</div>
