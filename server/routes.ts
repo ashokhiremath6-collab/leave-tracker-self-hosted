@@ -380,8 +380,8 @@ router.put('/api/organizations/:id', isSuperAdmin, async (req, res) => {
   }
 });
 
-// User management routes - Admin only
-router.get('/api/users', isAdmin, async (req, res) => {
+// User management routes - Super Admin only
+router.get('/api/users', isSuperAdmin, async (req, res) => {
   try {
     const users = await storage.getAllUsers(req.tenantId);
     res.json(users);
@@ -390,11 +390,16 @@ router.get('/api/users', isAdmin, async (req, res) => {
   }
 });
 
-router.put('/api/users/:id/role', isAdmin, async (req, res) => {
+router.put('/api/users/:id/role', isSuperAdmin, async (req, res) => {
   try {
     const { role } = req.body;
     if (!role || !['admin', 'employee'].includes(role)) {
       return res.status(400).json({ error: 'Invalid role. Must be "admin" or "employee"' });
+    }
+    
+    // Prevent users from changing their own role
+    if (req.params.id === (req.dbUser as any)?.id) {
+      return res.status(403).json({ error: 'Cannot change your own role' });
     }
     
     const user = await storage.updateUserRole(req.params.id, role, req.tenantId);
