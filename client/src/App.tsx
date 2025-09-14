@@ -13,6 +13,7 @@ import EmployeeDetail from "./pages/EmployeeDetail";
 import AddEmployee from "./pages/AddEmployee";
 import EditEmployee from "./pages/EditEmployee";
 import LeaveStatus from "./pages/LeaveStatus";
+import UserManagement from "./pages/UserManagement";
 
 // Tenant Context
 interface TenantContextType {
@@ -71,7 +72,7 @@ function Landing() {
 }
 
 function AdminNavigation() {
-  const { logout } = useAuth();
+  const { logout, user, isSuperAdmin } = useAuth();
   const { tenantPath } = useTenant();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   
@@ -95,6 +96,11 @@ function AdminNavigation() {
               <Link href={tenantPath("/leave-status")} className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium" data-testid="nav-leave-status">
                 Leave Records
               </Link>
+              {isSuperAdmin && (
+                <Link href={tenantPath("/user-management")} className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium" data-testid="nav-user-management">
+                  User Management
+                </Link>
+              )}
             </div>
           </div>
           
@@ -156,6 +162,17 @@ function AdminNavigation() {
             >
               Leave Records
             </Link>
+            {isSuperAdmin && (
+              <Link 
+                href={tenantPath("/user-management")} 
+                className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
+                data-testid="mobile-nav-user-management"
+                onClick={closeMobileMenu}
+                role="menuitem"
+              >
+                User Management
+              </Link>
+            )}
             <div className="border-t pt-2">
               <button
                 onClick={() => {
@@ -215,6 +232,7 @@ function AdminApp() {
           <Route path="/t/:slug/employees/:id/edit" component={EditEmployee} />
           <Route path="/t/:slug/employees/:id" component={EmployeeDetail} />
           <Route path="/t/:slug/leave-status" component={LeaveStatus} />
+          <Route path="/t/:slug/user-management" component={UserManagement} />
         </Switch>
       </main>
     </div>
