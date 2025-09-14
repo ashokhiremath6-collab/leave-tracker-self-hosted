@@ -1,15 +1,22 @@
 import { useQuery } from "@tanstack/react-query";
 
+interface DashboardStats {
+  totalEmployees: number;
+  onLeaveToday: number;
+  pendingRequests: number;
+  totalLeaveBalance: number;
+}
+
 export default function Dashboard() {
-  const { data: stats, isLoading } = useQuery({
+  const { data: stats, isLoading } = useQuery<DashboardStats>({
     queryKey: ["/api/dashboard/stats"]
   });
 
-  const { data: employees } = useQuery({
+  const { data: employees = [] } = useQuery({
     queryKey: ["/api/employees"]
   });
 
-  const { data: leaveRequests } = useQuery({
+  const { data: leaveRequests = [] } = useQuery<any[]>({
     queryKey: ["/api/leave-requests", "pending"]
   });
 
@@ -86,7 +93,7 @@ export default function Dashboard() {
         <div className="bg-white p-6 rounded-lg shadow">
           <h2 className="text-lg font-semibold text-gray-900 mb-4">Recent Activity</h2>
           <div className="space-y-3">
-            {leaveRequests?.slice(0, 3).map((request: any) => (
+            {leaveRequests.slice(0, 3).map((request: any) => (
               <div key={request.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
                 <div>
                   <p className="font-medium text-gray-900">{request.employeeId}</p>

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { User } from "@shared/schema";
+import { isUnauthorizedError } from "@/lib/authUtils";
 
 export function useAuth() {
   const { data: user, isLoading, error } = useQuery<User>({
@@ -17,12 +18,16 @@ export function useAuth() {
     window.location.href = "/api/auth/logout";
   };
 
+  // If we get a 401 error, user needs to authenticate
+  const needsAuth = error && isUnauthorizedError(error as Error);
+
   return {
     user,
     isLoading,
     isAuthenticated: !!user,
     isAdmin: user?.role === "admin",
     isEmployee: user?.role === "employee",
+    needsAuth,
     login,
     logout,
   };

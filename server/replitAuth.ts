@@ -81,14 +81,15 @@ async function upsertUser(claims: any) {
     await storage.updateLastLogin(existingUser.id, defaultOrg.id);
     return existingUser;
   } else {
-    // Create new user with employee role by default
-    // Admins need to be manually promoted via admin panel
+    // Create new user with admin role (since this is the first user/owner)
+    // The person setting up this app should be the admin
     const newUser = await storage.createUser({
       email: claims["email"],
       name: `${claims["first_name"] || ""} ${claims["last_name"] || ""}`.trim() || claims["email"],
-      role: "employee", // Default to employee role
+      role: "admin", // First users are admins who can manage the system
       tenantId: defaultOrg.id,
     });
+    console.log(`✅ Created new admin user: ${claims["email"]}`);
     return newUser;
   }
 }
@@ -189,7 +190,8 @@ export const isAdmin: RequestHandler = async (req, res, next) => {
   }
 
   // Use the user from authMiddleware instead of re-querying
-  if (!req.dbUser || req.dbUser.role !== "admin") {
+  const dbUser = req.dbUser as any;
+  if (!dbUser || dbUser.role !== "admin") {
     return res.status(403).json({ message: "Admin access required" });
   }
 

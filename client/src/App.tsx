@@ -84,7 +84,7 @@ function AuthenticatedApp() {
 }
 
 function Router() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, needsAuth } = useAuth();
 
   if (isLoading) {
     return (
@@ -97,6 +97,7 @@ function Router() {
     );
   }
 
+  // If user needs authentication or is not authenticated, show landing page
   return isAuthenticated ? <AuthenticatedApp /> : <Landing />;
 }
 

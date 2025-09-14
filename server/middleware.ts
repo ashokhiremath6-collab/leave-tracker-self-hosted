@@ -28,25 +28,9 @@ export async function tenantMiddleware(req: Request, res: Response, next: NextFu
 // Authentication middleware - checks if user is logged in and adds user info to request
 export async function authMiddleware(req: Request, res: Response, next: NextFunction) {
   // Skip auth for public routes
-  const publicRoutes = ['/api/login', '/api/logout', '/api/callback'];
-  if (publicRoutes.includes(req.path)) {
+  const publicRoutes = ['/api/auth/login', '/api/auth/logout', '/api/auth/callback'];
+  if (publicRoutes.some(route => req.path.startsWith(route))) {
     return next();
-  }
-
-  const isDevelopment = process.env.NODE_ENV === 'development';
-  
-  // In development, allow fallback to test user if no authentication
-  if (isDevelopment && !req.isAuthenticated()) {
-    try {
-      const dbUser = await storage.getUserByEmail('admin@example.com', req.tenantId);
-      if (dbUser && dbUser.active) {
-        req.dbUser = dbUser;
-        console.log('🔧 Development mode: Using fallback admin user');
-        return next();
-      }
-    } catch (error) {
-      console.error("Development fallback error:", error);
-    }
   }
 
   const user = req.user as any;
