@@ -21,7 +21,7 @@ export default function Dashboard() {
     queryKey: ["/api/dashboard/stats"]
   });
 
-  const { data: employees = [] } = useQuery({
+  const { data: employees = [] } = useQuery<any[]>({
     queryKey: ["/api/employees"]
   });
 
@@ -30,7 +30,7 @@ export default function Dashboard() {
   });
 
   // Super admin functionality - fetch organizations
-  const { data: organizations = [] } = useQuery({
+  const { data: organizations = [] } = useQuery<any[]>({
     queryKey: ["/api/organizations"],
     enabled: isSuperAdmin
   });
@@ -38,7 +38,10 @@ export default function Dashboard() {
   // Create organization mutation
   const createOrgMutation = useMutation({
     mutationFn: async (orgData: { name: string; slug: string }) => {
-      return await apiRequest("POST", "/api/organizations", orgData);
+      return await apiRequest("/api/organizations", {
+        method: "POST",
+        body: JSON.stringify(orgData),
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/organizations"] });
@@ -52,7 +55,7 @@ export default function Dashboard() {
   });
 
   // Create employee lookup map for displaying names
-  const employeeMap = employees.reduce((acc: any, emp: any) => {
+  const employeeMap = (employees as any[]).reduce((acc: any, emp: any) => {
     acc[emp.id] = emp.name;
     return acc;
   }, {});
