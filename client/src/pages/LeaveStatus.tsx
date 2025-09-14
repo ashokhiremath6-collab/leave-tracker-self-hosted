@@ -53,8 +53,21 @@ function formatCurrency(amount: number): string {
 }
 
 function formatDate(dateString: string): string {
-  const [day, month, year] = dateString.split('/');
-  return `${day}-${month}-${year}`;
+  // Handle both ISO format (from database) and DD/MM/YYYY format
+  if (dateString.includes('T') || dateString.includes('-')) {
+    // ISO format: 2000-01-01T00:00:00.000Z or YYYY-MM-DD
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return dateString; // fallback if invalid
+    
+    const day = date.getDate().toString().padStart(2, '0');
+    const month = (date.getMonth() + 1).toString().padStart(2, '0');
+    const year = date.getFullYear();
+    return `${day}-${month}-${year}`;
+  } else {
+    // DD/MM/YYYY format
+    const [day, month, year] = dateString.split('/');
+    return `${day}-${month}-${year}`;
+  }
 }
 
 // Use the enhanced calculation that excludes Sundays
