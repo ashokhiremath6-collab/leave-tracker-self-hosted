@@ -195,32 +195,162 @@ function EmployeeApp() {
 function EmployeeDashboard() {
   const { user } = useAuth();
   
+  // Fetch employee data using the user's email (email-based mapping)
+  const { data: employees } = useQuery({
+    queryKey: ["/api/employees"],
+    enabled: !!user?.email
+  });
+  
+  // Find the employee record that matches the current user's email
+  const employee = employees?.find((emp: any) => emp.email === user?.email);
+  
+  // If no employee record found, show the setup message
+  if (!employee) {
+    return (
+      <div className="space-y-6">
+        <div className="bg-white shadow rounded-lg p-6">
+          <h2 className="text-2xl font-bold text-gray-900 mb-4">My Profile</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Name</label>
+              <p className="mt-1 text-sm text-gray-900" data-testid="text-employee-name">{user?.name}</p>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Email</label>
+              <p className="mt-1 text-sm text-gray-900" data-testid="text-employee-email">{user?.email}</p>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Role</label>
+              <p className="mt-1 text-sm text-gray-900" data-testid="text-employee-role">Employee</p>
+            </div>
+          </div>
+        </div>
+        
+        <div className="bg-white shadow rounded-lg p-6">
+          <h3 className="text-lg font-medium text-gray-900 mb-4">My Leave Summary</h3>
+          <div className="text-center py-8 text-gray-500">
+            <p>Leave tracking features will be available once your employee profile is set up by an administrator.</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // If employee record found, show the actual employee data
+  return <EmployeeLeaveView employee={employee} />;
+}
+
+function EmployeeLeaveView({ employee }: { employee: any }) {
+  const { data: leaveBalance, isLoading: balanceLoading } = useQuery({
+    queryKey: [`/api/employees/${employee.id}/leave-balance`],
+  });
+  
+  const { data: leaveRequests, isLoading: leavesLoading } = useQuery({
+    queryKey: [`/api/employees/${employee.id}/leave-requests`],
+  });
+
+  if (balanceLoading || leavesLoading) {
+    return <div className="text-center py-8">Loading your leave data...</div>;
+  }
+
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(amount);
+  };
+
+  const formatDate = (dateStr: string) => {
+    const [day, month, year] = dateStr.split(/[-\/]/);
+    return `${day}-${month.padStart(2, '0')}-${year}`;
+  };
+
   return (
     <div className="space-y-6">
+      {/* Employee Profile */}
       <div className="bg-white shadow rounded-lg p-6">
         <h2 className="text-2xl font-bold text-gray-900 mb-4">My Profile</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
             <label className="block text-sm font-medium text-gray-700">Name</label>
-            <p className="mt-1 text-sm text-gray-900" data-testid="text-employee-name">{user?.name}</p>
+            <p className="mt-1 text-sm text-gray-900" data-testid="text-employee-name">{employee.name}</p>
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700">Email</label>
-            <p className="mt-1 text-sm text-gray-900" data-testid="text-employee-email">{user?.email}</p>
+            <p className="mt-1 text-sm text-gray-900" data-testid="text-employee-email">{employee.email}</p>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700">Role</label>
-            <p className="mt-1 text-sm text-gray-900" data-testid="text-employee-role">Employee</p>
+            <label className="block text-sm font-medium text-gray-700">Monthly Salary</label>
+            <p className="mt-1 text-sm text-gray-900">{formatCurrency(employee.grossMonthlySalary)}</p>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700">Join Date</label>
+            <p className="mt-1 text-sm text-gray-900">{formatDate(employee.joinDate)}</p>
           </div>
         </div>
       </div>
-      
-      <div className="bg-white shadow rounded-lg p-6">
-        <h3 className="text-lg font-medium text-gray-900 mb-4">My Leave Summary</h3>
-        <div className="text-center py-8 text-gray-500">
-          <p>Leave tracking features will be available once your employee profile is set up by an administrator.</p>
+
+      {/* Leave Balance */}
+      {leaveBalance && (
+        <div className="bg-white shadow rounded-lg p-6">
+          <h3 className="text-lg font-medium text-gray-900 mb-4">My Leave Balance</h3>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="text-center p-4 bg-blue-50 rounded-lg">
+              <div className="text-2xl font-bold text-blue-600">{leaveBalance.allowableLeave}</div>
+              <div className="text-sm text-blue-600">Allowable Days</div>
+            </div>
+            <div className="text-center p-4 bg-yellow-50 rounded-lg">
+              <div className="text-2xl font-bold text-yellow-600">{leaveBalance.usedLeave}</div>
+              <div className="text-sm text-yellow-600">Used Days</div>
+            </div>
+            <div className={`text-center p-4 rounded-lg ${leaveBalance.remainingLeave > 0 ? 'bg-green-50' : 'bg-red-50'}`}>
+              <div className={`text-2xl font-bold ${leaveBalance.remainingLeave > 0 ? 'text-green-600' : 'text-red-600'}`}>
+                {leaveBalance.remainingLeave}
+              </div>
+              <div className={`text-sm ${leaveBalance.remainingLeave > 0 ? 'text-green-600' : 'text-red-600'}`}>
+                Remaining Days
+              </div>
+            </div>
+          </div>
+          
+          {leaveBalance.excessLeave > 0 && (
+            <div className="mt-4 p-4 bg-red-50 border border-red-200 rounded-lg">
+              <h4 className="font-medium text-red-800 mb-2">Excess Leave Deduction</h4>
+              <div className="text-sm text-red-700">
+                <p>Excess Days: <strong>{leaveBalance.excessLeave}</strong></p>
+                <p>Daily Rate: <strong>{formatCurrency(leaveBalance.dailySalary)}</strong></p>
+                <p>Total Deduction: <strong>{formatCurrency(leaveBalance.deductionAmount)}</strong></p>
+              </div>
+            </div>
+          )}
         </div>
-      </div>
+      )}
+
+      {/* Leave Records */}
+      {leaveRequests && leaveRequests.length > 0 && (
+        <div className="bg-white shadow rounded-lg p-6">
+          <h3 className="text-lg font-medium text-gray-900 mb-4">My Leave Records</h3>
+          <div className="space-y-4">
+            {leaveRequests.map((leave: any) => (
+              <div key={leave.id} className="border border-gray-200 rounded-lg p-4">
+                <div className="flex justify-between items-start">
+                  <div>
+                    <p className="font-medium text-gray-900">
+                      {formatDate(leave.startDate)} to {formatDate(leave.endDate)}
+                    </p>
+                    <p className="text-sm text-gray-600 mt-1">{leave.reason}</p>
+                    <div className="flex items-center gap-4 mt-2">
+                      <span className="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded">
+                        {leave.leaveType}
+                      </span>
+                      <span className="text-xs text-gray-500">
+                        {leave.daysCount} days • Year: {leave.year}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
