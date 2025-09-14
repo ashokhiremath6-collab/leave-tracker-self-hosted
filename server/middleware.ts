@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { storage } from './storage';
-import { User } from '@shared/schema';
+import { User, Employee } from '@shared/schema';
 
 // Extend Express Request to include tenantId and authenticated user
 declare global {
@@ -8,6 +8,7 @@ declare global {
     interface Request {
       tenantId: string;
       dbUser?: User; // The authenticated user from our database
+      employee?: Employee; // The employee record (if user is an employee)
     }
   }
 }
@@ -51,9 +52,13 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
     if (!dbUser || !dbUser.active) {
       return res.status(401).json({ message: "User not found or inactive" });
     }
+
+    // For employees: also get their employee record using email matching
+    const employee = await storage.getEmployeeByEmail(user.claims.email, req.tenantId);
     
-    // Attach user info to request for use in routes
+    // Attach user info and employee info to request for use in routes
     req.dbUser = dbUser;
+    (req as any).employee = employee; // Add employee record to request
     next();
   } catch (error) {
     console.error('Auth middleware error:', error);
