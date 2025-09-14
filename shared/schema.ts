@@ -17,8 +17,13 @@ export const sessions = pgTable("sessions", {
 export const organizations = pgTable("organizations", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: varchar("name").notNull(),
+  slug: varchar("slug").notNull(),
   active: boolean("active").notNull().default(true),
-});
+}, (table) => [
+  // Slug must be globally unique across all organizations
+  unique("organizations_slug_unique").on(table.slug),
+  index("idx_organizations_slug").on(table.slug),
+]);
 
 // Users table for authentication and role management
 export const users = pgTable("users", {
@@ -77,6 +82,14 @@ export const leaveRequests = pgTable("leave_requests", {
 export const insertOrganizationSchema = createInsertSchema(organizations).omit({
   id: true,
   active: true,
+}).extend({
+  name: z.string().min(1, "Organization name is required").max(100, "Name too long"),
+  slug: z.string()
+    .min(1, "Slug is required")
+    .max(50, "Slug too long")
+    .regex(/^[a-z0-9-]+$/, "Slug can only contain lowercase letters, numbers, and hyphens")
+    .regex(/^[a-z0-9]/, "Slug must start with a letter or number")
+    .regex(/[a-z0-9]$/, "Slug must end with a letter or number"),
 });
 
 export const insertUserSchema = createInsertSchema(users).omit({
@@ -122,6 +135,16 @@ export type InsertOrganization = z.infer<typeof insertOrganizationSchema>;
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type InsertEmployee = z.infer<typeof insertEmployeeSchema>;
 export type InsertLeaveRequest = z.infer<typeof insertLeaveRequestSchema>;
+
+// API Response types
+export type LeaveBalance = {
+  allowableLeave: number;
+  usedLeave: number;
+  remainingLeave: number;
+  excessLeave: number;
+  deductionAmount: number;
+  dailySalary: number;
+};
 
 // Relations
 export const organizationsRelations = relations(organizations, ({ many }) => ({

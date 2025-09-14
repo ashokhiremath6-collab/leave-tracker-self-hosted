@@ -19,7 +19,9 @@ async function startServer() {
     await setupAuth(app);
     
     // API Routes (after auth setup)
-    app.use(routes);
+    // Mount routes for regular /api/* paths and tenant-scoped /t/:slug/api/* paths
+    app.use('/t/:slug', routes); // for tenant-scoped routes
+    app.use('/', routes); // for regular routes
     
     if (isProduction) {
       // In production, serve static files

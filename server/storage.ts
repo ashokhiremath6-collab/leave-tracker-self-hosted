@@ -20,6 +20,7 @@ import { calculateLeaveBalance, calculateLeaveDays } from "@shared/leave-utils";
 export interface IStorage {
   // Organization methods
   getDefaultOrganization(): Promise<Organization>;
+  getOrganizationBySlug(slug: string): Promise<Organization | undefined>;
   createOrganization(org: InsertOrganization): Promise<Organization>;
   
   // User methods (tenant-scoped)
@@ -77,6 +78,7 @@ export class MemStorage implements IStorage {
     const defaultOrg: Organization = {
       id: this.defaultOrgId,
       name: "Default Organization",
+      slug: "default",
       active: true,
     };
     this.organizations.set(this.defaultOrgId, defaultOrg);
@@ -86,6 +88,15 @@ export class MemStorage implements IStorage {
     const org = this.organizations.get(this.defaultOrgId);
     if (!org) throw new Error("Default organization not found");
     return org;
+  }
+
+  async getOrganizationBySlug(slug: string): Promise<Organization | undefined> {
+    for (const org of Array.from(this.organizations.values())) {
+      if (org.slug === slug) {
+        return org;
+      }
+    }
+    return undefined;
   }
 
   async createOrganization(org: InsertOrganization): Promise<Organization> {
@@ -212,7 +223,7 @@ export class MemStorage implements IStorage {
     const newRequest: LeaveRequest = {
       id,
       ...request,
-      status: request.status || "approved",
+      status: "approved", // Default status for admin-created requests
       reason: request.reason || null,
     };
     this.leaveRequests.set(id, newRequest);
@@ -238,8 +249,8 @@ export class MemStorage implements IStorage {
   async getDashboardStats(tenantId: string): Promise<{
     totalEmployees: number;
     onLeaveToday: number;
-    pendingRequests: number;
-    totalLeaveBalance: number;
+    excessLeaveCount: number;
+    totalDeductions: number;
   }> {
     const employees = await this.getAllEmployees(tenantId);
     const allRequests = await this.getAllLeaveRequests(tenantId);
@@ -345,11 +356,17 @@ export class DatabaseStorage implements IStorage {
     // Create default organization with deterministic ID if it doesn't exist
     const defaultOrg = await db.insert(organizations).values({
       id: defaultOrgId,
-      name: "Default Organization",
+      name: "Default Organization", 
+      slug: "default",
       active: true
     }).returning();
     
     return defaultOrg[0];
+  }
+
+  async getOrganizationBySlug(slug: string): Promise<Organization | undefined> {
+    const result = await db.select().from(organizations).where(eq(organizations.slug, slug)).limit(1);
+    return result[0];
   }
 
   async createOrganization(org: InsertOrganization): Promise<Organization> {

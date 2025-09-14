@@ -9,6 +9,8 @@ const router = Router();
 // Apply tenant middleware to all routes
 router.use(tenantMiddleware);
 
+// Routes are now registered only as /api/* paths since router is mounted twice in index.ts
+
 // Authentication routes (no auth middleware needed) - Public endpoint to check auth status
 router.get('/api/auth/user', async (req: any, res) => {
   try {

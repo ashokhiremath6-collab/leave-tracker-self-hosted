@@ -1,9 +1,10 @@
-import { Switch, Route, Link } from "wouter";
+import { Switch, Route, Link, useLocation, Redirect } from "wouter";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { queryClient } from "./lib/queryClient";
 import { useAuth } from "./hooks/useAuth";
-import { useState } from "react";
+import { useState, createContext, useContext, useEffect } from "react";
 import { Menu, X } from "lucide-react";
+import { Employee, LeaveRequest, LeaveBalance } from "@shared/schema";
 
 // Import pages
 import Dashboard from "./pages/Dashboard";
@@ -11,6 +12,42 @@ import EmployeeList from "./pages/EmployeeList";
 import EmployeeDetail from "./pages/EmployeeDetail";
 import AddEmployee from "./pages/AddEmployee";
 import LeaveStatus from "./pages/LeaveStatus";
+
+// Tenant Context
+interface TenantContextType {
+  tenantSlug: string;
+  tenantPath: (path: string) => string;
+}
+
+const TenantContext = createContext<TenantContextType | null>(null);
+
+function useTenant() {
+  const context = useContext(TenantContext);
+  if (!context) {
+    throw new Error('useTenant must be used within a TenantProvider');
+  }
+  return context;
+}
+
+function TenantProvider({ children }: { children: React.ReactNode }) {
+  const [location] = useLocation();
+  
+  // Extract tenant slug from URL like /t/acme/dashboard -> "acme"
+  const tenantMatch = location.match(/^\/t\/([^\/]+)/);
+  const tenantSlug = tenantMatch ? tenantMatch[1] : 'default';
+  
+  const tenantPath = (path: string) => {
+    // Ensure path starts with /
+    const cleanPath = path.startsWith('/') ? path : `/${path}`;
+    return `/t/${tenantSlug}${cleanPath}`;
+  };
+  
+  return (
+    <TenantContext.Provider value={{ tenantSlug, tenantPath }}>
+      {children}
+    </TenantContext.Provider>
+  );
+}
 
 function Landing() {
   const { login } = useAuth();
@@ -34,6 +71,7 @@ function Landing() {
 
 function AdminNavigation() {
   const { logout } = useAuth();
+  const { tenantPath } = useTenant();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   
   const toggleMobileMenu = () => setIsMobileMenuOpen(!isMobileMenuOpen);
@@ -47,13 +85,13 @@ function AdminNavigation() {
             <h1 className="text-xl font-semibold text-gray-900">Leave Tracker - Admin</h1>
             {/* Desktop Navigation */}
             <div className="hidden md:flex space-x-4">
-              <Link href="/" className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium" data-testid="nav-dashboard">
+              <Link href={tenantPath("/")} className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium" data-testid="nav-dashboard">
                 Dashboard
               </Link>
-              <Link href="/employees" className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium" data-testid="nav-employees">
+              <Link href={tenantPath("/employees")} className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium" data-testid="nav-employees">
                 Employees
               </Link>
-              <Link href="/leave-status" className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium" data-testid="nav-leave-status">
+              <Link href={tenantPath("/leave-status")} className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium" data-testid="nav-leave-status">
                 Leave Records
               </Link>
             </div>
@@ -91,7 +129,7 @@ function AdminNavigation() {
         >
           <div className="px-4 py-2 space-y-1">
             <Link 
-              href="/" 
+              href={tenantPath("/")} 
               className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
               data-testid="mobile-nav-dashboard"
               onClick={closeMobileMenu}
@@ -100,7 +138,7 @@ function AdminNavigation() {
               Dashboard
             </Link>
             <Link 
-              href="/employees" 
+              href={tenantPath("/employees")} 
               className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
               data-testid="mobile-nav-employees"
               onClick={closeMobileMenu}
@@ -109,7 +147,7 @@ function AdminNavigation() {
               Employees
             </Link>
             <Link 
-              href="/leave-status" 
+              href={tenantPath("/leave-status")} 
               className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
               data-testid="mobile-nav-leave-status"
               onClick={closeMobileMenu}
@@ -170,11 +208,11 @@ function AdminApp() {
       <AdminNavigation />
       <main className="max-w-6xl mx-auto py-6 sm:px-6 lg:px-8">
         <Switch>
-          <Route path="/" component={Dashboard} />
-          <Route path="/employees" component={EmployeeList} />
-          <Route path="/employees/new" component={AddEmployee} />
-          <Route path="/employees/:id" component={EmployeeDetail} />
-          <Route path="/leave-status" component={LeaveStatus} />
+          <Route path="/t/:slug/" component={Dashboard} />
+          <Route path="/t/:slug/employees" component={EmployeeList} />
+          <Route path="/t/:slug/employees/new" component={AddEmployee} />
+          <Route path="/t/:slug/employees/:id" component={EmployeeDetail} />
+          <Route path="/t/:slug/leave-status" component={LeaveStatus} />
         </Switch>
       </main>
     </div>
@@ -196,7 +234,7 @@ function EmployeeDashboard() {
   const { user } = useAuth();
   
   // Fetch current user's employee profile using self-scoped endpoint
-  const { data: employee, isLoading } = useQuery({
+  const { data: employee, isLoading } = useQuery<Employee | null>({
     queryKey: ["/api/me/employee"],
     enabled: !!user?.email
   });
@@ -242,12 +280,12 @@ function EmployeeDashboard() {
   return <EmployeeLeaveView employee={employee} />;
 }
 
-function EmployeeLeaveView({ employee }: { employee: any }) {
-  const { data: leaveBalance, isLoading: balanceLoading } = useQuery({
+function EmployeeLeaveView({ employee }: { employee: Employee }) {
+  const { data: leaveBalance, isLoading: balanceLoading } = useQuery<LeaveBalance>({
     queryKey: [`/api/employees/${employee.id}/leave-balance`],
   });
   
-  const { data: leaveRequests, isLoading: leavesLoading } = useQuery({
+  const { data: leaveRequests, isLoading: leavesLoading } = useQuery<LeaveRequest[]>({
     queryKey: [`/api/employees/${employee.id}/leave-requests`],
   });
 
@@ -330,7 +368,7 @@ function EmployeeLeaveView({ employee }: { employee: any }) {
         <div className="bg-white shadow rounded-lg p-6">
           <h3 className="text-lg font-medium text-gray-900 mb-4">My Leave Records</h3>
           <div className="space-y-4">
-            {leaveRequests.map((leave: any) => (
+            {leaveRequests.map((leave: LeaveRequest) => (
               <div key={leave.id} className="border border-gray-200 rounded-lg p-4">
                 <div className="flex justify-between items-start">
                   <div>
@@ -379,6 +417,7 @@ function AuthenticatedApp() {
 
 function Router() {
   const { isAuthenticated, isLoading, needsAuth } = useAuth();
+  const [location] = useLocation();
 
   if (isLoading) {
     return (
@@ -391,6 +430,11 @@ function Router() {
     );
   }
 
+  // Redirect root path to default tenant
+  if (location === '/') {
+    return <Redirect to="/t/default/" />;
+  }
+
   // If user needs authentication or is not authenticated, show landing page
   return isAuthenticated ? <AuthenticatedApp /> : <Landing />;
 }
@@ -398,7 +442,9 @@ function Router() {
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <Router />
+      <TenantProvider>
+        <Router />
+      </TenantProvider>
     </QueryClientProvider>
   );
 }

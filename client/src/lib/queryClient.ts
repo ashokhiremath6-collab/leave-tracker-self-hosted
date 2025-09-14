@@ -1,8 +1,27 @@
 import { QueryClient } from '@tanstack/react-query';
 
+// Helper function to get current tenant slug from URL
+function getCurrentTenantSlug(): string {
+  const path = window.location.pathname;
+  const tenantMatch = path.match(/^\/t\/([^\/]+)/);
+  return tenantMatch ? tenantMatch[1] : 'default';
+}
+
+// Helper function to prefix API URLs with tenant scope
+function addTenantPrefix(url: string): string {
+  if (url.startsWith('/api/')) {
+    const tenantSlug = getCurrentTenantSlug();
+    return `/t/${tenantSlug}${url}`;
+  }
+  return url;
+}
+
 // Default fetcher for React Query
 async function defaultQueryFn({ queryKey }: { queryKey: readonly unknown[] }) {
   let url = queryKey[0] as string;
+  
+  // Add tenant prefix to API URLs
+  url = addTenantPrefix(url);
   
   // If there are additional parameters (like year), append them as query params
   if (queryKey.length > 1) {
@@ -35,7 +54,10 @@ async function defaultQueryFn({ queryKey }: { queryKey: readonly unknown[] }) {
 
 // API request helper for mutations
 export async function apiRequest(url: string, options: RequestInit = {}) {
-  const response = await fetch(url, {
+  // Add tenant prefix to API URLs
+  const tenantScopedUrl = addTenantPrefix(url);
+  
+  const response = await fetch(tenantScopedUrl, {
     headers: {
       'Content-Type': 'application/json',
       ...options.headers,
