@@ -5,8 +5,13 @@ import { useAuth } from "../hooks/useAuth";
 import type { User } from "@shared/schema";
 
 export default function UserManagement() {
+  console.log('🔍 UserManagement component loaded');
+  
   const queryClient = useQueryClient();
   const { user: currentUser, isSuperAdmin } = useAuth();
+  
+  console.log('👤 Current user:', currentUser);
+  console.log('🔑 isSuperAdmin:', isSuperAdmin);
 
   // Check if user is super admin
   if (!isSuperAdmin) {
