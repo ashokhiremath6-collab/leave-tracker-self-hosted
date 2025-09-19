@@ -14,6 +14,7 @@ import AddEmployee from "./pages/AddEmployee";
 import EditEmployee from "./pages/EditEmployee";
 import LeaveStatus from "./pages/LeaveStatus";
 import UserManagement from "./pages/UserManagement";
+import OrganizationManagement from "./pages/OrganizationManagement";
 
 // Tenant Context
 interface TenantContextType {
@@ -101,6 +102,11 @@ function AdminNavigation() {
                   User Management
                 </Link>
               )}
+              {isSuperAdmin && (
+                <Link href={tenantPath("/organization-management")} className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium" data-testid="nav-organization-management">
+                  Organizations
+                </Link>
+              )}
             </div>
           </div>
           
@@ -173,6 +179,17 @@ function AdminNavigation() {
                 User Management
               </Link>
             )}
+            {isSuperAdmin && (
+              <Link 
+                href={tenantPath("/organization-management")} 
+                className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
+                data-testid="mobile-nav-organization-management"
+                onClick={closeMobileMenu}
+                role="menuitem"
+              >
+                Organizations
+              </Link>
+            )}
             <div className="border-t pt-2">
               <button
                 onClick={() => {
@@ -233,6 +250,7 @@ function AdminApp() {
           <Route path="/t/:slug/employees/:id" component={EmployeeDetail} />
           <Route path="/t/:slug/leave-status" component={LeaveStatus} />
           <Route path="/t/:slug/user-management" component={UserManagement} />
+          <Route path="/t/:slug/organization-management" component={OrganizationManagement} />
         </Switch>
       </main>
     </div>

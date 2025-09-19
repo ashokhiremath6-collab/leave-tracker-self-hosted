@@ -398,6 +398,19 @@ router.put('/api/organizations/:id', isSuperAdmin, async (req, res) => {
   }
 });
 
+router.delete('/api/organizations/:id', isSuperAdmin, async (req, res) => {
+  try {
+    const success = await storage.deleteOrganization(req.params.id);
+    if (!success) {
+      return res.status(404).json({ error: 'Organization not found' });
+    }
+    res.status(204).send();
+  } catch (error) {
+    console.error('Organization deletion error:', error);
+    res.status(500).json({ error: 'Failed to delete organization' });
+  }
+});
+
 // User management routes - Super Admin only
 router.get('/api/users', isSuperAdmin, async (req, res) => {
   try {

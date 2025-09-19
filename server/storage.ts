@@ -25,6 +25,7 @@ export interface IStorage {
   getOrganizationById(id: string): Promise<Organization | undefined>;
   createOrganization(org: InsertOrganization): Promise<Organization>;
   updateOrganization(id: string, org: Partial<InsertOrganization>): Promise<Organization | undefined>;
+  deleteOrganization(id: string): Promise<boolean>;
   
   // User methods (tenant-scoped)
   getUserCount(tenantId: string): Promise<number>;
@@ -449,6 +450,11 @@ export class DatabaseStorage implements IStorage {
   async updateOrganization(id: string, org: Partial<InsertOrganization>): Promise<Organization | undefined> {
     const result = await db.update(organizations).set(org).where(eq(organizations.id, id)).returning();
     return result[0];
+  }
+
+  async deleteOrganization(id: string): Promise<boolean> {
+    const result = await db.delete(organizations).where(eq(organizations.id, id)).returning();
+    return result.length > 0;
   }
 
   async getUserCount(tenantId: string): Promise<number> {
