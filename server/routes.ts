@@ -352,12 +352,30 @@ router.get('/api/organizations/:id', isSuperAdmin, async (req, res) => {
 router.post('/api/organizations', isSuperAdmin, async (req, res) => {
   try {
     const validatedData = insertOrganizationSchema.parse(req.body);
-    const organization = await storage.createOrganization(validatedData);
+    
+    // Extract admin email from validated data
+    const { adminEmail, ...organizationData } = validatedData;
+    
+    // Create the organization first
+    const organization = await storage.createOrganization(organizationData);
+    
+    // Create the admin user for this organization
+    const adminUser = {
+      email: adminEmail,
+      name: `Admin`, // Default name, user can change later
+      role: 'admin' as const,
+      tenantId: organization.id,
+      employeeId: null
+    };
+    
+    await storage.createUser(adminUser);
+    
     res.status(201).json(organization);
   } catch (error) {
     if (error instanceof Error && error.message.includes('unique')) {
       res.status(409).json({ error: 'Organization slug already exists' });
     } else {
+      console.error('Organization creation error:', error);
       res.status(400).json({ error: 'Invalid organization data' });
     }
   }

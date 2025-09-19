@@ -100,6 +100,7 @@ export const insertOrganizationSchema = createInsertSchema(organizations).omit({
     .refine((val) => /^[a-z0-9-]+$/.test(val), "Slug can only contain lowercase letters, numbers, and hyphens")
     .refine((val) => /^[a-z0-9]/.test(val), "Slug must start with a letter or number")
     .refine((val) => /[a-z0-9]$/.test(val), "Slug must end with a letter or number"),
+  adminEmail: z.string().email("Please enter a valid email address").min(1, "Admin email is required"),
 });
 
 export const insertUserSchema = createInsertSchema(users).omit({
