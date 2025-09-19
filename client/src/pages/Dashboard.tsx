@@ -15,7 +15,7 @@ export default function Dashboard() {
   const { isSuperAdmin } = useAuth();
   const queryClient = useQueryClient();
   const [showOrgForm, setShowOrgForm] = useState(false);
-  const [orgFormData, setOrgFormData] = useState({ name: "", slug: "" });
+  const [orgFormData, setOrgFormData] = useState({ name: "", slug: "", adminEmail: "" });
 
   const { data: stats, isLoading } = useQuery<DashboardStats>({
     queryKey: ["/api/dashboard/stats"]
@@ -45,7 +45,7 @@ export default function Dashboard() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/organizations"] });
-      setOrgFormData({ name: "", slug: "" });
+      setOrgFormData({ name: "", slug: "", adminEmail: "" });
       setShowOrgForm(false);
       alert("Organization created successfully!");
     },
@@ -184,6 +184,7 @@ export default function Dashboard() {
                         onChange={(e) => {
                           const name = e.target.value;
                           setOrgFormData({
+                            ...orgFormData,
                             name,
                             slug: generateSlug(name)
                           });
@@ -210,6 +211,26 @@ export default function Dashboard() {
                       />
                     </div>
                   </div>
+                  
+                  {/* Admin Email Field */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Admin Email <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="email"
+                      value={orgFormData.adminEmail}
+                      onChange={(e) => setOrgFormData({...orgFormData, adminEmail: e.target.value})}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                      placeholder="admin@company.com"
+                      data-testid="input-admin-email"
+                      required
+                    />
+                    <p className="text-xs text-gray-500 mt-1">
+                      This person will become the admin for this organization and can manage employees and leave records.
+                    </p>
+                  </div>
+                  
                   <div className="flex gap-2">
                     <button
                       type="submit"
