@@ -144,6 +144,12 @@ export async function setupAuth(app: Express) {
   passport.deserializeUser((user: Express.User, cb) => cb(null, user));
 
   app.get("/api/auth/login", (req, res, next) => {
+    // Extract tenant slug from referring URL and redirect to tenant root only
+    const referer = req.get('Referer') || req.query.returnUrl || '/';
+    const tenantMatch = referer.match(/\/t\/([^\/]+)/);
+    const returnUrl = tenantMatch ? `/t/${tenantMatch[1]}` : '/';
+    req.session.returnUrl = returnUrl;
+    
     passport.authenticate(`replitauth:${req.hostname}`, {
       prompt: "login consent",
       scope: ["openid", "email", "profile", "offline_access"],
@@ -152,7 +158,7 @@ export async function setupAuth(app: Express) {
 
   app.get("/api/auth/callback", (req, res, next) => {
     passport.authenticate(`replitauth:${req.hostname}`, {
-      successReturnToOrRedirect: "/",
+      successReturnToOrRedirect: req.session.returnUrl || "/",
       failureRedirect: "/api/auth/login",
     })(req, res, next);
   });
