@@ -37,7 +37,7 @@ function TenantProvider({ children }: { children: React.ReactNode }) {
   
   // Extract tenant slug from URL like /t/acme/dashboard -> "acme"
   const tenantMatch = location.match(/^\/t\/([^\/]+)/);
-  const tenantSlug = tenantMatch ? tenantMatch[1] : 'default';
+  const tenantSlug = tenantMatch ? tenantMatch[1] : 'hiremath-organization';
   
   const tenantPath = (path: string) => {
     // Ensure path starts with /

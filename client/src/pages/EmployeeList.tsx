@@ -19,7 +19,7 @@ function useTenant() {
     // Fallback - extract tenant from current URL
     const [location] = useLocation();
     const tenantMatch = location.match(/^\/t\/([^\/]+)/);
-    const tenantSlug = tenantMatch ? tenantMatch[1] : 'default';
+    const tenantSlug = tenantMatch ? tenantMatch[1] : 'hiremath-organization';
     
     const tenantPath = (path: string) => {
       const cleanPath = path.startsWith('/') ? path : `/${path}`;
