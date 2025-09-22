@@ -336,7 +336,7 @@ export default function OrganizationManagement() {
                         </div>
                         <div className="flex items-center gap-2">
                           <a
-                            href={`/t/${org.slug}/dashboard`}
+                            href={`/t/${org.slug}`}
                             className="flex items-center px-3 py-1 bg-blue-100 text-blue-700 text-sm rounded hover:bg-blue-200 transition-colors"
                             target="_blank"
                             rel="noopener noreferrer"
