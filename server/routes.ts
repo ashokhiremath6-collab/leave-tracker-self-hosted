@@ -33,6 +33,25 @@ router.get('/api/auth/user', async (req: any, res) => {
   }
 });
 
+// Tenant configuration endpoint (no auth required, tenant-scoped)
+router.get('/api/tenant/config', async (req: any, res) => {
+  try {
+    const organization = await storage.getOrganizationById(req.tenantId);
+    if (!organization) {
+      return res.status(404).json({ error: "Organization not found" });
+    }
+    
+    res.json({
+      overtimeEnabled: organization.overtimeEnabled,
+      organizationName: organization.name,
+      organizationSlug: organization.slug
+    });
+  } catch (error) {
+    console.error("Error fetching tenant config:", error);
+    res.status(500).json({ error: "Failed to fetch tenant configuration" });
+  }
+});
+
 // Apply auth middleware to protected routes
 router.use(authMiddleware);
 
