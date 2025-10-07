@@ -19,6 +19,7 @@ export const organizations = pgTable("organizations", {
   name: varchar("name").notNull(),
   slug: varchar("slug").notNull(),
   active: boolean("active").notNull().default(true),
+  overtimeEnabled: boolean("overtime_enabled").notNull().default(true),
 }, (table) => [
   // Slug must be globally unique across all organizations
   unique("organizations_slug_unique").on(table.slug),
@@ -101,6 +102,7 @@ export const overtimeEntries = pgTable("overtime_entries", {
 export const insertOrganizationSchema = createInsertSchema(organizations).omit({
   id: true,
   active: true,
+  overtimeEnabled: true,
 }).extend({
   name: z.string().min(1, "Organization name is required").max(100, "Name too long"),
   slug: z.string()
@@ -120,6 +122,7 @@ export const insertOrganizationSchema = createInsertSchema(organizations).omit({
     .refine((val) => /^[a-z0-9]/.test(val), "Slug must start with a letter or number")
     .refine((val) => /[a-z0-9]$/.test(val), "Slug must end with a letter or number"),
   adminEmail: z.string().email("Please enter a valid email address").min(1, "Admin email is required"),
+  overtimeEnabled: z.boolean().optional().default(true),
 });
 
 export const insertUserSchema = createInsertSchema(users).omit({
