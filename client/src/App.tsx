@@ -437,8 +437,12 @@ function AuthenticatedApp() {
 }
 
 function Router() {
-  const { isAuthenticated, isLoading, needsAuth } = useAuth();
+  const { isAuthenticated, isLoading, needsAuth, user } = useAuth();
   const [location] = useLocation();
+  const { data: tenantConfig } = useQuery<{ organizationSlug: string }>({
+    queryKey: ['/api/tenant/config'],
+    enabled: isAuthenticated,
+  });
 
   if (isLoading) {
     return (
@@ -451,8 +455,11 @@ function Router() {
     );
   }
 
-  // Redirect root path to default tenant
+  // Redirect root path to user's organization tenant when authenticated
   if (location === '/') {
+    if (isAuthenticated && tenantConfig?.organizationSlug) {
+      return <Redirect to={`/t/${tenantConfig.organizationSlug}/dashboard`} />;
+    }
     return <Redirect to="/t/default/" />;
   }
 

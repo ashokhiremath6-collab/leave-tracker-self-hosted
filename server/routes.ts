@@ -36,7 +36,29 @@ router.get('/api/auth/user', async (req: any, res) => {
 // Tenant configuration endpoint (no auth required, tenant-scoped)
 router.get('/api/tenant/config', async (req: any, res) => {
   try {
-    const organization = await storage.getOrganizationById(req.tenantId);
+    // If user is authenticated, get their organization from their user record
+    let organizationId = req.tenantId;
+    
+    if (req.isAuthenticated && req.isAuthenticated() && req.user?.claims?.email) {
+      try {
+        // Get user from any organization (they might be at root URL)
+        const userEmail = req.user.claims.email;
+        // Query all organizations to find the user
+        const allOrgs = await storage.getAllOrganizations();
+        for (const org of allOrgs) {
+          const user = await storage.getUserByEmail(userEmail, org.id);
+          if (user) {
+            organizationId = org.id;
+            break;
+          }
+        }
+      } catch (err) {
+        console.error("Error finding user's organization:", err);
+        // Fall back to req.tenantId
+      }
+    }
+    
+    const organization = await storage.getOrganizationById(organizationId);
     if (!organization) {
       return res.status(404).json({ error: "Organization not found" });
     }
