@@ -1,39 +1,14 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRoute, useLocation } from "wouter";
-import { useState, useEffect, useContext, createContext } from "react";
+import { useState, useEffect } from "react";
 import { apiRequest } from "../lib/queryClient";
-
-// Tenant context helper
-interface TenantContextType {
-  tenantSlug: string;
-  tenantPath: (path: string) => string;
-}
-
-const TenantContext = createContext<TenantContextType | null>(null);
-
-function useTenant() {
-  const context = useContext(TenantContext);
-  if (!context) {
-    // Fallback - extract tenant from current URL
-    const [location] = useLocation();
-    const tenantMatch = location.match(/^\/t\/([^\/]+)/);
-    const tenantSlug = tenantMatch ? tenantMatch[1] : 'default';
-    
-    const tenantPath = (path: string) => {
-      const cleanPath = path.startsWith('/') ? path : `/${path}`;
-      return `/t/${tenantSlug}${cleanPath}`;
-    };
-    
-    return { tenantSlug, tenantPath };
-  }
-  return context;
-}
+import { useTenant } from "../App";
 
 export default function EditEmployee() {
   const [match, params] = useRoute("/t/:slug/employees/:id/edit");
   const [location, setLocation] = useLocation();
   const queryClient = useQueryClient();
-  const { tenantPath } = useTenant();
+  const { tenantPath, overtimeEnabled } = useTenant();
   
   const [formData, setFormData] = useState({
     name: "",
@@ -190,23 +165,25 @@ export default function EditEmployee() {
               />
             </div>
 
-            <div>
-              <label htmlFor="overtimeRate" className="block text-sm font-medium text-gray-700 mb-1">
-                Overtime Rate (₹/hour)
-              </label>
-              <input
-                type="number"
-                id="overtimeRate"
-                name="overtimeRate"
-                value={formData.overtimeRate}
-                onChange={handleChange}
-                min="0"
-                step="0.01"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                placeholder="Enter overtime rate per hour"
-                data-testid="input-overtime-rate"
-              />
-            </div>
+            {overtimeEnabled && (
+              <div>
+                <label htmlFor="overtimeRate" className="block text-sm font-medium text-gray-700 mb-1">
+                  Overtime Rate (₹/hour)
+                </label>
+                <input
+                  type="number"
+                  id="overtimeRate"
+                  name="overtimeRate"
+                  value={formData.overtimeRate}
+                  onChange={handleChange}
+                  min="0"
+                  step="0.01"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter overtime rate per hour"
+                  data-testid="input-overtime-rate"
+                />
+              </div>
+            )}
 
             <div>
               <label htmlFor="joinDate" className="block text-sm font-medium text-gray-700 mb-1">
