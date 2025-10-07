@@ -70,26 +70,36 @@ function updateUserSession(
   user.expires_at = user.claims?.exp;
 }
 
-async function upsertUser(claims: any) {
-  const defaultOrg = await storage.getDefaultOrganization();
+async function upsertUser(claims: any, tenantSlug?: string) {
+  // Determine which organization to use based on tenant slug
+  let targetOrg;
+  if (tenantSlug) {
+    targetOrg = await storage.getOrganizationBySlug(tenantSlug);
+    if (!targetOrg) {
+      console.warn(`⚠️ Organization not found for slug: ${tenantSlug}, falling back to default`);
+      targetOrg = await storage.getDefaultOrganization();
+    }
+  } else {
+    targetOrg = await storage.getDefaultOrganization();
+  }
   
-  // Check if user already exists
-  const existingUser = await storage.getUserByEmail(claims["email"], defaultOrg.id);
+  // Check if user already exists in this organization
+  const existingUser = await storage.getUserByEmail(claims["email"], targetOrg.id);
   
   if (existingUser) {
     // Update last login time
-    await storage.updateLastLogin(existingUser.id, defaultOrg.id);
+    await storage.updateLastLogin(existingUser.id, targetOrg.id);
     return existingUser;
   } else {
-    // Check if this user corresponds to an existing employee
-    const existingEmployee = await storage.getEmployeeByEmail(claims["email"], defaultOrg.id);
+    // Check if this user corresponds to an existing employee in this organization
+    const existingEmployee = await storage.getEmployeeByEmail(claims["email"], targetOrg.id);
     
-    let role: "employee" | "admin" = "employee"; // Default role
+    let role: "employee" | "admin" | "super_admin" = "employee"; // Default role
     let employeeId: string | null = null;
     
-    // Only ashokhiremath6@gmail.com gets admin access
+    // Super admin check (only ashokhiremath6@gmail.com)
     if (claims["email"] === "ashokhiremath6@gmail.com") {
-      role = "admin";
+      role = "super_admin";
     } else if (existingEmployee) {
       // Link user to existing employee record
       employeeId = existingEmployee.id;
@@ -102,9 +112,9 @@ async function upsertUser(claims: any) {
       name: `${claims["first_name"] || ""} ${claims["last_name"] || ""}`.trim() || claims["email"],
       role,
       employeeId,
-      tenantId: defaultOrg.id,
+      tenantId: targetOrg.id,
     });
-    console.log(`✅ Created new ${role} user: ${claims["email"]} ${employeeId ? `(linked to employee ${employeeId})` : ''}`);
+    console.log(`✅ Created new ${role} user: ${claims["email"]} in org: ${targetOrg.name} ${employeeId ? `(linked to employee ${employeeId})` : ''}`);
     return newUser;
   }
 }
@@ -117,13 +127,20 @@ export async function setupAuth(app: Express) {
 
   const config = await getOidcConfig();
 
-  const verify: VerifyFunction = async (
+  const verify = async (
+    req: any,
     tokens: client.TokenEndpointResponse & client.TokenEndpointResponseHelpers,
     verified: passport.AuthenticateCallback
   ) => {
     const user = {};
     updateUserSession(user, tokens);
-    await upsertUser(tokens.claims());
+    
+    // Extract tenant slug from session returnUrl
+    const returnUrl = req.session?.returnUrl || '/';
+    const tenantMatch = returnUrl.match(/\/t\/([^\/]+)/);
+    const tenantSlug = tenantMatch ? tenantMatch[1] : undefined;
+    
+    await upsertUser(tokens.claims(), tenantSlug);
     verified(null, user);
   };
 
@@ -134,6 +151,7 @@ export async function setupAuth(app: Express) {
         config,
         scope: "openid email profile offline_access",
         callbackURL: `https://${domain}/api/auth/callback`,
+        passReqToCallback: true,
       },
       verify,
     );
