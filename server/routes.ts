@@ -62,8 +62,9 @@ router.get('/api/me/employee', async (req, res) => {
 // Employee routes - Admin only for listing all employees, employees can only see themselves
 router.get('/api/employees', async (req, res) => {
   try {
-    // If user is admin, return all employees
-    if ((req.dbUser as any)?.role === 'admin') {
+    // If user is admin or super_admin, return all employees
+    const userRole = (req.dbUser as any)?.role;
+    if (userRole === 'admin' || userRole === 'super_admin') {
       const employees = await storage.getAllEmployees(req.tenantId);
       res.json(employees);
     } else {
@@ -87,10 +88,10 @@ router.get('/api/employees/:id', async (req, res) => {
       return res.status(404).json({ error: 'Employee not found' });
     }
     
-    // Only admin or the employee themselves can view employee details
+    // Only admin/super_admin or the employee themselves can view employee details
     const dbUser = req.dbUser as any;
     const reqEmployee = (req as any).employee;
-    const isAdmin = dbUser?.role === 'admin';
+    const isAdmin = dbUser?.role === 'admin' || dbUser?.role === 'super_admin';
     const isOwnRecord = dbUser?.employeeId === req.params.id || reqEmployee?.id === req.params.id;
     
     if (!isAdmin && !isOwnRecord) {
@@ -180,10 +181,10 @@ router.get('/api/leave-requests', async (req, res) => {
 
 router.get('/api/employees/:employeeId/leave-requests', async (req, res) => {
   try {
-    // Only admin or the employee themselves can view their leave requests
+    // Only admin/super_admin or the employee themselves can view their leave requests
     const dbUser = req.dbUser as any;
     const reqEmployee = (req as any).employee;
-    const isAdmin = dbUser?.role === 'admin';
+    const isAdmin = dbUser?.role === 'admin' || dbUser?.role === 'super_admin';
     const isOwnRecord = dbUser?.employeeId === req.params.employeeId || reqEmployee?.id === req.params.employeeId;
     
     if (!isAdmin && !isOwnRecord) {
@@ -295,10 +296,10 @@ router.delete('/api/leave-requests/:id', isAdmin, async (req, res) => {
 // Leave balance routes - Admin or self only (contains salary-derived data)
 router.get('/api/employees/:employeeId/leave-balance', async (req, res) => {
   try {
-    // Only admin or the employee themselves can view their leave balance
+    // Only admin/super_admin or the employee themselves can view their leave balance
     const dbUser = req.dbUser as any;
     const reqEmployee = (req as any).employee;
-    const isAdmin = dbUser?.role === 'admin';
+    const isAdmin = dbUser?.role === 'admin' || dbUser?.role === 'super_admin';
     const isOwnRecord = dbUser?.employeeId === req.params.employeeId || reqEmployee?.id === req.params.employeeId;
     
     if (!isAdmin && !isOwnRecord) {

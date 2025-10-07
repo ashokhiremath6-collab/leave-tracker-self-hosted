@@ -243,7 +243,8 @@ export const isAdmin: RequestHandler = async (req, res, next) => {
 
   // Use the user from authMiddleware instead of re-querying
   const dbUser = req.dbUser as any;
-  if (!dbUser || dbUser.role !== "admin") {
+  // Allow both admin and super_admin roles
+  if (!dbUser || (dbUser.role !== "admin" && dbUser.role !== "super_admin")) {
     return res.status(403).json({ message: "Admin access required" });
   }
 
@@ -259,10 +260,8 @@ export const isSuperAdmin: RequestHandler = async (req, res, next) => {
   const user = req.user as any;
   const email = user?.claims?.email;
   
-  // Only specific email(s) can perform super admin operations
-  const superAdminEmails = ["ashokhiremath6@gmail.com"]; // Can be expanded to multiple super admins
-  
-  if (!email || !superAdminEmails.includes(email)) {
+  // Use centralized super admin check
+  if (!email || !isSuperAdminEmail(email)) {
     return res.status(403).json({ message: "Super admin access required" });
   }
 
