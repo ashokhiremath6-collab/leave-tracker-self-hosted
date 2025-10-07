@@ -21,11 +21,12 @@ import Overtime from "./pages/Overtime";
 interface TenantContextType {
   tenantSlug: string;
   tenantPath: (path: string) => string;
+  overtimeEnabled: boolean;
 }
 
 const TenantContext = createContext<TenantContextType | null>(null);
 
-function useTenant() {
+export function useTenant() {
   const context = useContext(TenantContext);
   if (!context) {
     throw new Error('useTenant must be used within a TenantProvider');
@@ -40,6 +41,12 @@ function TenantProvider({ children }: { children: React.ReactNode }) {
   const tenantMatch = location.match(/^\/t\/([^\/]+)/);
   const tenantSlug = tenantMatch ? tenantMatch[1] : 'hiremath-organization';
   
+  // Fetch tenant configuration
+  const { data: tenantConfig } = useQuery<{ overtimeEnabled: boolean; organizationName: string; organizationSlug: string }>({
+    queryKey: ['/api/tenant/config'],
+    staleTime: 5 * 60 * 1000, // Cache for 5 minutes
+  });
+  
   const tenantPath = (path: string) => {
     // Ensure path starts with /
     const cleanPath = path.startsWith('/') ? path : `/${path}`;
@@ -47,7 +54,11 @@ function TenantProvider({ children }: { children: React.ReactNode }) {
   };
   
   return (
-    <TenantContext.Provider value={{ tenantSlug, tenantPath }}>
+    <TenantContext.Provider value={{ 
+      tenantSlug, 
+      tenantPath,
+      overtimeEnabled: tenantConfig?.overtimeEnabled ?? true // Default to true while loading
+    }}>
       {children}
     </TenantContext.Provider>
   );
