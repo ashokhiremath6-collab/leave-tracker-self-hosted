@@ -149,9 +149,10 @@ router.delete('/api/employees/:id', isAdmin, async (req, res) => {
 router.get('/api/leave-requests', async (req, res) => {
   try {
     const { employeeId } = req.query;
+    const userRole = (req.dbUser as any)?.role;
     
-    if ((req.dbUser as any)?.role === 'admin') {
-      // Admins can see all leave requests, optionally filtered by employee
+    if (userRole === 'admin' || userRole === 'super_admin') {
+      // Admins/super_admins can see all leave requests, optionally filtered by employee
       if (employeeId) {
         const requests = await storage.getLeaveRequestsByEmployee(
           String(employeeId),
