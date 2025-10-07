@@ -5,7 +5,7 @@ import { useAuth } from "../hooks/useAuth";
 import { Trash2, Clock, DollarSign, Users } from "lucide-react";
 
 interface Employee {
-  id: number;
+  id: string;
   name: string;
   email: string;
   overtimeRate?: number;
@@ -14,7 +14,7 @@ interface Employee {
 
 interface OvertimeEntry {
   id: string;
-  employeeId: number;
+  employeeId: string;
   date: string;
   startTime: string;
   endTime: string;
@@ -24,7 +24,7 @@ interface OvertimeEntry {
 
 export default function Overtime() {
   const { user } = useAuth();
-  const [selectedEmployeeId, setSelectedEmployeeId] = useState<number | null>(null);
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>("");
   const [formData, setFormData] = useState({
     date: "",
     startTime: "",
@@ -32,7 +32,7 @@ export default function Overtime() {
   });
 
   // Fetch all employees
-  const { data: employees = [], isLoading: employeesLoading } = useQuery<Employee[]>({
+  const { data: employees = [], isLoading: employeesLoading, error: employeesError } = useQuery<Employee[]>({
     queryKey: ["/api/employees"],
   });
 
@@ -43,7 +43,7 @@ export default function Overtime() {
 
   // Determine which employee to work with
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
-  const activeEmployeeId = selectedEmployeeId || myEmployee?.id;
+  const activeEmployeeId = selectedEmployeeId || myEmployee?.id || "";
   const activeEmployee = employees.find((emp) => emp.id === activeEmployeeId);
 
   // Fetch overtime entries for the selected employee
@@ -59,7 +59,6 @@ export default function Overtime() {
       body: JSON.stringify(data),
     }),
     onSuccess: () => {
-      // Invalidate all overtime queries
       queryClient.invalidateQueries({ 
         predicate: (query) => {
           const queryKey = query.queryKey[0];
@@ -76,7 +75,6 @@ export default function Overtime() {
       method: "DELETE",
     }),
     onSuccess: () => {
-      // Invalidate all overtime queries
       queryClient.invalidateQueries({ 
         predicate: (query) => {
           const queryKey = query.queryKey[0];
@@ -115,17 +113,29 @@ export default function Overtime() {
   const currentMonth = new Date().getMonth() + 1;
   const currentYear = new Date().getFullYear();
   const monthlyEntries = overtimeEntries.filter((entry) => {
-    const [day, month, year] = entry.date.split('/');
-    return parseInt(month) === currentMonth && parseInt(year) === currentYear;
+    try {
+      const [day, month, year] = entry.date.split('/');
+      return parseInt(month) === currentMonth && parseInt(year) === currentYear;
+    } catch {
+      return false;
+    }
   });
   
-  const totalHours = monthlyEntries.reduce((sum, entry) => sum + entry.hoursWorked, 0);
-  const totalAmount = monthlyEntries.reduce((sum, entry) => sum + entry.amount, 0);
+  const totalHours = monthlyEntries.reduce((sum, entry) => sum + (entry.hoursWorked || 0), 0);
+  const totalAmount = monthlyEntries.reduce((sum, entry) => sum + (entry.amount || 0), 0);
 
   if (employeesLoading) {
     return (
       <div className="flex justify-center items-center py-12">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
+      </div>
+    );
+  }
+
+  if (employeesError) {
+    return (
+      <div className="text-center py-12">
+        <p className="text-red-600">Failed to load employees. Please try refreshing the page.</p>
       </div>
     );
   }
@@ -151,8 +161,8 @@ export default function Overtime() {
           </label>
           <select
             id="employeeSelect"
-            value={activeEmployeeId || ""}
-            onChange={(e) => setSelectedEmployeeId(e.target.value ? Number(e.target.value) : null)}
+            value={activeEmployeeId}
+            onChange={(e) => setSelectedEmployeeId(e.target.value)}
             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
             data-testid="select-employee"
           >
