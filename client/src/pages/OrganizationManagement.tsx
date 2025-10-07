@@ -8,12 +8,14 @@ interface Organization {
   name: string;
   slug: string;
   active: boolean;
+  overtimeEnabled: boolean;
 }
 
 interface OrgFormData {
   name: string;
   slug: string;
   adminEmail: string;
+  overtimeEnabled?: boolean;
 }
 
 export default function OrganizationManagement() {
@@ -116,6 +118,7 @@ export default function OrganizationManagement() {
     setEditFormData({
       name: org.name,
       slug: org.slug,
+      overtimeEnabled: org.overtimeEnabled,
     });
   };
 
@@ -300,6 +303,19 @@ export default function OrganizationManagement() {
                             />
                           </div>
                         </div>
+                        <div className="flex items-center">
+                          <input
+                            type="checkbox"
+                            id="overtime-enabled"
+                            checked={editFormData.overtimeEnabled ?? true}
+                            onChange={(e) => setEditFormData({...editFormData, overtimeEnabled: e.target.checked})}
+                            className="h-4 w-4 text-purple-600 focus:ring-purple-500 border-gray-300 rounded"
+                            data-testid="checkbox-overtime-enabled"
+                          />
+                          <label htmlFor="overtime-enabled" className="ml-2 text-sm text-gray-700">
+                            Enable overtime tracking for this organization
+                          </label>
+                        </div>
                         <div className="flex gap-2">
                           <button
                             type="submit"
@@ -330,6 +346,15 @@ export default function OrganizationManagement() {
                             {org.active && (
                               <span className="ml-2 px-2 py-1 text-xs bg-green-100 text-green-800 rounded">
                                 Active
+                              </span>
+                            )}
+                            {org.overtimeEnabled ? (
+                              <span className="ml-2 px-2 py-1 text-xs bg-blue-100 text-blue-800 rounded">
+                                Overtime Enabled
+                              </span>
+                            ) : (
+                              <span className="ml-2 px-2 py-1 text-xs bg-gray-100 text-gray-600 rounded">
+                                Overtime Disabled
                               </span>
                             )}
                           </div>
