@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { storage } from './storage';
-import { insertEmployeeSchema, insertLeaveRequestSchema, insertOrganizationSchema, User } from '@shared/schema';
+import { insertEmployeeSchema, insertLeaveRequestSchema, insertOvertimeEntrySchema, insertOrganizationSchema, User } from '@shared/schema';
 import { tenantMiddleware, authMiddleware } from './middleware';
 import { isAuthenticated, isAdmin, isSuperAdmin } from './replitAuth';
 
@@ -316,6 +316,122 @@ router.get('/api/employees/:employeeId/leave-balance', async (req, res) => {
     res.json(balance);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch leave balance' });
+  }
+});
+
+// Overtime routes
+router.get('/api/overtime', async (req, res) => {
+  try {
+    const dbUser = req.dbUser as any;
+    const reqEmployee = (req as any).employee;
+    const isAdminUser = dbUser?.role === 'admin' || dbUser?.role === 'super_admin';
+    
+    // Admin can see all overtime entries, employees only see their own
+    if (isAdminUser) {
+      const { employeeId } = req.query;
+      const entries = await storage.getOvertimeEntries(
+        req.tenantId,
+        employeeId ? String(employeeId) : undefined
+      );
+      res.json(entries);
+    } else {
+      // Non-admin users can only see their own overtime entries
+      const employeeId = dbUser?.employeeId || reqEmployee?.id;
+      if (!employeeId) {
+        return res.json([]);
+      }
+      const entries = await storage.getOvertimeEntries(req.tenantId, employeeId);
+      res.json(entries);
+    }
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch overtime entries' });
+  }
+});
+
+router.post('/api/overtime', async (req, res) => {
+  try {
+    const dbUser = req.dbUser as any;
+    const reqEmployee = (req as any).employee;
+    const isAdminUser = dbUser?.role === 'admin' || dbUser?.role === 'super_admin';
+    
+    // Validate the request body
+    const validatedData = insertOvertimeEntrySchema.parse(req.body);
+    
+    // Only admin or the employee themselves can create overtime entries
+    const employeeId = validatedData.employeeId;
+    const isOwnRecord = dbUser?.employeeId === employeeId || reqEmployee?.id === employeeId;
+    
+    if (!isAdminUser && !isOwnRecord) {
+      return res.status(403).json({ error: 'Forbidden: You can only create overtime entries for yourself' });
+    }
+    
+    const entry = await storage.createOvertimeEntry({
+      ...validatedData,
+      tenantId: req.tenantId,
+    });
+    res.status(201).json(entry);
+  } catch (error) {
+    res.status(400).json({ error: 'Invalid overtime entry data', details: error });
+  }
+});
+
+router.delete('/api/overtime/:id', async (req, res) => {
+  try {
+    const dbUser = req.dbUser as any;
+    const reqEmployee = (req as any).employee;
+    const isAdminUser = dbUser?.role === 'admin' || dbUser?.role === 'super_admin';
+    
+    // Check if entry exists and belongs to user
+    const entry = await storage.getOvertimeEntry(req.params.id, req.tenantId);
+    if (!entry) {
+      return res.status(404).json({ error: 'Overtime entry not found' });
+    }
+    
+    // Only admin or the employee themselves can delete their overtime entries
+    const isOwnRecord = dbUser?.employeeId === entry.employeeId || reqEmployee?.id === entry.employeeId;
+    
+    if (!isAdminUser && !isOwnRecord) {
+      return res.status(403).json({ error: 'Forbidden: You can only delete your own overtime entries' });
+    }
+    
+    const deleted = await storage.deleteOvertimeEntry(req.params.id, req.tenantId);
+    if (!deleted) {
+      return res.status(404).json({ error: 'Overtime entry not found' });
+    }
+    res.status(204).send();
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to delete overtime entry' });
+  }
+});
+
+router.get('/api/overtime/monthly-summary', async (req, res) => {
+  try {
+    const dbUser = req.dbUser as any;
+    const reqEmployee = (req as any).employee;
+    const isAdminUser = dbUser?.role === 'admin' || dbUser?.role === 'super_admin';
+    
+    const { employeeId, month, year } = req.query;
+    
+    if (!employeeId || !month || !year) {
+      return res.status(400).json({ error: 'employeeId, month, and year are required' });
+    }
+    
+    // Only admin or the employee themselves can view their overtime summary
+    const isOwnRecord = dbUser?.employeeId === employeeId || reqEmployee?.id === employeeId;
+    
+    if (!isAdminUser && !isOwnRecord) {
+      return res.status(403).json({ error: 'Forbidden: You can only view your own overtime summary' });
+    }
+    
+    const summary = await storage.getOvertimeMonthlySummary(
+      req.tenantId,
+      String(employeeId),
+      String(month),
+      String(year)
+    );
+    res.json(summary);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch overtime summary' });
   }
 });
 
