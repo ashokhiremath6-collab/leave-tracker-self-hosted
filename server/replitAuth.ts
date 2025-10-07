@@ -11,6 +11,13 @@ if (!process.env.REPLIT_DOMAINS) {
   throw new Error("Environment variable REPLIT_DOMAINS not provided");
 }
 
+// Centralized super admin whitelist
+const SUPER_ADMIN_EMAILS = ["ashokhiremath6@gmail.com"];
+
+export function isSuperAdminEmail(email: string): boolean {
+  return SUPER_ADMIN_EMAILS.includes(email.toLowerCase());
+}
+
 const getOidcConfig = memoize(
   async () => {
     return await client.discovery(
