@@ -78,9 +78,15 @@ function updateUserSession(
 }
 
 async function upsertUser(claims: any, tenantSlug?: string) {
-  // Determine which organization to use based on tenant slug
+  const userEmail = claims["email"];
+  const isSuperAdmin = isSuperAdminEmail(userEmail);
+  
+  // Super admins are ALWAYS stored in the default org, regardless of which tenant they access
+  // Regular users are stored in the specific tenant they're accessing
   let targetOrg;
-  if (tenantSlug) {
+  if (isSuperAdmin) {
+    targetOrg = await storage.getDefaultOrganization();
+  } else if (tenantSlug) {
     targetOrg = await storage.getOrganizationBySlug(tenantSlug);
     if (!targetOrg) {
       console.warn(`⚠️ Organization not found for slug: ${tenantSlug}, falling back to default`);
@@ -91,7 +97,7 @@ async function upsertUser(claims: any, tenantSlug?: string) {
   }
   
   // Check if user already exists in this organization
-  const existingUser = await storage.getUserByEmail(claims["email"], targetOrg.id);
+  const existingUser = await storage.getUserByEmail(userEmail, targetOrg.id);
   
   if (existingUser) {
     // Update last login time
@@ -99,13 +105,13 @@ async function upsertUser(claims: any, tenantSlug?: string) {
     return existingUser;
   } else {
     // Check if this user corresponds to an existing employee in this organization
-    const existingEmployee = await storage.getEmployeeByEmail(claims["email"], targetOrg.id);
+    const existingEmployee = await storage.getEmployeeByEmail(userEmail, targetOrg.id);
     
     let role: "employee" | "admin" | "super_admin" = "employee"; // Default role
     let employeeId: string | null = null;
     
-    // Super admin check (only ashokhiremath6@gmail.com)
-    if (claims["email"] === "ashokhiremath6@gmail.com") {
+    // Super admin check
+    if (isSuperAdmin) {
       role = "super_admin";
     } else if (existingEmployee) {
       // Link user to existing employee record
@@ -115,13 +121,13 @@ async function upsertUser(claims: any, tenantSlug?: string) {
     // All other users get employee role by default
     
     const newUser = await storage.createUser({
-      email: claims["email"],
-      name: `${claims["first_name"] || ""} ${claims["last_name"] || ""}`.trim() || claims["email"],
+      email: userEmail,
+      name: `${claims["first_name"] || ""} ${claims["last_name"] || ""}`.trim() || userEmail,
       role,
       employeeId,
       tenantId: targetOrg.id,
     });
-    console.log(`✅ Created new ${role} user: ${claims["email"]} in org: ${targetOrg.name} ${employeeId ? `(linked to employee ${employeeId})` : ''}`);
+    console.log(`✅ Created new ${role} user: ${userEmail} in org: ${targetOrg.name} ${employeeId ? `(linked to employee ${employeeId})` : ''}`);
     return newUser;
   }
 }
