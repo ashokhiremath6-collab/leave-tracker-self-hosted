@@ -40,9 +40,9 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
   const tenantMatch = location.match(/^\/t\/([^\/]+)/);
   const tenantSlug = tenantMatch ? tenantMatch[1] : 'hiremath-organization';
   
-  // Fetch tenant configuration
+  // Fetch tenant configuration with slug-specific cache key
   const { data: tenantConfig } = useQuery<{ overtimeEnabled: boolean; organizationName: string; organizationSlug: string }>({
-    queryKey: ['/api/tenant/config'],
+    queryKey: ['/api/tenant/config', tenantSlug],
     staleTime: 5 * 60 * 1000,
   });
   
