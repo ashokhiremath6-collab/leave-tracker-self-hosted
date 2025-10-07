@@ -4,6 +4,24 @@ import { apiRequest, queryClient } from "../lib/queryClient";
 import { useAuth } from "../hooks/useAuth";
 import { Trash2, Clock, DollarSign, Users } from "lucide-react";
 
+interface Employee {
+  id: number;
+  name: string;
+  email: string;
+  overtimeRate?: number;
+  grossMonthlySalary?: number;
+}
+
+interface OvertimeEntry {
+  id: string;
+  employeeId: number;
+  date: string;
+  startTime: string;
+  endTime: string;
+  hoursWorked: number;
+  amount: number;
+}
+
 export default function Overtime() {
   const { user } = useAuth();
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<number | null>(null);
@@ -14,22 +32,22 @@ export default function Overtime() {
   });
 
   // Fetch all employees
-  const { data: employees = [], isLoading: employeesLoading } = useQuery({
+  const { data: employees = [], isLoading: employeesLoading } = useQuery<Employee[]>({
     queryKey: ["/api/employees"],
   });
 
   // Get current user's employee profile
-  const { data: myEmployee } = useQuery({
+  const { data: myEmployee } = useQuery<Employee>({
     queryKey: ["/api/me/employee"],
   });
 
   // Determine which employee to work with
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
   const activeEmployeeId = selectedEmployeeId || myEmployee?.id;
-  const activeEmployee = employees.find((emp: any) => emp.id === activeEmployeeId);
+  const activeEmployee = employees.find((emp) => emp.id === activeEmployeeId);
 
   // Fetch overtime entries for the selected employee
-  const { data: overtimeEntries = [], isLoading: entriesLoading } = useQuery({
+  const { data: overtimeEntries = [], isLoading: entriesLoading } = useQuery<OvertimeEntry[]>({
     queryKey: activeEmployeeId ? [`/api/overtime?employeeId=${activeEmployeeId}`] : ["/api/overtime"],
     enabled: !!activeEmployeeId,
   });
@@ -96,13 +114,13 @@ export default function Overtime() {
   // Calculate current month totals
   const currentMonth = new Date().getMonth() + 1;
   const currentYear = new Date().getFullYear();
-  const monthlyEntries = overtimeEntries.filter((entry: any) => {
+  const monthlyEntries = overtimeEntries.filter((entry) => {
     const [day, month, year] = entry.date.split('/');
     return parseInt(month) === currentMonth && parseInt(year) === currentYear;
   });
   
-  const totalHours = monthlyEntries.reduce((sum: number, entry: any) => sum + entry.hoursWorked, 0);
-  const totalAmount = monthlyEntries.reduce((sum: number, entry: any) => sum + entry.amount, 0);
+  const totalHours = monthlyEntries.reduce((sum, entry) => sum + entry.hoursWorked, 0);
+  const totalAmount = monthlyEntries.reduce((sum, entry) => sum + entry.amount, 0);
 
   if (employeesLoading) {
     return (
@@ -139,7 +157,7 @@ export default function Overtime() {
             data-testid="select-employee"
           >
             <option value="">Select an employee...</option>
-            {employees.map((emp: any) => (
+            {employees.map((emp) => (
               <option key={emp.id} value={emp.id}>
                 {emp.name} - {emp.email}
               </option>
@@ -271,7 +289,7 @@ export default function Overtime() {
               </div>
             ) : (
               <div className="divide-y divide-gray-200">
-                {overtimeEntries.map((entry: any) => (
+                {overtimeEntries.map((entry) => (
                   <div key={entry.id} className="p-4 hover:bg-gray-50 transition-colors" data-testid={`overtime-entry-${entry.id}`}>
                     <div className="flex items-center justify-between">
                       <div className="flex-1">
