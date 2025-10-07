@@ -36,6 +36,7 @@ export default function AddEmployee() {
     name: "",
     email: "",
     grossMonthlySalary: "",
+    overtimeRate: "",
     joinDate: "",
   });
 
@@ -47,13 +48,14 @@ export default function AddEmployee() {
       body: JSON.stringify({
         ...data,
         grossMonthlySalary: parseFloat(data.grossMonthlySalary),
+        overtimeRate: data.overtimeRate ? parseFloat(data.overtimeRate) : 0,
       }),
     }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/employees"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
       // Reset form
-      setFormData({ name: "", email: "", grossMonthlySalary: "", joinDate: "" });
+      setFormData({ name: "", email: "", grossMonthlySalary: "", overtimeRate: "", joinDate: "" });
       // Navigate back to employees list
       setLocation(tenantPath("/employees"));
     },
@@ -131,6 +133,24 @@ export default function AddEmployee() {
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 placeholder="Enter monthly salary in Rupees"
                 data-testid="input-salary"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="overtimeRate" className="block text-sm font-medium text-gray-700 mb-1">
+                Overtime Rate (₹/hour)
+              </label>
+              <input
+                type="number"
+                id="overtimeRate"
+                name="overtimeRate"
+                value={formData.overtimeRate}
+                onChange={handleChange}
+                min="0"
+                step="0.01"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                placeholder="Enter overtime rate per hour"
+                data-testid="input-overtime-rate"
               />
             </div>
 

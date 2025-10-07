@@ -39,6 +39,7 @@ export default function EditEmployee() {
     name: "",
     email: "",
     grossMonthlySalary: "",
+    overtimeRate: "",
     joinDate: "",
     active: true
   });
@@ -56,6 +57,7 @@ export default function EditEmployee() {
         name: employee.name || "",
         email: employee.email || "",
         grossMonthlySalary: employee.grossMonthlySalary?.toString() || "",
+        overtimeRate: employee.overtimeRate?.toString() || "",
         joinDate: employee.joinDate || "",
         active: employee.active ?? true
       });
@@ -68,6 +70,7 @@ export default function EditEmployee() {
       body: JSON.stringify({
         ...data,
         grossMonthlySalary: parseFloat(data.grossMonthlySalary),
+        overtimeRate: data.overtimeRate ? parseFloat(data.overtimeRate) : 0,
       }),
     }),
     onSuccess: () => {
@@ -184,6 +187,24 @@ export default function EditEmployee() {
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 placeholder="Enter monthly salary"
                 data-testid="input-salary"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="overtimeRate" className="block text-sm font-medium text-gray-700 mb-1">
+                Overtime Rate (₹/hour)
+              </label>
+              <input
+                type="number"
+                id="overtimeRate"
+                name="overtimeRate"
+                value={formData.overtimeRate}
+                onChange={handleChange}
+                min="0"
+                step="0.01"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                placeholder="Enter overtime rate per hour"
+                data-testid="input-overtime-rate"
               />
             </div>
 
