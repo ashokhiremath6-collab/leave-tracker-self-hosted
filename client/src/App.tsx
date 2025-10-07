@@ -2,9 +2,10 @@ import { Switch, Route, Link, useLocation, Redirect } from "wouter";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { queryClient } from "./lib/queryClient";
 import { useAuth } from "./hooks/useAuth";
-import { useState, createContext, useContext, useEffect } from "react";
+import { useState } from "react";
 import { Menu, X } from "lucide-react";
 import { Employee, LeaveRequest, LeaveBalance } from "@shared/schema";
+import { TenantProvider, useTenant } from "./contexts/TenantContext";
 
 // Import pages
 import Dashboard from "./pages/Dashboard";
@@ -16,54 +17,6 @@ import LeaveStatus from "./pages/LeaveStatus";
 import UserManagement from "./pages/UserManagement";
 import OrganizationManagement from "./pages/OrganizationManagement";
 import Overtime from "./pages/Overtime";
-
-// Tenant Context
-interface TenantContextType {
-  tenantSlug: string;
-  tenantPath: (path: string) => string;
-  overtimeEnabled: boolean;
-}
-
-const TenantContext = createContext<TenantContextType | null>(null);
-
-export function useTenant() {
-  const context = useContext(TenantContext);
-  if (!context) {
-    throw new Error('useTenant must be used within a TenantProvider');
-  }
-  return context;
-}
-
-function TenantProvider({ children }: { children: React.ReactNode }) {
-  const [location] = useLocation();
-  
-  // Extract tenant slug from URL like /t/acme/dashboard -> "acme"
-  const tenantMatch = location.match(/^\/t\/([^\/]+)/);
-  const tenantSlug = tenantMatch ? tenantMatch[1] : 'hiremath-organization';
-  
-  // Fetch tenant configuration
-  const { data: tenantConfig } = useQuery<{ overtimeEnabled: boolean; organizationName: string; organizationSlug: string }>({
-    queryKey: ['/api/tenant/config'],
-    staleTime: 5 * 60 * 1000,
-  });
-  
-  const tenantPath = (path: string) => {
-    const cleanPath = path.startsWith('/') ? path : `/${path}`;
-    return `/t/${tenantSlug}${cleanPath}`;
-  };
-  
-  const contextValue = { 
-    tenantSlug, 
-    tenantPath,
-    overtimeEnabled: tenantConfig?.overtimeEnabled ?? true
-  };
-  
-  return (
-    <TenantContext.Provider value={contextValue}>
-      {children}
-    </TenantContext.Provider>
-  );
-}
 
 function Landing() {
   const { login } = useAuth();

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation, Link } from "wouter";
 import { apiRequest } from "../lib/queryClient";
-import { useTenant } from "../App";
+import { useTenant } from "../contexts/TenantContext";
 
 export default function AddEmployee() {
   const [location, setLocation] = useLocation();

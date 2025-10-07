@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRoute, useLocation } from "wouter";
 import { useState, useEffect } from "react";
 import { apiRequest } from "../lib/queryClient";
-import { useTenant } from "../App";
+import { useTenant } from "../contexts/TenantContext";
 
 export default function EditEmployee() {
   const [match, params] = useRoute("/t/:slug/employees/:id/edit");

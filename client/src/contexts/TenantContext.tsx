@@ -1,0 +1,50 @@
+import { createContext, useContext } from "react";
+import { useLocation } from "wouter";
+import { useQuery } from "@tanstack/react-query";
+
+interface TenantContextType {
+  tenantSlug: string;
+  tenantPath: (path: string) => string;
+  overtimeEnabled: boolean;
+}
+
+const TenantContext = createContext<TenantContextType | null>(null);
+
+export function useTenant() {
+  const context = useContext(TenantContext);
+  if (!context) {
+    throw new Error('useTenant must be used within a TenantProvider');
+  }
+  return context;
+}
+
+export function TenantProvider({ children }: { children: React.ReactNode }) {
+  const [location] = useLocation();
+  
+  // Extract tenant slug from URL like /t/acme/dashboard -> "acme"
+  const tenantMatch = location.match(/^\/t\/([^\/]+)/);
+  const tenantSlug = tenantMatch ? tenantMatch[1] : 'hiremath-organization';
+  
+  // Fetch tenant configuration
+  const { data: tenantConfig } = useQuery<{ overtimeEnabled: boolean; organizationName: string; organizationSlug: string }>({
+    queryKey: ['/api/tenant/config'],
+    staleTime: 5 * 60 * 1000,
+  });
+  
+  const tenantPath = (path: string) => {
+    const cleanPath = path.startsWith('/') ? path : `/${path}`;
+    return `/t/${tenantSlug}${cleanPath}`;
+  };
+  
+  const contextValue = { 
+    tenantSlug, 
+    tenantPath,
+    overtimeEnabled: tenantConfig?.overtimeEnabled ?? true
+  };
+  
+  return (
+    <TenantContext.Provider value={contextValue}>
+      {children}
+    </TenantContext.Provider>
+  );
+}
