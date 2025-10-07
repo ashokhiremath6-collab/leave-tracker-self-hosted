@@ -1,33 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Users, Calendar, AlertTriangle, IndianRupee } from "lucide-react";
-import { Link, useLocation } from "wouter";
-import { useContext, createContext } from "react";
-
-// Tenant context helper
-interface TenantContextType {
-  tenantSlug: string;
-  tenantPath: (path: string) => string;
-}
-
-const TenantContext = createContext<TenantContextType | null>(null);
-
-function useTenant() {
-  const context = useContext(TenantContext);
-  if (!context) {
-    // Fallback - extract tenant from current URL
-    const [location] = useLocation();
-    const tenantMatch = location.match(/^\/t\/([^\/]+)/);
-    const tenantSlug = tenantMatch ? tenantMatch[1] : 'hiremath-organization';
-    
-    const tenantPath = (path: string) => {
-      const cleanPath = path.startsWith('/') ? path : `/${path}`;
-      return `/t/${tenantSlug}${cleanPath}`;
-    };
-    
-    return { tenantSlug, tenantPath };
-  }
-  return context;
-}
+import { Link } from "wouter";
+import { useTenant } from "@/contexts/TenantContext";
 
 interface DashboardStats {
   totalEmployees: number;
