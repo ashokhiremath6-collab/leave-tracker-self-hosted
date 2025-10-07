@@ -341,6 +341,12 @@ router.get('/api/employees/:employeeId/leave-balance', async (req, res) => {
 // Overtime routes
 router.get('/api/overtime', async (req, res) => {
   try {
+    // Check if overtime is enabled for this organization
+    const organization = await storage.getOrganizationById(req.tenantId);
+    if (!organization?.overtimeEnabled) {
+      return res.status(403).json({ error: 'Overtime tracking is not enabled for this organization' });
+    }
+    
     const dbUser = req.dbUser as any;
     const reqEmployee = (req as any).employee;
     const isAdminUser = dbUser?.role === 'admin' || dbUser?.role === 'super_admin';
@@ -369,6 +375,12 @@ router.get('/api/overtime', async (req, res) => {
 
 router.post('/api/overtime', async (req, res) => {
   try {
+    // Check if overtime is enabled for this organization
+    const organization = await storage.getOrganizationById(req.tenantId);
+    if (!organization?.overtimeEnabled) {
+      return res.status(403).json({ error: 'Overtime tracking is not enabled for this organization' });
+    }
+    
     const dbUser = req.dbUser as any;
     const reqEmployee = (req as any).employee;
     const isAdminUser = dbUser?.role === 'admin' || dbUser?.role === 'super_admin';
@@ -396,6 +408,12 @@ router.post('/api/overtime', async (req, res) => {
 
 router.delete('/api/overtime/:id', async (req, res) => {
   try {
+    // Check if overtime is enabled for this organization
+    const organization = await storage.getOrganizationById(req.tenantId);
+    if (!organization?.overtimeEnabled) {
+      return res.status(403).json({ error: 'Overtime tracking is not enabled for this organization' });
+    }
+    
     const dbUser = req.dbUser as any;
     const reqEmployee = (req as any).employee;
     const isAdminUser = dbUser?.role === 'admin' || dbUser?.role === 'super_admin';
@@ -425,6 +443,12 @@ router.delete('/api/overtime/:id', async (req, res) => {
 
 router.get('/api/overtime/monthly-summary', async (req, res) => {
   try {
+    // Check if overtime is enabled for this organization
+    const organization = await storage.getOrganizationById(req.tenantId);
+    if (!organization?.overtimeEnabled) {
+      return res.status(403).json({ error: 'Overtime tracking is not enabled for this organization' });
+    }
+    
     const dbUser = req.dbUser as any;
     const reqEmployee = (req as any).employee;
     const isAdminUser = dbUser?.role === 'admin' || dbUser?.role === 'super_admin';
