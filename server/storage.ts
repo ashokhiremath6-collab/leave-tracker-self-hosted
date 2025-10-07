@@ -98,6 +98,7 @@ export class MemStorage implements IStorage {
       name: "Default Organization",
       slug: "default",
       active: true,
+      overtimeEnabled: true,
     };
     this.organizations.set(this.defaultOrgId, defaultOrg);
   }
@@ -157,6 +158,10 @@ export class MemStorage implements IStorage {
     const updated = { ...existing, ...org };
     this.organizations.set(id, updated);
     return updated;
+  }
+
+  async deleteOrganization(id: string): Promise<boolean> {
+    return this.organizations.delete(id);
   }
 
   // User management methods
@@ -243,6 +248,7 @@ export class MemStorage implements IStorage {
     const newEmployee: Employee = {
       id,
       ...employee,
+      overtimeRate: employee.overtimeRate ?? null,
       active: true,
     };
     this.employees.set(id, newEmployee);
@@ -414,6 +420,34 @@ export class MemStorage implements IStorage {
     const start = parseDate(startDate);
     const end = parseDate(endDate);
     return currentDate >= start && currentDate <= end;
+  }
+
+  // Overtime methods (stubs for MemStorage - not used in production)
+  async getOvertimeEntries(tenantId: string, employeeId?: string): Promise<OvertimeEntry[]> {
+    return [];
+  }
+
+  async getOvertimeEntry(id: string, tenantId: string): Promise<OvertimeEntry | undefined> {
+    return undefined;
+  }
+
+  async createOvertimeEntry(entry: InsertOvertimeEntry & { tenantId: string }): Promise<OvertimeEntry> {
+    throw new Error("Overtime entries not supported in memory storage");
+  }
+
+  async deleteOvertimeEntry(id: string, tenantId: string): Promise<boolean> {
+    return false;
+  }
+
+  async getOvertimeMonthlySummary(tenantId: string, employeeId: string, month: string, year: string): Promise<OvertimeMonthlySummary> {
+    return {
+      employeeId,
+      employeeName: "",
+      month: `${month}/${year}`,
+      totalHours: 0,
+      totalAmount: 0,
+      entries: []
+    };
   }
 }
 
