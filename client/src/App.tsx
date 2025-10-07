@@ -86,7 +86,7 @@ function Landing() {
 
 function AdminNavigation() {
   const { logout, user, isSuperAdmin } = useAuth();
-  const { tenantPath } = useTenant();
+  const { tenantPath, overtimeEnabled } = useTenant();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   
   const toggleMobileMenu = () => setIsMobileMenuOpen(!isMobileMenuOpen);
@@ -109,9 +109,11 @@ function AdminNavigation() {
               <Link href={tenantPath("/leave-status")} className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium" data-testid="nav-leave-status">
                 Leave Records
               </Link>
-              <Link href={tenantPath("/overtime")} className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium" data-testid="nav-overtime">
-                Overtime
-              </Link>
+              {overtimeEnabled && (
+                <Link href={tenantPath("/overtime")} className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium" data-testid="nav-overtime">
+                  Overtime
+                </Link>
+              )}
               {isSuperAdmin && (
                 <Link href={tenantPath("/user-management")} className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium" data-testid="nav-user-management">
                   User Management
@@ -183,15 +185,17 @@ function AdminNavigation() {
             >
               Leave Records
             </Link>
-            <Link 
-              href={tenantPath("/overtime")} 
-              className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
-              data-testid="mobile-nav-overtime"
-              onClick={closeMobileMenu}
-              role="menuitem"
-            >
-              Overtime
-            </Link>
+            {overtimeEnabled && (
+              <Link 
+                href={tenantPath("/overtime")} 
+                className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
+                data-testid="mobile-nav-overtime"
+                onClick={closeMobileMenu}
+                role="menuitem"
+              >
+                Overtime
+              </Link>
+            )}
             {isSuperAdmin && (
               <Link 
                 href={tenantPath("/user-management")} 
