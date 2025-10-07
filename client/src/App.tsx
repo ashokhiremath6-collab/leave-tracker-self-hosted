@@ -44,21 +44,22 @@ function TenantProvider({ children }: { children: React.ReactNode }) {
   // Fetch tenant configuration
   const { data: tenantConfig } = useQuery<{ overtimeEnabled: boolean; organizationName: string; organizationSlug: string }>({
     queryKey: ['/api/tenant/config'],
-    staleTime: 5 * 60 * 1000, // Cache for 5 minutes
+    staleTime: 5 * 60 * 1000,
   });
   
   const tenantPath = (path: string) => {
-    // Ensure path starts with /
     const cleanPath = path.startsWith('/') ? path : `/${path}`;
     return `/t/${tenantSlug}${cleanPath}`;
   };
   
+  const contextValue = { 
+    tenantSlug, 
+    tenantPath,
+    overtimeEnabled: tenantConfig?.overtimeEnabled ?? true
+  };
+  
   return (
-    <TenantContext.Provider value={{ 
-      tenantSlug, 
-      tenantPath,
-      overtimeEnabled: tenantConfig?.overtimeEnabled ?? true // Default to true while loading
-    }}>
+    <TenantContext.Provider value={contextValue}>
       {children}
     </TenantContext.Provider>
   );
