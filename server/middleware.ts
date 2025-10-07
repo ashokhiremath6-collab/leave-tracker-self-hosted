@@ -126,15 +126,33 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
   }
 
   try {
-    // Get the user from our database
-    const dbUser = await storage.getUserByEmail(user.claims.email, req.tenantId);
+    const userEmail = user.claims.email;
+    
+    // Check if user is a super admin - they get global access to all tenants
+    const { isSuperAdminEmail } = await import('./replitAuth');
+    if (isSuperAdminEmail(userEmail)) {
+      // Super admins have access to all organizations
+      // Get their record from the default org (where super admins are stored)
+      const defaultOrg = await storage.getDefaultOrganization();
+      const superAdminUser = await storage.getUserByEmail(userEmail, defaultOrg.id);
+      
+      if (superAdminUser && superAdminUser.active) {
+        req.dbUser = superAdminUser;
+        // Super admins don't have employee records
+        next();
+        return;
+      }
+    }
+    
+    // Regular users: check if they have access to this specific tenant
+    const dbUser = await storage.getUserByEmail(userEmail, req.tenantId);
     
     if (!dbUser || !dbUser.active) {
       return res.status(401).json({ message: "User not found or inactive" });
     }
 
     // For employees: also get their employee record using email matching
-    const employee = await storage.getEmployeeByEmail(user.claims.email, req.tenantId);
+    const employee = await storage.getEmployeeByEmail(userEmail, req.tenantId);
     
     // Attach user info and employee info to request for use in routes
     req.dbUser = dbUser;
