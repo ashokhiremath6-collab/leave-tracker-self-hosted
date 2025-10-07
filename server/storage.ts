@@ -4,14 +4,18 @@ import {
   users,
   employees,
   leaveRequests,
+  overtimeEntries,
   type Organization,
   type User,
   type Employee,
   type LeaveRequest,
+  type OvertimeEntry,
   type InsertOrganization,
   type InsertUser,
   type InsertEmployee,
-  type InsertLeaveRequest
+  type InsertLeaveRequest,
+  type InsertOvertimeEntry,
+  type OvertimeMonthlySummary
 } from "@shared/schema";
 import { db } from "./db";
 import { calculateLeaveBalance, calculateLeaveDays } from "@shared/leave-utils";
@@ -70,6 +74,13 @@ export interface IStorage {
     deductionAmount: number;
     dailySalary: number;
   }>;
+  
+  // Overtime methods (tenant-scoped)
+  getOvertimeEntries(tenantId: string, employeeId?: string): Promise<OvertimeEntry[]>;
+  getOvertimeEntry(id: string, tenantId: string): Promise<OvertimeEntry | undefined>;
+  createOvertimeEntry(entry: InsertOvertimeEntry & { tenantId: string }): Promise<OvertimeEntry>;
+  deleteOvertimeEntry(id: string, tenantId: string): Promise<boolean>;
+  getOvertimeMonthlySummary(tenantId: string, employeeId: string, month: string, year: string): Promise<OvertimeMonthlySummary>;
 }
 
 // In-memory storage implementation for development
@@ -663,6 +674,109 @@ export class DatabaseStorage implements IStorage {
     
     // Use the enhanced leave balance calculation
     return calculateLeaveBalance(usedLeave, employee.grossMonthlySalary);
+  }
+
+  // Overtime methods implementation
+  async getOvertimeEntries(tenantId: string, employeeId?: string): Promise<OvertimeEntry[]> {
+    if (employeeId) {
+      return await db.select().from(overtimeEntries).where(
+        and(
+          eq(overtimeEntries.tenantId, tenantId),
+          eq(overtimeEntries.employeeId, employeeId)
+        )
+      );
+    }
+    return await db.select().from(overtimeEntries).where(eq(overtimeEntries.tenantId, tenantId));
+  }
+
+  async getOvertimeEntry(id: string, tenantId: string): Promise<OvertimeEntry | undefined> {
+    const results = await db.select().from(overtimeEntries).where(
+      and(
+        eq(overtimeEntries.id, id),
+        eq(overtimeEntries.tenantId, tenantId)
+      )
+    );
+    return results[0];
+  }
+
+  async createOvertimeEntry(entry: InsertOvertimeEntry & { tenantId: string }): Promise<OvertimeEntry> {
+    // Get employee to fetch overtime rate
+    const employee = await this.getEmployee(entry.employeeId, entry.tenantId);
+    if (!employee) {
+      throw new Error('Employee not found');
+    }
+
+    // Calculate hours worked from start and end times
+    const hoursWorked = this.calculateHoursWorked(entry.startTime, entry.endTime);
+    
+    // Calculate amount based on overtime rate
+    const amount = hoursWorked * (employee.overtimeRate || 0);
+
+    const newEntry = {
+      ...entry,
+      hoursWorked,
+      amount,
+    };
+
+    const results = await db.insert(overtimeEntries).values(newEntry).returning();
+    return results[0];
+  }
+
+  async deleteOvertimeEntry(id: string, tenantId: string): Promise<boolean> {
+    const result = await db.delete(overtimeEntries).where(
+      and(
+        eq(overtimeEntries.id, id),
+        eq(overtimeEntries.tenantId, tenantId)
+      )
+    );
+    return result.rowCount ? result.rowCount > 0 : false;
+  }
+
+  async getOvertimeMonthlySummary(tenantId: string, employeeId: string, month: string, year: string): Promise<OvertimeMonthlySummary> {
+    const employee = await this.getEmployee(employeeId, tenantId);
+    if (!employee) {
+      throw new Error('Employee not found');
+    }
+
+    // Get all overtime entries for the specified month/year
+    const allEntries = await this.getOvertimeEntries(tenantId, employeeId);
+    
+    // Filter entries for the specified month/year (date format: DD/MM/YYYY)
+    const monthlyEntries = allEntries.filter(entry => {
+      const [day, entryMonth, entryYear] = entry.date.split('/');
+      return entryMonth === month && entryYear === year;
+    });
+
+    // Calculate totals
+    const totalHours = monthlyEntries.reduce((sum, entry) => sum + entry.hoursWorked, 0);
+    const totalAmount = monthlyEntries.reduce((sum, entry) => sum + entry.amount, 0);
+
+    return {
+      employeeId,
+      employeeName: employee.name,
+      month: `${month}/${year}`,
+      totalHours: Math.round(totalHours * 100) / 100, // Round to 2 decimal places
+      totalAmount: Math.round(totalAmount * 100) / 100, // Round to 2 decimal places
+      entries: monthlyEntries,
+    };
+  }
+
+  // Helper method to calculate hours worked from time strings
+  private calculateHoursWorked(startTime: string, endTime: string): number {
+    const [startHour, startMinute] = startTime.split(':').map(Number);
+    const [endHour, endMinute] = endTime.split(':').map(Number);
+    
+    const startMinutes = startHour * 60 + startMinute;
+    const endMinutes = endHour * 60 + endMinute;
+    
+    let totalMinutes = endMinutes - startMinutes;
+    
+    // Handle case where end time is before start time (crosses midnight)
+    if (totalMinutes < 0) {
+      totalMinutes += 24 * 60;
+    }
+    
+    return Math.round((totalMinutes / 60) * 100) / 100; // Round to 2 decimal places
   }
 }
 
