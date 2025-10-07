@@ -51,6 +51,7 @@ export const employees = pgTable("employees", {
   name: varchar("name").notNull(),
   email: varchar("email").notNull(),
   grossMonthlySalary: real("gross_monthly_salary").notNull(),
+  overtimeRate: real("overtime_rate").default(0), // Hourly overtime rate
   joinDate: varchar("join_date").notNull(), // DD/MM/YYYY format
   active: boolean("active").notNull().default(true),
 }, (table) => [
@@ -76,6 +77,24 @@ export const leaveRequests = pgTable("leave_requests", {
   index("idx_leave_requests_employee_id").on(table.employeeId),
   index("idx_leave_requests_employee_year").on(table.employeeId, table.year),
   index("idx_leave_requests_tenant_employee").on(table.tenantId, table.employeeId),
+]);
+
+// Overtime entries table with tenant isolation
+export const overtimeEntries = pgTable("overtime_entries", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => organizations.id),
+  employeeId: varchar("employee_id").notNull().references(() => employees.id),
+  date: varchar("date").notNull(), // DD/MM/YYYY format
+  startTime: varchar("start_time").notNull(), // HH:MM format (24-hour)
+  endTime: varchar("end_time").notNull(), // HH:MM format (24-hour)
+  hoursWorked: real("hours_worked").notNull(), // Calculated hours
+  amount: real("amount").notNull(), // hoursWorked * overtimeRate
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("idx_overtime_entries_tenant_id").on(table.tenantId),
+  index("idx_overtime_entries_employee_id").on(table.employeeId),
+  index("idx_overtime_entries_tenant_employee").on(table.tenantId, table.employeeId),
+  index("idx_overtime_entries_date").on(table.date),
 ]);
 
 // Validation schemas
@@ -121,6 +140,7 @@ export const insertEmployeeSchema = createInsertSchema(employees).omit({
   tenantId: true, // Will be injected by middleware
 }).extend({
   grossMonthlySalary: z.number().positive("Salary must be positive"),
+  overtimeRate: z.number().min(0, "Overtime rate cannot be negative").optional(),
   email: z.string().email("Invalid email format"),
   joinDate: z.string().min(1, "Join date is required"),
 });
@@ -137,15 +157,30 @@ export const insertLeaveRequestSchema = createInsertSchema(leaveRequests).omit({
   leaveType: z.enum(["annual", "sick", "casual"]).default("annual"),
 });
 
+export const insertOvertimeEntrySchema = createInsertSchema(overtimeEntries).omit({
+  id: true,
+  tenantId: true, // Will be injected by middleware
+  hoursWorked: true, // Will be calculated
+  amount: true, // Will be calculated
+  createdAt: true,
+}).extend({
+  date: z.string().regex(/^\d{2}\/\d{2}\/\d{4}$/, "Date must be in DD/MM/YYYY format"),
+  startTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Time must be in HH:MM format (24-hour)"),
+  endTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Time must be in HH:MM format (24-hour)"),
+  employeeId: z.string().min(1, "Employee is required"),
+});
+
 // Types
 export type Organization = typeof organizations.$inferSelect;
 export type User = typeof users.$inferSelect;
 export type Employee = typeof employees.$inferSelect;
 export type LeaveRequest = typeof leaveRequests.$inferSelect;
+export type OvertimeEntry = typeof overtimeEntries.$inferSelect;
 export type InsertOrganization = z.infer<typeof insertOrganizationSchema>;
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type InsertEmployee = z.infer<typeof insertEmployeeSchema>;
 export type InsertLeaveRequest = z.infer<typeof insertLeaveRequestSchema>;
+export type InsertOvertimeEntry = z.infer<typeof insertOvertimeEntrySchema>;
 
 // API Response types
 export type LeaveBalance = {
@@ -157,11 +192,21 @@ export type LeaveBalance = {
   dailySalary: number;
 };
 
+export type OvertimeMonthlySummary = {
+  employeeId: string;
+  employeeName: string;
+  month: string; // MM/YYYY format
+  totalHours: number;
+  totalAmount: number;
+  entries: OvertimeEntry[];
+};
+
 // Relations
 export const organizationsRelations = relations(organizations, ({ many }) => ({
   users: many(users),
   employees: many(employees),
   leaveRequests: many(leaveRequests),
+  overtimeEntries: many(overtimeEntries),
 }));
 
 export const usersRelations = relations(users, ({ one }) => ({
@@ -185,6 +230,7 @@ export const employeesRelations = relations(employees, ({ one, many }) => ({
     references: [users.employeeId],
   }),
   leaveRequests: many(leaveRequests),
+  overtimeEntries: many(overtimeEntries),
 }));
 
 export const leaveRequestsRelations = relations(leaveRequests, ({ one }) => ({
@@ -194,6 +240,17 @@ export const leaveRequestsRelations = relations(leaveRequests, ({ one }) => ({
   }),
   employee: one(employees, {
     fields: [leaveRequests.employeeId],
+    references: [employees.id],
+  }),
+}));
+
+export const overtimeEntriesRelations = relations(overtimeEntries, ({ one }) => ({
+  organization: one(organizations, {
+    fields: [overtimeEntries.tenantId],
+    references: [organizations.id],
+  }),
+  employee: one(employees, {
+    fields: [overtimeEntries.employeeId],
     references: [employees.id],
   }),
 }));
