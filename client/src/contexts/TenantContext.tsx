@@ -12,8 +12,23 @@ const TenantContext = createContext<TenantContextType | null>(null);
 
 export function useTenant() {
   const context = useContext(TenantContext);
+  const [location] = useLocation();
+  
   if (!context) {
-    throw new Error('useTenant must be used within a TenantProvider');
+    // Fallback - extract tenant from current URL
+    const tenantMatch = location.match(/^\/t\/([^\/]+)/);
+    const tenantSlug = tenantMatch ? tenantMatch[1] : 'default';
+    
+    const tenantPath = (path: string) => {
+      const cleanPath = path.startsWith('/') ? path : `/${path}`;
+      return `/t/${tenantSlug}${cleanPath}`;
+    };
+    
+    return { 
+      tenantSlug, 
+      tenantPath,
+      overtimeEnabled: true // Default fallback
+    };
   }
   return context;
 }
