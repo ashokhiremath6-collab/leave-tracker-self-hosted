@@ -21,7 +21,21 @@ router.get('/api/auth/user', async (req: any, res) => {
     }
     
     const userEmail = req.user.claims.email;
-    const user = await storage.getUserByEmail(userEmail, req.tenantId);
+    
+    // First, try to find user in current tenant
+    let user = await storage.getUserByEmail(userEmail, req.tenantId);
+    
+    // If not found and user is a super admin, look in default organization
+    if (!user) {
+      const defaultOrg = await storage.getDefaultOrganization();
+      const defaultOrgUser = await storage.getUserByEmail(userEmail, defaultOrg.id);
+      
+      // If found in default org and is super admin, use that user
+      if (defaultOrgUser && defaultOrgUser.role === 'super_admin') {
+        user = defaultOrgUser;
+      }
+    }
+    
     if (!user) {
       return res.json(null); // User not found, return null instead of error
     }
