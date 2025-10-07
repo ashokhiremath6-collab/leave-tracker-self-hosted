@@ -175,10 +175,10 @@ export async function setupAuth(app: Express) {
   passport.deserializeUser((user: Express.User, cb) => cb(null, user));
 
   app.get("/api/auth/login", (req, res, next) => {
-    // Extract tenant slug from referring URL and redirect to tenant root only
+    // Extract tenant slug from referring URL and redirect to dashboard
     const referer = req.get('Referer') || req.query.returnUrl || '/';
     const tenantMatch = referer.match(/\/t\/([^\/]+)/);
-    const returnUrl = tenantMatch ? `/t/${tenantMatch[1]}` : '/';
+    const returnUrl = tenantMatch ? `/t/${tenantMatch[1]}/dashboard` : '/';
     req.session.returnUrl = returnUrl;
     
     passport.authenticate(`replitauth:${req.hostname}`, {
