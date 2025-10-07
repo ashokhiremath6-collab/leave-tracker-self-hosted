@@ -15,6 +15,7 @@ import EditEmployee from "./pages/EditEmployee";
 import LeaveStatus from "./pages/LeaveStatus";
 import UserManagement from "./pages/UserManagement";
 import OrganizationManagement from "./pages/OrganizationManagement";
+import Overtime from "./pages/Overtime";
 
 // Tenant Context
 interface TenantContextType {
@@ -97,6 +98,9 @@ function AdminNavigation() {
               <Link href={tenantPath("/leave-status")} className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium" data-testid="nav-leave-status">
                 Leave Records
               </Link>
+              <Link href={tenantPath("/overtime")} className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium" data-testid="nav-overtime">
+                Overtime
+              </Link>
               {isSuperAdmin && (
                 <Link href={tenantPath("/user-management")} className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium" data-testid="nav-user-management">
                   User Management
@@ -167,6 +171,15 @@ function AdminNavigation() {
               role="menuitem"
             >
               Leave Records
+            </Link>
+            <Link 
+              href={tenantPath("/overtime")} 
+              className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
+              data-testid="mobile-nav-overtime"
+              onClick={closeMobileMenu}
+              role="menuitem"
+            >
+              Overtime
             </Link>
             {isSuperAdmin && (
               <Link 
@@ -249,6 +262,7 @@ function AdminApp() {
           <Route path="/t/:slug/employees/:id/edit" component={EditEmployee} />
           <Route path="/t/:slug/employees/:id" component={EmployeeDetail} />
           <Route path="/t/:slug/leave-status" component={LeaveStatus} />
+          <Route path="/t/:slug/overtime" component={Overtime} />
           <Route path="/t/:slug/user-management" component={UserManagement} />
           <Route path="/t/:slug/organization-management" component={OrganizationManagement} />
         </Switch>
