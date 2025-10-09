@@ -743,8 +743,8 @@ export class DatabaseStorage implements IStorage {
     // Calculate hours worked from start and end times
     const hoursWorked = this.calculateHoursWorked(entry.startTime, entry.endTime);
     
-    // Calculate amount based on overtime rate
-    const amount = hoursWorked * (employee.overtimeRate || 0);
+    // Calculate amount based on overtime rate + Rs 200 dinner allowance
+    const amount = (hoursWorked * (employee.overtimeRate || 0)) + 200;
 
     const newEntry = {
       ...entry,
