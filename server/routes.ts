@@ -191,8 +191,8 @@ router.delete('/api/employees/:id', isAdmin, async (req, res) => {
     }
     res.status(204).send();
   } catch (error) {
-    // Check if this is a data integrity error (employee has leave records)
-    if (error instanceof Error && error.message.includes('leave records exist')) {
+    // Check if this is a data integrity error (employee has leave records or overtime entries)
+    if (error instanceof Error && (error.message.includes('leave records exist') || error.message.includes('overtime entries exist'))) {
       return res.status(409).json({ error: error.message });
     }
     // For other errors, return generic message

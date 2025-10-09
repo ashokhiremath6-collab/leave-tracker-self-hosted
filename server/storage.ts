@@ -572,6 +572,12 @@ export class DatabaseStorage implements IStorage {
       throw new Error(`Cannot delete employee: ${relatedLeaveRequests.length} leave records exist. Please delete leave records first.`);
     }
     
+    // Check for related overtime entries before deleting
+    const relatedOvertimeEntries = await this.getOvertimeEntries(tenantId, id);
+    if (relatedOvertimeEntries.length > 0) {
+      throw new Error(`Cannot delete employee: ${relatedOvertimeEntries.length} overtime entries exist. Please delete overtime entries first.`);
+    }
+    
     const result = await db.delete(employees).where(and(eq(employees.id, id), eq(employees.tenantId, tenantId))).returning();
     return result.length > 0;
   }
