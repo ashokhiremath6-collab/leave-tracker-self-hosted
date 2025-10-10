@@ -79,7 +79,7 @@ function AdminNavigation() {
               )}
               {isSuperAdmin && (
                 <Link href={tenantPath("/organization-management")} className="text-gray-600 hover:text-gray-900 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap" data-testid="nav-organization-management">
-                  Orgs
+                  Organizations
                 </Link>
               )}
             </div>
