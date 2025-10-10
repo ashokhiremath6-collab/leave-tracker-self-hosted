@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { storage } from './storage';
-import { insertEmployeeSchema, insertLeaveRequestSchema, insertOvertimeEntrySchema, insertOrganizationSchema, User } from '@shared/schema';
+import { insertEmployeeSchema, insertLeaveRequestSchema, insertOvertimeEntrySchema, insertOrganizationSchema, insertLoanAccountSchema, insertLoanTransactionSchema, User } from '@shared/schema';
 import { tenantMiddleware, authMiddleware } from './middleware';
 import { isAuthenticated, isAdmin, isSuperAdmin } from './replitAuth';
 
@@ -637,6 +637,93 @@ router.put('/api/users/:id/role', isSuperAdmin, async (req, res) => {
     res.json(user);
   } catch (error) {
     res.status(500).json({ error: 'Failed to update user role' });
+  }
+});
+
+// Loan and Advance routes - Admin only
+router.get('/api/loans/accounts', isAdmin, async (req, res) => {
+  try {
+    const accounts = await storage.getAllLoanAccounts(req.tenantId);
+    res.json(accounts);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch loan accounts' });
+  }
+});
+
+router.get('/api/loans/account/:employeeId', isAdmin, async (req, res) => {
+  try {
+    const account = await storage.getLoanAccount(req.params.employeeId, req.tenantId);
+    res.json(account || null);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch loan account' });
+  }
+});
+
+router.post('/api/loans/account', isAdmin, async (req, res) => {
+  try {
+    const validatedData = insertLoanAccountSchema.parse(req.body);
+    const account = await storage.createLoanAccount({
+      ...validatedData,
+      tenantId: req.tenantId,
+    });
+    res.status(201).json(account);
+  } catch (error) {
+    if (error instanceof Error && error.name === 'ZodError') {
+      res.status(400).json({ error: 'Invalid loan account data', details: error });
+    } else {
+      res.status(500).json({ error: 'Failed to create loan account' });
+    }
+  }
+});
+
+router.put('/api/loans/account/:employeeId', isAdmin, async (req, res) => {
+  try {
+    const { monthlyDeduction } = req.body;
+    if (typeof monthlyDeduction !== 'number' || monthlyDeduction < 0) {
+      return res.status(400).json({ error: 'Invalid monthly deduction amount' });
+    }
+    
+    const account = await storage.updateLoanAccount(
+      req.params.employeeId,
+      { monthlyDeduction },
+      req.tenantId
+    );
+    
+    if (!account) {
+      return res.status(404).json({ error: 'Loan account not found' });
+    }
+    
+    res.json(account);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to update loan account' });
+  }
+});
+
+router.get('/api/loans/transactions/:employeeId', isAdmin, async (req, res) => {
+  try {
+    const transactions = await storage.getLoanTransactions(req.params.employeeId, req.tenantId);
+    res.json(transactions);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch loan transactions' });
+  }
+});
+
+router.post('/api/loans/transaction', isAdmin, async (req, res) => {
+  try {
+    const validatedData = insertLoanTransactionSchema.parse(req.body);
+    const transaction = await storage.createLoanTransaction({
+      ...validatedData,
+      tenantId: req.tenantId,
+    });
+    res.status(201).json(transaction);
+  } catch (error) {
+    if (error instanceof Error && error.name === 'ZodError') {
+      res.status(400).json({ error: 'Invalid transaction data', details: error });
+    } else if (error instanceof Error && error.message.includes('Loan account not found')) {
+      res.status(404).json({ error: error.message });
+    } else {
+      res.status(500).json({ error: 'Failed to create loan transaction' });
+    }
   }
 });
 

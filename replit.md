@@ -1,6 +1,6 @@
 # Overview
 
-This is a complete multi-tenant Leave Tracker application built as a full-stack web application to manage employee leave records and track salary deductions for excess leave usage. The system provides dashboard analytics, employee management, leave record tracking with automatic day calculations, CSV import functionality for bulk leave data entry, and comprehensive user management with role-based access control.
+This is a complete multi-tenant Leave and Overtime Tracker application built as a full-stack web application to manage employee leave records, overtime tracking, loans & advances, and salary deductions. The system provides dashboard analytics, employee management, leave record tracking with automatic day calculations, overtime tracking with dinner allowances, loans and advances management with automatic balance tracking, CSV import functionality for bulk leave data entry, and comprehensive user management with role-based access control.
 
 # User Preferences
 
@@ -29,9 +29,12 @@ Preferred communication style: Simple, everyday language.
 
 ## Data Storage Solutions
 
-**Primary Database**: SQLite with two main tables:
-- **Employees Table**: Stores employee information including name, email, salary, join date, and active status
+**Primary Database**: PostgreSQL with the following main tables:
+- **Employees Table**: Stores employee information including name, email, salary, join date, overtime rate, and active status
 - **Leave Records Table**: Tracks individual leave periods with automatic day calculations and year-based organization
+- **Overtime Entries Table**: Tracks overtime work hours with automatic calculation of overtime pay including Rs 200 dinner allowance
+- **Loan Accounts Table**: Stores loan/advance account information including opening balance, monthly deduction settings, and current balance
+- **Loan Transactions Table**: Tracks all loan/advance transactions (loans, advances, deductions, salary payments) with running balance
 
 **Data Validation**: Shared schema definitions between frontend and backend using Zod for consistent validation rules
 
@@ -46,6 +49,13 @@ Preferred communication style: Simple, everyday language.
 **Dashboard Analytics**:
 - Real-time statistics including total employees, current leave status, excess leave cases, and total deductions
 - Year-based filtering and leave record aggregation
+
+**Loans and Advances System**:
+- Track loan and advance accounts for each employee with opening balance and date
+- Support for multiple transaction types: new loans, new advances, monthly deductions, manual deductions, and salary payments
+- Automatic balance calculation with running transaction history
+- Configurable monthly deduction amounts for routine payroll deductions
+- Salary payment tracking showing actual salary paid after deductions
 
 **Multi-Tenancy & User Management**:
 - Complete multi-tenant architecture with unique URL routing (/t/company-slug/dashboard)

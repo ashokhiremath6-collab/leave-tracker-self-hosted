@@ -5,16 +5,22 @@ import {
   employees,
   leaveRequests,
   overtimeEntries,
+  loanAccounts,
+  loanTransactions,
   type Organization,
   type User,
   type Employee,
   type LeaveRequest,
   type OvertimeEntry,
+  type LoanAccount,
+  type LoanTransaction,
   type InsertOrganization,
   type InsertUser,
   type InsertEmployee,
   type InsertLeaveRequest,
   type InsertOvertimeEntry,
+  type InsertLoanAccount,
+  type InsertLoanTransaction,
   type OvertimeMonthlySummary
 } from "@shared/schema";
 import { db } from "./db";
@@ -81,6 +87,14 @@ export interface IStorage {
   createOvertimeEntry(entry: InsertOvertimeEntry & { tenantId: string }): Promise<OvertimeEntry>;
   deleteOvertimeEntry(id: string, tenantId: string): Promise<boolean>;
   getOvertimeMonthlySummary(tenantId: string, employeeId: string, month: string, year: string): Promise<OvertimeMonthlySummary>;
+  
+  // Loan and advance methods (tenant-scoped)
+  getLoanAccount(employeeId: string, tenantId: string): Promise<LoanAccount | undefined>;
+  createLoanAccount(account: InsertLoanAccount & { tenantId: string }): Promise<LoanAccount>;
+  updateLoanAccount(employeeId: string, account: Partial<InsertLoanAccount> & { currentBalance?: number }, tenantId: string): Promise<LoanAccount | undefined>;
+  getLoanTransactions(employeeId: string, tenantId: string): Promise<LoanTransaction[]>;
+  createLoanTransaction(transaction: InsertLoanTransaction & { tenantId: string }): Promise<LoanTransaction>;
+  getAllLoanAccounts(tenantId: string): Promise<LoanAccount[]>;
 }
 
 // In-memory storage implementation for development
@@ -448,6 +462,31 @@ export class MemStorage implements IStorage {
       totalAmount: 0,
       entries: []
     };
+  }
+
+  // Loan methods (stubs for MemStorage - not used in production)
+  async getLoanAccount(employeeId: string, tenantId: string): Promise<LoanAccount | undefined> {
+    return undefined;
+  }
+
+  async createLoanAccount(account: InsertLoanAccount & { tenantId: string }): Promise<LoanAccount> {
+    throw new Error("Loan accounts not supported in memory storage");
+  }
+
+  async updateLoanAccount(employeeId: string, account: Partial<InsertLoanAccount> & { currentBalance?: number }, tenantId: string): Promise<LoanAccount | undefined> {
+    return undefined;
+  }
+
+  async getLoanTransactions(employeeId: string, tenantId: string): Promise<LoanTransaction[]> {
+    return [];
+  }
+
+  async createLoanTransaction(transaction: InsertLoanTransaction & { tenantId: string }): Promise<LoanTransaction> {
+    throw new Error("Loan transactions not supported in memory storage");
+  }
+
+  async getAllLoanAccounts(tenantId: string): Promise<LoanAccount[]> {
+    return [];
   }
 }
 
@@ -817,6 +856,83 @@ export class DatabaseStorage implements IStorage {
     }
     
     return Math.round((totalMinutes / 60) * 100) / 100; // Round to 2 decimal places
+  }
+
+  // Loan and advance methods
+  async getLoanAccount(employeeId: string, tenantId: string): Promise<LoanAccount | undefined> {
+    const result = await db.select()
+      .from(loanAccounts)
+      .where(and(eq(loanAccounts.employeeId, employeeId), eq(loanAccounts.tenantId, tenantId)))
+      .limit(1);
+    return result[0];
+  }
+
+  async createLoanAccount(account: InsertLoanAccount & { tenantId: string }): Promise<LoanAccount> {
+    const newAccount = {
+      ...account,
+      currentBalance: 0, // Start at 0, let the opening_balance transaction set the correct balance
+    };
+    const result = await db.insert(loanAccounts).values(newAccount).returning();
+    
+    // Create opening balance transaction (this will set currentBalance to openingBalance)
+    await this.createLoanTransaction({
+      employeeId: account.employeeId,
+      tenantId: account.tenantId,
+      date: account.openingBalanceDate,
+      type: 'opening_balance',
+      amount: account.openingBalance,
+      description: 'Opening balance',
+    });
+    
+    return result[0];
+  }
+
+  async updateLoanAccount(employeeId: string, account: Partial<InsertLoanAccount> & { currentBalance?: number }, tenantId: string): Promise<LoanAccount | undefined> {
+    const result = await db.update(loanAccounts)
+      .set({
+        ...account,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(loanAccounts.employeeId, employeeId), eq(loanAccounts.tenantId, tenantId)))
+      .returning();
+    return result[0];
+  }
+
+  async getLoanTransactions(employeeId: string, tenantId: string): Promise<LoanTransaction[]> {
+    return await db.select()
+      .from(loanTransactions)
+      .where(and(eq(loanTransactions.employeeId, employeeId), eq(loanTransactions.tenantId, tenantId)))
+      .orderBy(loanTransactions.createdAt);
+  }
+
+  async createLoanTransaction(transaction: InsertLoanTransaction & { tenantId: string }): Promise<LoanTransaction> {
+    // Get current account
+    const account = await this.getLoanAccount(transaction.employeeId, transaction.tenantId);
+    if (!account) {
+      throw new Error('Loan account not found');
+    }
+
+    // Calculate new balance
+    const balanceAfter = account.currentBalance + transaction.amount;
+
+    const newTransaction = {
+      ...transaction,
+      balanceAfter,
+    };
+
+    // Insert transaction
+    const result = await db.insert(loanTransactions).values(newTransaction).returning();
+
+    // Update account balance
+    await this.updateLoanAccount(transaction.employeeId, { currentBalance: balanceAfter }, transaction.tenantId);
+
+    return result[0];
+  }
+
+  async getAllLoanAccounts(tenantId: string): Promise<LoanAccount[]> {
+    return await db.select()
+      .from(loanAccounts)
+      .where(eq(loanAccounts.tenantId, tenantId));
   }
 }
 

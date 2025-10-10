@@ -1,0 +1,540 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "../lib/queryClient";
+import { useAuth } from "../hooks/useAuth";
+import { Users, DollarSign, Plus, Minus, Calendar, Receipt } from "lucide-react";
+
+interface Employee {
+  id: string;
+  name: string;
+  email: string;
+  grossMonthlySalary: number;
+}
+
+interface LoanAccount {
+  id: string;
+  employeeId: string;
+  openingBalance: number;
+  openingBalanceDate: string;
+  monthlyDeduction: number;
+  currentBalance: number;
+}
+
+interface LoanTransaction {
+  id: string;
+  employeeId: string;
+  date: string;
+  type: string;
+  amount: number;
+  description?: string;
+  salaryPaid?: number;
+  balanceAfter: number;
+}
+
+export default function LoansAndAdvances() {
+  const { user } = useAuth();
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>("");
+  const [activeTab, setActiveTab] = useState<'account' | 'transactions'>('account');
+  
+  // Form states
+  const [accountForm, setAccountForm] = useState({
+    openingBalance: "",
+    openingBalanceDate: "",
+    monthlyDeduction: "",
+  });
+  
+  const [transactionForm, setTransactionForm] = useState({
+    type: "loan",
+    amount: "",
+    date: "",
+    description: "",
+    salaryPaid: "",
+  });
+  
+  const [monthlyDeductionAmount, setMonthlyDeductionAmount] = useState("");
+
+  // Fetch all employees
+  const { data: employees = [], isLoading: employeesLoading } = useQuery<Employee[]>({
+    queryKey: ["/api/employees"],
+  });
+
+  const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
+
+  // Fetch loan account for selected employee
+  const { data: loanAccount, isLoading: accountLoading } = useQuery<LoanAccount>({
+    queryKey: [`/api/loans/account/${selectedEmployeeId}`],
+    enabled: !!selectedEmployeeId,
+  });
+
+  // Fetch transactions for selected employee
+  const { data: transactions = [], isLoading: transactionsLoading } = useQuery<LoanTransaction[]>({
+    queryKey: [`/api/loans/transactions/${selectedEmployeeId}`],
+    enabled: !!selectedEmployeeId && !!loanAccount,
+  });
+
+  const selectedEmployee = employees.find((emp) => emp.id === selectedEmployeeId);
+
+  // Create loan account mutation
+  const createAccount = useMutation({
+    mutationFn: (data: any) => apiRequest("/api/loans/account", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/loans/account/${selectedEmployeeId}`] });
+      setAccountForm({ openingBalance: "", openingBalanceDate: "", monthlyDeduction: "" });
+    },
+  });
+
+  // Create transaction mutation
+  const createTransaction = useMutation({
+    mutationFn: (data: any) => apiRequest("/api/loans/transaction", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/loans/account/${selectedEmployeeId}`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/loans/transactions/${selectedEmployeeId}`] });
+      setTransactionForm({ type: "loan", amount: "", date: "", description: "", salaryPaid: "" });
+    },
+  });
+
+  // Update monthly deduction mutation
+  const updateMonthlyDeduction = useMutation({
+    mutationFn: (data: any) => apiRequest(`/api/loans/account/${selectedEmployeeId}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/loans/account/${selectedEmployeeId}`] });
+      setMonthlyDeductionAmount("");
+    },
+  });
+
+  const handleCreateAccount = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedEmployeeId) return;
+
+    // Convert date from YYYY-MM-DD to DD/MM/YYYY
+    const [year, month, day] = accountForm.openingBalanceDate.split('-');
+    const formattedDate = `${day}/${month}/${year}`;
+
+    createAccount.mutate({
+      employeeId: selectedEmployeeId,
+      openingBalance: parseFloat(accountForm.openingBalance),
+      openingBalanceDate: formattedDate,
+      monthlyDeduction: parseFloat(accountForm.monthlyDeduction || "0"),
+    });
+  };
+
+  const handleCreateTransaction = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedEmployeeId) return;
+
+    // Convert date from YYYY-MM-DD to DD/MM/YYYY
+    const [year, month, day] = transactionForm.date.split('-');
+    const formattedDate = `${day}/${month}/${year}`;
+
+    // Calculate amount based on transaction type
+    let amount = parseFloat(transactionForm.amount);
+    if (transactionForm.type === 'monthly_deduction' || 
+        transactionForm.type === 'manual_deduction' || 
+        transactionForm.type === 'salary_payment') {
+      amount = -Math.abs(amount); // Make negative for deductions
+    }
+
+    const transactionData: any = {
+      employeeId: selectedEmployeeId,
+      date: formattedDate,
+      type: transactionForm.type,
+      amount: amount,
+      description: transactionForm.description || undefined,
+    };
+
+    if (transactionForm.type === 'salary_payment' && transactionForm.salaryPaid) {
+      transactionData.salaryPaid = parseFloat(transactionForm.salaryPaid);
+    }
+
+    createTransaction.mutate(transactionData);
+  };
+
+  const handleUpdateMonthlyDeduction = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedEmployeeId || !monthlyDeductionAmount) return;
+
+    updateMonthlyDeduction.mutate({
+      monthlyDeduction: parseFloat(monthlyDeductionAmount),
+    });
+  };
+
+  const getTransactionTypeLabel = (type: string) => {
+    const labels: Record<string, string> = {
+      opening_balance: "Opening Balance",
+      loan: "Loan",
+      advance: "Advance",
+      monthly_deduction: "Monthly Deduction",
+      manual_deduction: "Manual Deduction",
+      salary_payment: "Salary Payment",
+    };
+    return labels[type] || type;
+  };
+
+  const getTransactionTypeColor = (type: string) => {
+    if (type === 'loan' || type === 'advance') return 'text-red-600';
+    if (type === 'monthly_deduction' || type === 'manual_deduction' || type === 'salary_payment') return 'text-green-600';
+    return 'text-gray-600';
+  };
+
+  if (!isAdmin) {
+    return (
+      <div className="text-center py-12">
+        <p className="text-gray-600">Access restricted to administrators only.</p>
+      </div>
+    );
+  }
+
+  if (employeesLoading) {
+    return (
+      <div className="flex justify-center items-center py-12">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Employee Selector */}
+      <div className="bg-white shadow rounded-lg p-6">
+        <label htmlFor="employeeSelect" className="block text-sm font-medium text-gray-700 mb-2">
+          <div className="flex items-center gap-2">
+            <Users className="h-4 w-4" />
+            <span>Select Employee</span>
+          </div>
+        </label>
+        <select
+          id="employeeSelect"
+          value={selectedEmployeeId}
+          onChange={(e) => setSelectedEmployeeId(e.target.value)}
+          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+          data-testid="select-employee"
+        >
+          <option value="">Select an employee...</option>
+          {employees.map((emp) => (
+            <option key={emp.id} value={emp.id}>
+              {emp.name} - {emp.email}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {selectedEmployee && (
+        <>
+          {/* Header with Account Summary */}
+          {loanAccount && (
+            <div className="bg-gradient-to-r from-purple-600 to-indigo-600 rounded-lg shadow-lg p-6 text-white">
+              <div className="flex items-center justify-between mb-4">
+                <h1 className="text-2xl font-bold" data-testid="text-page-title">Loans & Advances</h1>
+                <div className="bg-white/20 px-3 py-1 rounded-full">
+                  <p className="text-sm font-medium">{selectedEmployee.name}</p>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="bg-white/10 rounded-lg p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <DollarSign className="h-5 w-5" />
+                    <span className="text-sm font-medium">Opening Balance</span>
+                  </div>
+                  <p className="text-2xl font-bold" data-testid="text-opening-balance">₹{loanAccount.openingBalance.toFixed(2)}</p>
+                  <p className="text-xs text-white/70 mt-1">{loanAccount.openingBalanceDate}</p>
+                </div>
+                <div className="bg-white/10 rounded-lg p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <Calendar className="h-5 w-5" />
+                    <span className="text-sm font-medium">Monthly Deduction</span>
+                  </div>
+                  <p className="text-2xl font-bold" data-testid="text-monthly-deduction">₹{loanAccount.monthlyDeduction.toFixed(2)}</p>
+                </div>
+                <div className="bg-white/10 rounded-lg p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <Receipt className="h-5 w-5" />
+                    <span className="text-sm font-medium">Current Balance</span>
+                  </div>
+                  <p className="text-2xl font-bold" data-testid="text-current-balance">₹{loanAccount.currentBalance.toFixed(2)}</p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Tab Navigation */}
+          {loanAccount && (
+            <div className="bg-white shadow rounded-lg">
+              <div className="border-b border-gray-200">
+                <nav className="flex -mb-px">
+                  <button
+                    onClick={() => setActiveTab('account')}
+                    className={`px-6 py-3 border-b-2 font-medium text-sm ${
+                      activeTab === 'account'
+                        ? 'border-purple-500 text-purple-600'
+                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                    }`}
+                    data-testid="tab-account"
+                  >
+                    Manage Account
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('transactions')}
+                    className={`px-6 py-3 border-b-2 font-medium text-sm ${
+                      activeTab === 'transactions'
+                        ? 'border-purple-500 text-purple-600'
+                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                    }`}
+                    data-testid="tab-transactions"
+                  >
+                    Transaction History
+                  </button>
+                </nav>
+              </div>
+
+              <div className="p-6">
+                {activeTab === 'account' && (
+                  <div className="space-y-6">
+                    {/* Update Monthly Deduction */}
+                    <div>
+                      <h3 className="text-lg font-semibold text-gray-900 mb-4">Update Monthly Deduction</h3>
+                      <form onSubmit={handleUpdateMonthlyDeduction} className="flex gap-4">
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={monthlyDeductionAmount}
+                          onChange={(e) => setMonthlyDeductionAmount(e.target.value)}
+                          placeholder="Enter amount"
+                          className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                          data-testid="input-monthly-deduction"
+                        />
+                        <button
+                          type="submit"
+                          disabled={updateMonthlyDeduction.isPending || !monthlyDeductionAmount}
+                          className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                          data-testid="button-update-monthly-deduction"
+                        >
+                          Update
+                        </button>
+                      </form>
+                    </div>
+
+                    {/* Add Transaction Form */}
+                    <div>
+                      <h3 className="text-lg font-semibold text-gray-900 mb-4">Add Transaction</h3>
+                      <form onSubmit={handleCreateTransaction} className="space-y-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div>
+                            <label htmlFor="transactionType" className="block text-sm font-medium text-gray-700 mb-1">
+                              Transaction Type
+                            </label>
+                            <select
+                              id="transactionType"
+                              value={transactionForm.type}
+                              onChange={(e) => setTransactionForm({ ...transactionForm, type: e.target.value })}
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                              data-testid="select-transaction-type"
+                            >
+                              <option value="loan">New Loan</option>
+                              <option value="advance">New Advance</option>
+                              <option value="manual_deduction">Manual Deduction</option>
+                              <option value="salary_payment">Salary Payment</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label htmlFor="transactionDate" className="block text-sm font-medium text-gray-700 mb-1">
+                              Date
+                            </label>
+                            <input
+                              id="transactionDate"
+                              type="date"
+                              value={transactionForm.date}
+                              onChange={(e) => setTransactionForm({ ...transactionForm, date: e.target.value })}
+                              required
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                              data-testid="input-transaction-date"
+                            />
+                          </div>
+
+                          <div>
+                            <label htmlFor="transactionAmount" className="block text-sm font-medium text-gray-700 mb-1">
+                              Amount
+                            </label>
+                            <input
+                              id="transactionAmount"
+                              type="number"
+                              step="0.01"
+                              value={transactionForm.amount}
+                              onChange={(e) => setTransactionForm({ ...transactionForm, amount: e.target.value })}
+                              required
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                              data-testid="input-transaction-amount"
+                            />
+                          </div>
+
+                          {transactionForm.type === 'salary_payment' && (
+                            <div>
+                              <label htmlFor="salaryPaid" className="block text-sm font-medium text-gray-700 mb-1">
+                                Actual Salary Paid
+                              </label>
+                              <input
+                                id="salaryPaid"
+                                type="number"
+                                step="0.01"
+                                value={transactionForm.salaryPaid}
+                                onChange={(e) => setTransactionForm({ ...transactionForm, salaryPaid: e.target.value })}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                data-testid="input-salary-paid"
+                              />
+                            </div>
+                          )}
+
+                          <div className="md:col-span-2">
+                            <label htmlFor="transactionDescription" className="block text-sm font-medium text-gray-700 mb-1">
+                              Description (Optional)
+                            </label>
+                            <input
+                              id="transactionDescription"
+                              type="text"
+                              value={transactionForm.description}
+                              onChange={(e) => setTransactionForm({ ...transactionForm, description: e.target.value })}
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                              data-testid="input-transaction-description"
+                            />
+                          </div>
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={createTransaction.isPending}
+                          className="w-full px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                          data-testid="button-add-transaction"
+                        >
+                          {transactionForm.type === 'loan' || transactionForm.type === 'advance' ? <Plus className="h-4 w-4" /> : <Minus className="h-4 w-4" />}
+                          Add Transaction
+                        </button>
+                      </form>
+                    </div>
+                  </div>
+                )}
+
+                {activeTab === 'transactions' && (
+                  <div>
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4">Transaction History</h3>
+                    {transactionsLoading ? (
+                      <div className="flex justify-center py-8">
+                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
+                      </div>
+                    ) : transactions.length === 0 ? (
+                      <p className="text-gray-500 text-center py-8">No transactions yet</p>
+                    ) : (
+                      <div className="space-y-3">
+                        {transactions.map((txn) => (
+                          <div key={txn.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg" data-testid={`transaction-${txn.id}`}>
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium text-gray-900">{getTransactionTypeLabel(txn.type)}</span>
+                                <span className="text-sm text-gray-500">{txn.date}</span>
+                              </div>
+                              {txn.description && (
+                                <p className="text-sm text-gray-600 mt-1">{txn.description}</p>
+                              )}
+                              {txn.salaryPaid && (
+                                <p className="text-sm text-gray-600 mt-1">Salary Paid: ₹{txn.salaryPaid.toFixed(2)}</p>
+                              )}
+                            </div>
+                            <div className="text-right">
+                              <p className={`text-lg font-semibold ${getTransactionTypeColor(txn.type)}`}>
+                                {txn.amount >= 0 ? '+' : ''}₹{txn.amount.toFixed(2)}
+                              </p>
+                              <p className="text-sm text-gray-500">Balance: ₹{txn.balanceAfter.toFixed(2)}</p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Create Account Form (shown only if no account exists) */}
+          {!loanAccount && !accountLoading && (
+            <div className="bg-white shadow rounded-lg p-6">
+              <h2 className="text-lg font-semibold text-gray-900 mb-4">Create Loan Account</h2>
+              <form onSubmit={handleCreateAccount} className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label htmlFor="openingBalance" className="block text-sm font-medium text-gray-700 mb-1">
+                      Opening Balance
+                    </label>
+                    <input
+                      id="openingBalance"
+                      type="number"
+                      step="0.01"
+                      value={accountForm.openingBalance}
+                      onChange={(e) => setAccountForm({ ...accountForm, openingBalance: e.target.value })}
+                      required
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                      data-testid="input-opening-balance"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="openingBalanceDate" className="block text-sm font-medium text-gray-700 mb-1">
+                      As of Date
+                    </label>
+                    <input
+                      id="openingBalanceDate"
+                      type="date"
+                      value={accountForm.openingBalanceDate}
+                      onChange={(e) => setAccountForm({ ...accountForm, openingBalanceDate: e.target.value })}
+                      required
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                      data-testid="input-opening-balance-date"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="monthlyDeduction" className="block text-sm font-medium text-gray-700 mb-1">
+                      Monthly Deduction (Optional)
+                    </label>
+                    <input
+                      id="monthlyDeduction"
+                      type="number"
+                      step="0.01"
+                      value={accountForm.monthlyDeduction}
+                      onChange={(e) => setAccountForm({ ...accountForm, monthlyDeduction: e.target.value })}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                      data-testid="input-account-monthly-deduction"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={createAccount.isPending}
+                  className="w-full px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                  data-testid="button-create-account"
+                >
+                  Create Loan Account
+                </button>
+              </form>
+            </div>
+          )}
+
+          {accountLoading && (
+            <div className="flex justify-center py-8">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

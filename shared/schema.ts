@@ -98,6 +98,44 @@ export const overtimeEntries = pgTable("overtime_entries", {
   index("idx_overtime_entries_date").on(table.date),
 ]);
 
+// Loan accounts table to track employee loan/advance accounts
+export const loanAccounts = pgTable("loan_accounts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => organizations.id),
+  employeeId: varchar("employee_id").notNull().references(() => employees.id),
+  openingBalance: real("opening_balance").notNull().default(0),
+  openingBalanceDate: varchar("opening_balance_date").notNull(), // DD/MM/YYYY format
+  monthlyDeduction: real("monthly_deduction").notNull().default(0), // Routine monthly deduction amount
+  currentBalance: real("current_balance").notNull().default(0), // Updated with each transaction
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => [
+  // One loan account per employee per tenant
+  unique("loan_accounts_employee_tenant_unique").on(table.employeeId, table.tenantId),
+  index("idx_loan_accounts_tenant_id").on(table.tenantId),
+  index("idx_loan_accounts_employee_id").on(table.employeeId),
+]);
+
+// Loan transactions table to track all loan/advance activities
+export const loanTransactions = pgTable("loan_transactions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => organizations.id),
+  employeeId: varchar("employee_id").notNull().references(() => employees.id),
+  date: varchar("date").notNull(), // DD/MM/YYYY format
+  type: varchar("type").notNull(), // 'opening_balance', 'loan', 'advance', 'monthly_deduction', 'manual_deduction', 'salary_payment'
+  amount: real("amount").notNull(), // Positive for loans/advances, negative for deductions
+  description: varchar("description"),
+  salaryPaid: real("salary_paid"), // For salary_payment type - actual salary paid
+  balanceAfter: real("balance_after").notNull(), // Running balance after this transaction
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("idx_loan_transactions_tenant_id").on(table.tenantId),
+  index("idx_loan_transactions_employee_id").on(table.employeeId),
+  index("idx_loan_transactions_tenant_employee").on(table.tenantId, table.employeeId),
+  index("idx_loan_transactions_date").on(table.date),
+  index("idx_loan_transactions_type").on(table.type),
+]);
+
 // Validation schemas
 export const insertOrganizationSchema = createInsertSchema(organizations).omit({
   id: true,
@@ -173,17 +211,48 @@ export const insertOvertimeEntrySchema = createInsertSchema(overtimeEntries).omi
   employeeId: z.string().min(1, "Employee is required"),
 });
 
+export const insertLoanAccountSchema = createInsertSchema(loanAccounts).omit({
+  id: true,
+  tenantId: true, // Will be injected by middleware
+  currentBalance: true, // Will be set to openingBalance initially
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  employeeId: z.string().min(1, "Employee is required"),
+  openingBalance: z.number().min(0, "Opening balance cannot be negative"),
+  openingBalanceDate: z.string().regex(/^\d{2}\/\d{2}\/\d{4}$/, "Date must be in DD/MM/YYYY format"),
+  monthlyDeduction: z.number().min(0, "Monthly deduction cannot be negative").default(0),
+});
+
+export const insertLoanTransactionSchema = createInsertSchema(loanTransactions).omit({
+  id: true,
+  tenantId: true, // Will be injected by middleware
+  balanceAfter: true, // Will be calculated
+  createdAt: true,
+}).extend({
+  employeeId: z.string().min(1, "Employee is required"),
+  date: z.string().regex(/^\d{2}\/\d{2}\/\d{4}$/, "Date must be in DD/MM/YYYY format"),
+  type: z.enum(["opening_balance", "loan", "advance", "monthly_deduction", "manual_deduction", "salary_payment"]),
+  amount: z.number(),
+  description: z.string().optional(),
+  salaryPaid: z.number().positive().optional(),
+});
+
 // Types
 export type Organization = typeof organizations.$inferSelect;
 export type User = typeof users.$inferSelect;
 export type Employee = typeof employees.$inferSelect;
 export type LeaveRequest = typeof leaveRequests.$inferSelect;
 export type OvertimeEntry = typeof overtimeEntries.$inferSelect;
+export type LoanAccount = typeof loanAccounts.$inferSelect;
+export type LoanTransaction = typeof loanTransactions.$inferSelect;
 export type InsertOrganization = z.infer<typeof insertOrganizationSchema>;
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type InsertEmployee = z.infer<typeof insertEmployeeSchema>;
 export type InsertLeaveRequest = z.infer<typeof insertLeaveRequestSchema>;
 export type InsertOvertimeEntry = z.infer<typeof insertOvertimeEntrySchema>;
+export type InsertLoanAccount = z.infer<typeof insertLoanAccountSchema>;
+export type InsertLoanTransaction = z.infer<typeof insertLoanTransactionSchema>;
 
 // API Response types
 export type LeaveBalance = {
@@ -210,6 +279,8 @@ export const organizationsRelations = relations(organizations, ({ many }) => ({
   employees: many(employees),
   leaveRequests: many(leaveRequests),
   overtimeEntries: many(overtimeEntries),
+  loanAccounts: many(loanAccounts),
+  loanTransactions: many(loanTransactions),
 }));
 
 export const usersRelations = relations(users, ({ one }) => ({
@@ -234,6 +305,11 @@ export const employeesRelations = relations(employees, ({ one, many }) => ({
   }),
   leaveRequests: many(leaveRequests),
   overtimeEntries: many(overtimeEntries),
+  loanAccount: one(loanAccounts, {
+    fields: [employees.id],
+    references: [loanAccounts.employeeId],
+  }),
+  loanTransactions: many(loanTransactions),
 }));
 
 export const leaveRequestsRelations = relations(leaveRequests, ({ one }) => ({
@@ -255,5 +331,32 @@ export const overtimeEntriesRelations = relations(overtimeEntries, ({ one }) => 
   employee: one(employees, {
     fields: [overtimeEntries.employeeId],
     references: [employees.id],
+  }),
+}));
+
+export const loanAccountsRelations = relations(loanAccounts, ({ one, many }) => ({
+  organization: one(organizations, {
+    fields: [loanAccounts.tenantId],
+    references: [organizations.id],
+  }),
+  employee: one(employees, {
+    fields: [loanAccounts.employeeId],
+    references: [employees.id],
+  }),
+  transactions: many(loanTransactions),
+}));
+
+export const loanTransactionsRelations = relations(loanTransactions, ({ one }) => ({
+  organization: one(organizations, {
+    fields: [loanTransactions.tenantId],
+    references: [organizations.id],
+  }),
+  employee: one(employees, {
+    fields: [loanTransactions.employeeId],
+    references: [employees.id],
+  }),
+  account: one(loanAccounts, {
+    fields: [loanTransactions.employeeId, loanTransactions.tenantId],
+    references: [loanAccounts.employeeId, loanAccounts.tenantId],
   }),
 }));
