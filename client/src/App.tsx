@@ -52,9 +52,9 @@ function AdminNavigation() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between h-16">
           <div className="flex items-center space-x-8">
-            <h1 className="text-xl font-semibold text-gray-900">Leave Tracker - Admin</h1>
+            <h1 className="text-xl font-semibold text-gray-900 whitespace-nowrap">Leave Tracker - Admin</h1>
             {/* Desktop Navigation */}
-            <div className="hidden md:flex space-x-4">
+            <div className="hidden md:flex space-x-4 flex-1">
               <Link href={tenantPath("/")} className="text-gray-600 hover:text-gray-900 px-3 py-2 rounded-md text-sm font-medium" data-testid="nav-dashboard">
                 Dashboard
               </Link>
