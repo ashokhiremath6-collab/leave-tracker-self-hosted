@@ -136,12 +136,28 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
       const defaultOrg = await storage.getDefaultOrganization();
       const superAdminUser = await storage.getUserByEmail(userEmail, defaultOrg.id);
       
-      if (superAdminUser && superAdminUser.active) {
+      if (superAdminUser) {
+        // If superadmin exists but is inactive, deny access
+        if (!superAdminUser.active) {
+          return res.status(401).json({ message: "Account deactivated" });
+        }
+        
+        // Active superadmin - grant access
         req.dbUser = superAdminUser;
-        // Super admins don't have employee records
-        next();
-        return;
+        return next();
       }
+      
+      // If superadmin doesn't have a user record, create one
+      console.warn(`Super admin ${userEmail} not found in default org, creating record`);
+      const newSuperAdmin = await storage.createUser({
+        email: userEmail,
+        name: userEmail,
+        role: 'super_admin',
+        employeeId: null,
+        tenantId: defaultOrg.id,
+      });
+      req.dbUser = newSuperAdmin;
+      return next();
     }
     
     // Regular users: check if they have access to this specific tenant
