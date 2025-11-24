@@ -153,8 +153,12 @@ export default function EmployeeList() {
   };
 
   const handleToggleActive = (id: string, name: string, isActive: boolean) => {
+    console.log('[DEBUG] handleToggleActive called', { id, name, isActive });
     const action = isActive ? "deactivate" : "reactivate";
-    if (confirm(`Are you sure you want to ${action} employee "${name}"?`)) {
+    const confirmed = confirm(`Are you sure you want to ${action} employee "${name}"?`);
+    console.log('[DEBUG] User confirmed:', confirmed);
+    if (confirmed) {
+      console.log('[DEBUG] Calling toggleEmployeeActive.mutate');
       toggleEmployeeActive.mutate(id);
     }
   };
