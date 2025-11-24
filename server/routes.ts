@@ -166,13 +166,18 @@ router.put('/api/employees/:id', isAdmin, async (req, res) => {
 });
 
 router.patch('/api/employees/:id/toggle-active', isAdmin, async (req, res) => {
+  console.log('[BACKEND] Toggle active request received for employee:', req.params.id, 'tenant:', req.tenantId);
   try {
     const employee = await storage.toggleEmployeeActive(req.params.id, req.tenantId);
+    console.log('[BACKEND] Toggle result:', employee);
     if (!employee) {
+      console.log('[BACKEND] Employee not found');
       return res.status(404).json({ error: 'Employee not found' });
     }
+    console.log('[BACKEND] Sending success response, active status:', employee.active);
     res.json(employee);
   } catch (error) {
+    console.error('[BACKEND] Toggle failed with error:', error);
     res.status(500).json({ error: 'Failed to toggle employee status' });
   }
 });

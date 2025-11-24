@@ -15,8 +15,7 @@ export default function EditEmployee() {
     email: "",
     grossMonthlySalary: "",
     overtimeRate: "",
-    joinDate: "",
-    active: true
+    joinDate: ""
   });
 
   // Fetch existing employee data
@@ -33,8 +32,7 @@ export default function EditEmployee() {
         email: employee.email || "",
         grossMonthlySalary: employee.grossMonthlySalary?.toString() || "",
         overtimeRate: employee.overtimeRate?.toString() || "",
-        joinDate: employee.joinDate || "",
-        active: employee.active ?? true
+        joinDate: employee.joinDate || ""
       });
     }
   }, [employee]);
@@ -200,20 +198,6 @@ export default function EditEmployee() {
                 placeholder="DD/MM/YYYY"
                 data-testid="input-join-date"
               />
-            </div>
-
-            <div className="sm:col-span-2">
-              <label className="flex items-center">
-                <input
-                  type="checkbox"
-                  name="active"
-                  checked={formData.active}
-                  onChange={handleChange}
-                  className="rounded border-gray-300 text-blue-600 shadow-sm focus:border-blue-300 focus:ring focus:ring-blue-200 focus:ring-opacity-50"
-                  data-testid="input-active"
-                />
-                <span className="ml-2 text-sm text-gray-700">Employee is active</span>
-              </label>
             </div>
           </div>
 
