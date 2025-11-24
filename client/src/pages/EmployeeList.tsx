@@ -55,7 +55,11 @@ function DropdownMenu({ employeeId, employeeName, isActive, onToggleActive, onDe
   return (
     <div className="relative" ref={dropdownRef}>
       <button
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={(e) => {
+          e.stopPropagation();
+          console.log('[DROPDOWN] Three-dot button clicked for employee:', employeeId);
+          setIsOpen(!isOpen);
+        }}
         className="text-gray-600 hover:text-gray-900 p-1 rounded hover:bg-gray-50"
         title="More Actions"
         data-testid={`button-more-${employeeId}`}
@@ -66,7 +70,9 @@ function DropdownMenu({ employeeId, employeeName, isActive, onToggleActive, onDe
         <div className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg z-10 border border-gray-200">
           <div className="py-1">
             <button
-              onClick={() => {
+              onClick={(e) => {
+                e.stopPropagation();
+                console.log('[DROPDOWN] Toggle active clicked for employee:', employeeId, 'calling handler');
                 onToggleActive();
                 setIsOpen(false);
               }}
@@ -86,7 +92,9 @@ function DropdownMenu({ employeeId, employeeName, isActive, onToggleActive, onDe
               )}
             </button>
             <button
-              onClick={() => {
+              onClick={(e) => {
+                e.stopPropagation();
+                console.log('[DROPDOWN] Delete clicked for employee:', employeeId, 'calling handler');
                 onDelete();
                 setIsOpen(false);
               }}
