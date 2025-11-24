@@ -3,13 +3,7 @@ import { useLocation, useRoute } from "wouter";
 import { apiRequest } from "../lib/queryClient";
 import { useAuth } from "../hooks/useAuth";
 import { Edit2, Trash2, Eye, MoreVertical, UserX, UserCheck } from "lucide-react";
-import { useContext, createContext, useState } from "react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { useContext, createContext, useState, useRef, useEffect } from "react";
 
 // Import tenant context from App.tsx - we'll create a simple version here if needed
 interface TenantContextType {
@@ -35,6 +29,78 @@ function useTenant() {
     return { tenantSlug, tenantPath };
   }
   return context;
+}
+
+// Simple dropdown menu component
+function DropdownMenu({ employeeId, employeeName, isActive, onToggleActive, onDelete }: {
+  employeeId: string;
+  employeeName: string;
+  isActive: boolean;
+  onToggleActive: () => void;
+  onDelete: () => void;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  return (
+    <div className="relative" ref={dropdownRef}>
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="text-gray-600 hover:text-gray-900 p-1 rounded hover:bg-gray-50"
+        title="More Actions"
+        data-testid={`button-more-${employeeId}`}
+      >
+        <MoreVertical size={16} />
+      </button>
+      {isOpen && (
+        <div className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg z-10 border border-gray-200">
+          <div className="py-1">
+            <button
+              onClick={() => {
+                onToggleActive();
+                setIsOpen(false);
+              }}
+              className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 flex items-center"
+              data-testid={`menu-toggle-active-${employeeId}`}
+            >
+              {isActive ? (
+                <>
+                  <UserX className="mr-2 h-4 w-4" />
+                  Deactivate
+                </>
+              ) : (
+                <>
+                  <UserCheck className="mr-2 h-4 w-4" />
+                  Reactivate
+                </>
+              )}
+            </button>
+            <button
+              onClick={() => {
+                onDelete();
+                setIsOpen(false);
+              }}
+              className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 flex items-center"
+              data-testid={`menu-delete-${employeeId}`}
+            >
+              <Trash2 className="mr-2 h-4 w-4" />
+              Delete
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default function EmployeeList() {
@@ -201,43 +267,13 @@ export default function EmployeeList() {
                           >
                             <Edit2 size={16} />
                           </button>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <button
-                                className="text-gray-600 hover:text-gray-900 p-1 rounded hover:bg-gray-50"
-                                title="More Actions"
-                                data-testid={`button-more-${employee.id}`}
-                              >
-                                <MoreVertical size={16} />
-                              </button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem
-                                onClick={() => handleToggleActive(employee.id, employee.name, employee.active)}
-                                data-testid={`menu-toggle-active-${employee.id}`}
-                              >
-                                {employee.active ? (
-                                  <>
-                                    <UserX className="mr-2 h-4 w-4" />
-                                    Deactivate
-                                  </>
-                                ) : (
-                                  <>
-                                    <UserCheck className="mr-2 h-4 w-4" />
-                                    Reactivate
-                                  </>
-                                )}
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onClick={() => handleDelete(employee.id, employee.name)}
-                                className="text-red-600 focus:text-red-600"
-                                data-testid={`menu-delete-${employee.id}`}
-                              >
-                                <Trash2 className="mr-2 h-4 w-4" />
-                                Delete
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
+                          <DropdownMenu
+                            employeeId={employee.id}
+                            employeeName={employee.name}
+                            isActive={employee.active}
+                            onToggleActive={() => handleToggleActive(employee.id, employee.name, employee.active)}
+                            onDelete={() => handleDelete(employee.id, employee.name)}
+                          />
                         </>
                       )}
                     </div>

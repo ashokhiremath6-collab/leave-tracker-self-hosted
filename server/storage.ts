@@ -245,7 +245,7 @@ export class MemStorage implements IStorage {
 
   async getAllEmployees(tenantId: string): Promise<Employee[]> {
     return Array.from(this.employees.values())
-      .filter(emp => emp.tenantId === tenantId && emp.active);
+      .filter(emp => emp.tenantId === tenantId);
   }
 
   async getEmployee(id: string, tenantId: string): Promise<Employee | undefined> {
