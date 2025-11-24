@@ -53,6 +53,7 @@ export interface IStorage {
   getEmployeeByEmail(email: string, tenantId: string): Promise<Employee | undefined>;
   createEmployee(employee: InsertEmployee & { tenantId: string }): Promise<Employee>;
   updateEmployee(id: string, employee: Partial<InsertEmployee>, tenantId: string): Promise<Employee | undefined>;
+  toggleEmployeeActive(id: string, tenantId: string): Promise<Employee | undefined>;
   deleteEmployee(id: string, tenantId: string): Promise<boolean>;
   
   // Leave request methods (tenant-scoped)
@@ -274,6 +275,15 @@ export class MemStorage implements IStorage {
     if (!existing || existing.tenantId !== tenantId) return undefined;
     
     const updated = { ...existing, ...employee };
+    this.employees.set(id, updated);
+    return updated;
+  }
+
+  async toggleEmployeeActive(id: string, tenantId: string): Promise<Employee | undefined> {
+    const existing = this.employees.get(id);
+    if (!existing || existing.tenantId !== tenantId) return undefined;
+    
+    const updated = { ...existing, active: !existing.active };
     this.employees.set(id, updated);
     return updated;
   }
@@ -601,6 +611,17 @@ export class DatabaseStorage implements IStorage {
 
   async updateEmployee(id: string, employee: Partial<InsertEmployee>, tenantId: string): Promise<Employee | undefined> {
     const result = await db.update(employees).set(employee).where(and(eq(employees.id, id), eq(employees.tenantId, tenantId))).returning();
+    return result[0];
+  }
+
+  async toggleEmployeeActive(id: string, tenantId: string): Promise<Employee | undefined> {
+    const employee = await this.getEmployee(id, tenantId);
+    if (!employee) return undefined;
+    
+    const result = await db.update(employees)
+      .set({ active: !employee.active })
+      .where(and(eq(employees.id, id), eq(employees.tenantId, tenantId)))
+      .returning();
     return result[0];
   }
 

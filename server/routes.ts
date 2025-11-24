@@ -165,6 +165,18 @@ router.put('/api/employees/:id', isAdmin, async (req, res) => {
   }
 });
 
+router.patch('/api/employees/:id/toggle-active', isAdmin, async (req, res) => {
+  try {
+    const employee = await storage.toggleEmployeeActive(req.params.id, req.tenantId);
+    if (!employee) {
+      return res.status(404).json({ error: 'Employee not found' });
+    }
+    res.json(employee);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to toggle employee status' });
+  }
+});
+
 router.delete('/api/employees/:id', isAdmin, async (req, res) => {
   try {
     const success = await storage.deleteEmployee(req.params.id, req.tenantId);
