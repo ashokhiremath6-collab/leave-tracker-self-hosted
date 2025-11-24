@@ -2,8 +2,14 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useRoute } from "wouter";
 import { apiRequest } from "../lib/queryClient";
 import { useAuth } from "../hooks/useAuth";
-import { Edit2, Trash2, Eye } from "lucide-react";
-import { useContext, createContext } from "react";
+import { Edit2, Trash2, Eye, MoreVertical, UserX, UserCheck } from "lucide-react";
+import { useContext, createContext, useState } from "react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 // Import tenant context from App.tsx - we'll create a simple version here if needed
 interface TenantContextType {
@@ -40,6 +46,20 @@ export default function EmployeeList() {
     queryKey: ["/api/employees"]
   });
 
+  const toggleEmployeeActive = useMutation({
+    mutationFn: (id: string) => apiRequest(`/api/employees/${id}/toggle-active`, {
+      method: "PATCH",
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/employees"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
+    },
+    onError: (error: any) => {
+      const errorMessage = error.message || "Failed to update employee status";
+      alert(errorMessage);
+    },
+  });
+
   const deleteEmployee = useMutation({
     mutationFn: (id: string) => apiRequest(`/api/employees/${id}`, {
       method: "DELETE",
@@ -60,9 +80,15 @@ export default function EmployeeList() {
     setLocation(tenantPath(`/employees/${id}/edit`));
   };
 
-  const handleDelete = (id: string, name: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (confirm(`Are you sure you want to delete employee "${name}"? This action cannot be undone.`)) {
+  const handleToggleActive = (id: string, name: string, isActive: boolean) => {
+    const action = isActive ? "deactivate" : "reactivate";
+    if (confirm(`Are you sure you want to ${action} employee "${name}"?`)) {
+      toggleEmployeeActive.mutate(id);
+    }
+  };
+
+  const handleDelete = (id: string, name: string) => {
+    if (confirm(`Are you sure you want to permanently delete employee "${name}"? This action cannot be undone and will only work if the employee has no leave records or overtime entries.`)) {
       deleteEmployee.mutate(id);
     }
   };
@@ -175,15 +201,43 @@ export default function EmployeeList() {
                           >
                             <Edit2 size={16} />
                           </button>
-                          <button
-                            onClick={(e) => handleDelete(employee.id, employee.name, e)}
-                            className="text-red-600 hover:text-red-900 p-1 rounded hover:bg-red-50"
-                            title="Delete Employee"
-                            data-testid={`button-delete-${employee.id}`}
-                            disabled={deleteEmployee.isPending}
-                          >
-                            <Trash2 size={16} />
-                          </button>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <button
+                                className="text-gray-600 hover:text-gray-900 p-1 rounded hover:bg-gray-50"
+                                title="More Actions"
+                                data-testid={`button-more-${employee.id}`}
+                              >
+                                <MoreVertical size={16} />
+                              </button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem
+                                onClick={() => handleToggleActive(employee.id, employee.name, employee.active)}
+                                data-testid={`menu-toggle-active-${employee.id}`}
+                              >
+                                {employee.active ? (
+                                  <>
+                                    <UserX className="mr-2 h-4 w-4" />
+                                    Deactivate
+                                  </>
+                                ) : (
+                                  <>
+                                    <UserCheck className="mr-2 h-4 w-4" />
+                                    Reactivate
+                                  </>
+                                )}
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() => handleDelete(employee.id, employee.name)}
+                                className="text-red-600 focus:text-red-600"
+                                data-testid={`menu-delete-${employee.id}`}
+                              >
+                                <Trash2 className="mr-2 h-4 w-4" />
+                                Delete
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </>
                       )}
                     </div>
