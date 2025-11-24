@@ -113,14 +113,20 @@ export default function EmployeeList() {
   });
 
   const toggleEmployeeActive = useMutation({
-    mutationFn: (id: string) => apiRequest(`/api/employees/${id}/toggle-active`, {
-      method: "PATCH",
-    }),
-    onSuccess: () => {
+    mutationFn: (id: string) => {
+      console.log('[DEBUG] Toggling employee active status for ID:', id);
+      return apiRequest(`/api/employees/${id}/toggle-active`, {
+        method: "PATCH",
+      });
+    },
+    onSuccess: (data: any) => {
+      console.log('[DEBUG] Toggle successful, response:', data);
       queryClient.invalidateQueries({ queryKey: ["/api/employees"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
+      alert(`Employee ${data.active ? 'reactivated' : 'deactivated'} successfully`);
     },
     onError: (error: any) => {
+      console.error('[DEBUG] Toggle failed, error:', error);
       const errorMessage = error.message || "Failed to update employee status";
       alert(errorMessage);
     },
@@ -133,9 +139,9 @@ export default function EmployeeList() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/employees"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
+      alert("Employee deleted successfully");
     },
     onError: (error: any) => {
-      // Show the actual error message from the backend
       const errorMessage = error.message || "Failed to delete employee";
       alert(errorMessage);
     },
