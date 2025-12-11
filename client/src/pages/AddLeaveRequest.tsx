@@ -90,7 +90,7 @@ export default function AddLeaveRequest() {
                 <option value="">Select an employee</option>
                 {employees?.map((employee: any) => (
                   <option key={employee.id} value={employee.id}>
-                    {employee.name} ({employee.email})
+                    {employee.name}
                   </option>
                 ))}
               </select>

@@ -169,7 +169,7 @@ export default function Overtime() {
             <option value="">Select an employee...</option>
             {employees.map((emp) => (
               <option key={emp.id} value={emp.id}>
-                {emp.name} - {emp.email}
+                {emp.name}
               </option>
             ))}
           </select>
