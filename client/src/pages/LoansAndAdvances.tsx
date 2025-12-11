@@ -53,26 +53,38 @@ export default function LoansAndAdvances() {
   
   const [monthlyDeductionAmount, setMonthlyDeductionAmount] = useState("");
 
-  // Fetch all employees
+  // Fetch all employees (for admin dropdown)
   const { data: employees = [], isLoading: employeesLoading } = useQuery<Employee[]>({
     queryKey: ["/api/employees"],
   });
 
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
 
-  // Fetch loan account for selected employee
+  // Fetch logged-in user's employee profile (for non-admins)
+  const { data: myEmployee } = useQuery<Employee>({
+    queryKey: ["/api/employees/me"],
+    enabled: !isAdmin,
+  });
+
+  // For employees, use their own employee ID; for admins, use selected
+  const activeEmployeeId = isAdmin ? selectedEmployeeId : (myEmployee?.id || "");
+
+  // Fetch loan account for active employee
   const { data: loanAccount, isLoading: accountLoading } = useQuery<LoanAccount>({
-    queryKey: [`/api/loans/account/${selectedEmployeeId}`],
-    enabled: !!selectedEmployeeId,
+    queryKey: [`/api/loans/account/${activeEmployeeId}`],
+    enabled: !!activeEmployeeId,
   });
 
-  // Fetch transactions for selected employee
+  // Fetch transactions for active employee
   const { data: transactions = [], isLoading: transactionsLoading } = useQuery<LoanTransaction[]>({
-    queryKey: [`/api/loans/transactions/${selectedEmployeeId}`],
-    enabled: !!selectedEmployeeId && !!loanAccount,
+    queryKey: [`/api/loans/transactions/${activeEmployeeId}`],
+    enabled: !!activeEmployeeId && !!loanAccount,
   });
 
-  const selectedEmployee = employees.find((emp) => emp.id === selectedEmployeeId);
+  // Get the active employee info
+  const activeEmployee = isAdmin 
+    ? employees.find((emp) => emp.id === activeEmployeeId)
+    : myEmployee;
 
   // Create loan account mutation
   const createAccount = useMutation({
@@ -81,7 +93,7 @@ export default function LoansAndAdvances() {
       body: JSON.stringify(data),
     }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [`/api/loans/account/${selectedEmployeeId}`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/loans/account/${activeEmployeeId}`] });
       setAccountForm({ openingBalance: "", openingBalanceDate: "", monthlyDeduction: "" });
     },
   });
@@ -93,34 +105,34 @@ export default function LoansAndAdvances() {
       body: JSON.stringify(data),
     }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [`/api/loans/account/${selectedEmployeeId}`] });
-      queryClient.invalidateQueries({ queryKey: [`/api/loans/transactions/${selectedEmployeeId}`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/loans/account/${activeEmployeeId}`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/loans/transactions/${activeEmployeeId}`] });
       setTransactionForm({ type: "loan", amount: "", date: "", description: "", salaryPaid: "" });
     },
   });
 
   // Update monthly deduction mutation
   const updateMonthlyDeduction = useMutation({
-    mutationFn: (data: any) => apiRequest(`/api/loans/account/${selectedEmployeeId}`, {
+    mutationFn: (data: any) => apiRequest(`/api/loans/account/${activeEmployeeId}`, {
       method: "PUT",
       body: JSON.stringify(data),
     }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [`/api/loans/account/${selectedEmployeeId}`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/loans/account/${activeEmployeeId}`] });
       setMonthlyDeductionAmount("");
     },
   });
 
   const handleCreateAccount = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedEmployeeId) return;
+    if (!activeEmployeeId) return;
 
     // Convert date from YYYY-MM-DD to DD/MM/YYYY
     const [year, month, day] = accountForm.openingBalanceDate.split('-');
     const formattedDate = `${day}/${month}/${year}`;
 
     createAccount.mutate({
-      employeeId: selectedEmployeeId,
+      employeeId: activeEmployeeId,
       openingBalance: parseFloat(accountForm.openingBalance),
       openingBalanceDate: formattedDate,
       monthlyDeduction: parseFloat(accountForm.monthlyDeduction || "0"),
@@ -129,7 +141,7 @@ export default function LoansAndAdvances() {
 
   const handleCreateTransaction = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedEmployeeId) return;
+    if (!activeEmployeeId) return;
 
     // Convert date from YYYY-MM-DD to DD/MM/YYYY
     const [year, month, day] = transactionForm.date.split('-');
@@ -144,7 +156,7 @@ export default function LoansAndAdvances() {
     }
 
     const transactionData: any = {
-      employeeId: selectedEmployeeId,
+      employeeId: activeEmployeeId,
       date: formattedDate,
       type: transactionForm.type,
       amount: amount,
@@ -160,7 +172,7 @@ export default function LoansAndAdvances() {
 
   const handleUpdateMonthlyDeduction = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedEmployeeId || !monthlyDeductionAmount) return;
+    if (!activeEmployeeId || !monthlyDeductionAmount) return;
 
     updateMonthlyDeduction.mutate({
       monthlyDeduction: parseFloat(monthlyDeductionAmount),
@@ -185,15 +197,16 @@ export default function LoansAndAdvances() {
     return 'text-gray-600';
   };
 
-  if (!isAdmin) {
+  // For non-admins without employee profile
+  if (!isAdmin && !myEmployee) {
     return (
       <div className="text-center py-12">
-        <p className="text-gray-600">Access restricted to administrators only.</p>
+        <p className="text-gray-600">You need an employee profile to view your loans.</p>
       </div>
     );
   }
 
-  if (employeesLoading) {
+  if (isAdmin && employeesLoading) {
     return (
       <div className="flex justify-center items-center py-12">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
@@ -203,31 +216,33 @@ export default function LoansAndAdvances() {
 
   return (
     <div className="space-y-6">
-      {/* Employee Selector */}
-      <div className="bg-white shadow rounded-lg p-6">
-        <label htmlFor="employeeSelect" className="block text-sm font-medium text-gray-700 mb-2">
-          <div className="flex items-center gap-2">
-            <Users className="h-4 w-4" />
-            <span>Select Employee</span>
-          </div>
-        </label>
-        <select
-          id="employeeSelect"
-          value={selectedEmployeeId}
-          onChange={(e) => setSelectedEmployeeId(e.target.value)}
-          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-          data-testid="select-employee"
-        >
-          <option value="">Select an employee...</option>
-          {employees.map((emp) => (
-            <option key={emp.id} value={emp.id}>
-              {emp.name}
-            </option>
-          ))}
-        </select>
-      </div>
+      {/* Employee Selector - Only for Admins */}
+      {isAdmin && (
+        <div className="bg-white shadow rounded-lg p-6">
+          <label htmlFor="employeeSelect" className="block text-sm font-medium text-gray-700 mb-2">
+            <div className="flex items-center gap-2">
+              <Users className="h-4 w-4" />
+              <span>Select Employee</span>
+            </div>
+          </label>
+          <select
+            id="employeeSelect"
+            value={selectedEmployeeId}
+            onChange={(e) => setSelectedEmployeeId(e.target.value)}
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+            data-testid="select-employee"
+          >
+            <option value="">Select an employee...</option>
+            {employees.map((emp) => (
+              <option key={emp.id} value={emp.id}>
+                {emp.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
-      {selectedEmployee && (
+      {activeEmployee && (
         <>
           {/* Header with Account Summary */}
           {loanAccount && (
@@ -235,7 +250,7 @@ export default function LoansAndAdvances() {
               <div className="flex items-center justify-between mb-4">
                 <h1 className="text-2xl font-bold" data-testid="text-page-title">Loans & Advances</h1>
                 <div className="bg-white/20 px-3 py-1 rounded-full">
-                  <p className="text-sm font-medium">{selectedEmployee.name}</p>
+                  <p className="text-sm font-medium">{activeEmployee.name}</p>
                 </div>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -270,21 +285,23 @@ export default function LoansAndAdvances() {
             <div className="bg-white shadow rounded-lg">
               <div className="border-b border-gray-200">
                 <nav className="flex -mb-px">
-                  <button
-                    onClick={() => setActiveTab('account')}
-                    className={`px-6 py-3 border-b-2 font-medium text-sm ${
-                      activeTab === 'account'
-                        ? 'border-purple-500 text-purple-600'
-                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                    }`}
-                    data-testid="tab-account"
-                  >
-                    Manage Account
-                  </button>
+                  {isAdmin && (
+                    <button
+                      onClick={() => setActiveTab('account')}
+                      className={`px-6 py-3 border-b-2 font-medium text-sm ${
+                        activeTab === 'account'
+                          ? 'border-purple-500 text-purple-600'
+                          : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                      }`}
+                      data-testid="tab-account"
+                    >
+                      Manage Account
+                    </button>
+                  )}
                   <button
                     onClick={() => setActiveTab('transactions')}
                     className={`px-6 py-3 border-b-2 font-medium text-sm ${
-                      activeTab === 'transactions'
+                      activeTab === 'transactions' || !isAdmin
                         ? 'border-purple-500 text-purple-600'
                         : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
                     }`}
@@ -296,7 +313,7 @@ export default function LoansAndAdvances() {
               </div>
 
               <div className="p-6">
-                {activeTab === 'account' && (
+                {isAdmin && activeTab === 'account' && (
                   <div className="space-y-6">
                     {/* Update Monthly Deduction */}
                     <div>
@@ -422,7 +439,7 @@ export default function LoansAndAdvances() {
                   </div>
                 )}
 
-                {activeTab === 'transactions' && (
+                {(activeTab === 'transactions' || !isAdmin) && (
                   <div>
                     <h3 className="text-lg font-semibold text-gray-900 mb-4">Transaction History</h3>
                     {transactionsLoading ? (
@@ -463,8 +480,8 @@ export default function LoansAndAdvances() {
             </div>
           )}
 
-          {/* Create Account Form (shown only if no account exists) */}
-          {!loanAccount && !accountLoading && (
+          {/* Create Account Form (shown only if no account exists and user is admin) */}
+          {!loanAccount && !accountLoading && isAdmin && (
             <div className="bg-white shadow rounded-lg p-6">
               <h2 className="text-lg font-semibold text-gray-900 mb-4">Create Loan Account</h2>
               <form onSubmit={handleCreateAccount} className="space-y-4">
@@ -531,6 +548,13 @@ export default function LoansAndAdvances() {
           {accountLoading && (
             <div className="flex justify-center py-8">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
+            </div>
+          )}
+
+          {/* Message for employees with no loan account */}
+          {!loanAccount && !accountLoading && !isAdmin && (
+            <div className="bg-white shadow rounded-lg p-6 text-center">
+              <p className="text-gray-600">You don't have any loan or advance records.</p>
             </div>
           )}
         </>
