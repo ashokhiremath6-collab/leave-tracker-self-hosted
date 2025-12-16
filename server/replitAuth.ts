@@ -54,15 +54,18 @@ export function getSession() {
   }
 
   return session({
+    name: 'leave_tracker_sid', // Unique session cookie name
     secret: sessionSecret || 'leave-tracker-dev-secret',
     store: sessionStore,
     resave: false,
     saveUninitialized: false,
+    rolling: true, // Refresh session expiry on every request
     cookie: {
       httpOnly: true,
       secure: isProduction, // Only secure cookies in production
       sameSite: 'lax', // CSRF protection
       maxAge: sessionTtl,
+      path: '/', // Ensure cookie is available for all paths
     },
   });
 }
