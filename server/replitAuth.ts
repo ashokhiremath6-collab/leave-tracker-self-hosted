@@ -29,7 +29,7 @@ const getOidcConfig = memoize(
 );
 
 export function getSession() {
-  const sessionTtl = 7 * 24 * 60 * 60 * 1000; // 1 week
+  const sessionTtl = 365 * 24 * 60 * 60 * 1000; // 1 year
   const isProduction = process.env.NODE_ENV === 'production';
   
   // Use PostgreSQL session store if DATABASE_URL is available, otherwise use memory store
