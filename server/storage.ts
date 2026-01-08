@@ -412,7 +412,7 @@ export class MemStorage implements IStorage {
       throw new Error('Employee not found');
     }
     
-    const { getCurrentFiscalYear, ANNUAL_LEAVE_ENTITLEMENT, getFiscalYear } = await import('@shared/leave-utils');
+    const { getCurrentFiscalYear, ANNUAL_LEAVE_ENTITLEMENT } = await import('@shared/leave-utils');
     const requestedFiscalYear = fiscalYear || getCurrentFiscalYear();
     
     // Fetch ALL leave requests to calculate cumulative carry-forward
@@ -426,14 +426,14 @@ export class MemStorage implements IStorage {
       leaveByFiscalYear.set(fy, (leaveByFiscalYear.get(fy) || 0) + req.daysCount);
     }
     
-    // Determine the starting fiscal year (earliest leave record or employee join date fiscal year)
-    const earliestLeaveYear = Math.min(...Array.from(leaveByFiscalYear.keys()), requestedFiscalYear);
-    const joinFiscalYear = getFiscalYear(new Date(employee.joinDate));
-    const startingFiscalYear = Math.min(earliestLeaveYear, joinFiscalYear);
+    // Determine the starting fiscal year from earliest leave record only
+    // We only calculate carry-forward from years with actual leave data
+    const leaveYears = Array.from(leaveByFiscalYear.keys()).filter(fy => fy < requestedFiscalYear);
+    const earliestLeaveYear = leaveYears.length > 0 ? Math.min(...leaveYears) : requestedFiscalYear;
     
-    // Calculate cumulative carry-forward from ALL years (including gap years with no leave)
+    // Calculate cumulative carry-forward from years with leave records (including gap years between them)
     let carryForward = 0;
-    for (let fy = startingFiscalYear; fy < requestedFiscalYear; fy++) {
+    for (let fy = earliestLeaveYear; fy < requestedFiscalYear; fy++) {
       const usedInYear = leaveByFiscalYear.get(fy) || 0;
       const allowableInYear = ANNUAL_LEAVE_ENTITLEMENT + carryForward;
       carryForward = allowableInYear - usedInYear; // Remaining from this year becomes next year's carry-forward
@@ -790,7 +790,7 @@ export class DatabaseStorage implements IStorage {
       throw new Error('Employee not found');
     }
     
-    const { getCurrentFiscalYear, ANNUAL_LEAVE_ENTITLEMENT, getFiscalYear } = await import('@shared/leave-utils');
+    const { getCurrentFiscalYear, ANNUAL_LEAVE_ENTITLEMENT } = await import('@shared/leave-utils');
     const requestedFiscalYear = fiscalYear || getCurrentFiscalYear();
     
     // Fetch ALL leave requests for this employee to calculate cumulative carry-forward
@@ -805,14 +805,14 @@ export class DatabaseStorage implements IStorage {
       leaveByFiscalYear.set(fy, (leaveByFiscalYear.get(fy) || 0) + days);
     }
     
-    // Determine the starting fiscal year (earliest leave record or employee join date fiscal year)
-    const earliestLeaveYear = Math.min(...Array.from(leaveByFiscalYear.keys()), requestedFiscalYear);
-    const joinFiscalYear = getFiscalYear(new Date(employee.joinDate));
-    const startingFiscalYear = Math.min(earliestLeaveYear, joinFiscalYear);
+    // Determine the starting fiscal year from earliest leave record only
+    // We only calculate carry-forward from years with actual leave data
+    const leaveYears = Array.from(leaveByFiscalYear.keys()).filter(fy => fy < requestedFiscalYear);
+    const earliestLeaveYear = leaveYears.length > 0 ? Math.min(...leaveYears) : requestedFiscalYear;
     
-    // Calculate cumulative carry-forward from ALL years (including gap years with no leave)
+    // Calculate cumulative carry-forward from years with leave records (including gap years between them)
     let carryForward = 0;
-    for (let fy = startingFiscalYear; fy < requestedFiscalYear; fy++) {
+    for (let fy = earliestLeaveYear; fy < requestedFiscalYear; fy++) {
       const usedInYear = leaveByFiscalYear.get(fy) || 0;
       const allowableInYear = ANNUAL_LEAVE_ENTITLEMENT + carryForward;
       carryForward = allowableInYear - usedInYear; // Remaining from this year becomes next year's carry-forward
