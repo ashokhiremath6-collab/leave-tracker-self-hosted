@@ -1,5 +1,63 @@
 import { parse } from "date-fns";
 
+export const ANNUAL_LEAVE_ENTITLEMENT = 30;
+
+/**
+ * Get the fiscal year for a given date
+ * Fiscal year starts on April 1st
+ * e.g., April 2025 - March 2026 = FY 2025
+ * @param date - Date object or date string
+ * @returns Fiscal year start year (e.g., 2025 for FY 2025-26)
+ */
+export function getFiscalYear(date: Date | string): number {
+  const d = typeof date === 'string' ? new Date(date) : date;
+  const month = d.getMonth(); // 0-indexed (0 = January, 3 = April)
+  const year = d.getFullYear();
+  
+  // If month is January (0), February (1), or March (2), it belongs to previous fiscal year
+  if (month < 3) {
+    return year - 1;
+  }
+  return year;
+}
+
+/**
+ * Get fiscal year from a date string in DD/MM/YYYY format
+ */
+export function getFiscalYearFromDateString(dateString: string): number {
+  const parsed = parse(dateString, 'dd/MM/yyyy', new Date());
+  return getFiscalYear(parsed);
+}
+
+/**
+ * Get the date range for a fiscal year
+ * @param fiscalYear - The fiscal year start (e.g., 2025 for FY 2025-26)
+ * @returns Object with start and end dates
+ */
+export function getFiscalYearRange(fiscalYear: number): { start: Date; end: Date } {
+  return {
+    start: new Date(fiscalYear, 3, 1), // April 1st
+    end: new Date(fiscalYear + 1, 2, 31) // March 31st next year
+  };
+}
+
+/**
+ * Format fiscal year for display
+ * @param fiscalYear - The fiscal year start (e.g., 2025)
+ * @returns Formatted string like "FY 2025-26"
+ */
+export function formatFiscalYear(fiscalYear: number): string {
+  const endYearShort = (fiscalYear + 1).toString().slice(-2);
+  return `FY ${fiscalYear}-${endYearShort}`;
+}
+
+/**
+ * Get current fiscal year
+ */
+export function getCurrentFiscalYear(): number {
+  return getFiscalYear(new Date());
+}
+
 /**
  * Calculate leave days excluding Sundays
  * @param startDate - Start date in DD/MM/YYYY format

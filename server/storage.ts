@@ -72,14 +72,16 @@ export interface IStorage {
     totalDeductions: number;
   }>;
   
-  // Leave balance methods
-  getEmployeeLeaveBalance(employeeId: string, tenantId: string, year?: number): Promise<{
+  // Leave balance methods (fiscal year based - April to March)
+  getEmployeeLeaveBalance(employeeId: string, tenantId: string, fiscalYear?: number): Promise<{
     allowableLeave: number;
     usedLeave: number;
     remainingLeave: number;
     excessLeave: number;
     deductionAmount: number;
     dailySalary: number;
+    carryForward: number;
+    fiscalYear: number;
   }>;
   
   // Overtime methods (tenant-scoped)
@@ -395,30 +397,53 @@ export class MemStorage implements IStorage {
     };
   }
 
-  async getEmployeeLeaveBalance(employeeId: string, tenantId: string, year?: number): Promise<{
+  async getEmployeeLeaveBalance(employeeId: string, tenantId: string, fiscalYear?: number): Promise<{
     allowableLeave: number;
     usedLeave: number;
     remainingLeave: number;
     excessLeave: number;
     deductionAmount: number;
     dailySalary: number;
+    carryForward: number;
+    fiscalYear: number;
   }> {
     const employee = await this.getEmployee(employeeId, tenantId);
     if (!employee) {
       throw new Error('Employee not found');
     }
     
-    const currentYear = year || new Date().getFullYear();
-    const leaveRequests = await this.getLeaveRequestsByEmployee(employeeId, tenantId, currentYear);
+    const { getCurrentFiscalYear, ANNUAL_LEAVE_ENTITLEMENT, getFiscalYear } = await import('@shared/leave-utils');
+    const requestedFiscalYear = fiscalYear || getCurrentFiscalYear();
     
-    // Calculate used leave (only approved requests)
-    const approvedRequests = leaveRequests.filter(req => req.status === 'approved');
-    const usedLeave = approvedRequests.reduce((total, req) => total + req.daysCount, 0);
+    // Fetch ALL leave requests to calculate cumulative carry-forward
+    const allLeaveRequests = await this.getLeaveRequestsByEmployee(employeeId, tenantId);
+    const approvedRequests = allLeaveRequests.filter(req => req.status === 'approved');
     
-    // Constants
-    const allowableLeave = 30; // 30 days per year
-    const remainingLeave = Math.max(0, allowableLeave - usedLeave);
-    const excessLeave = Math.max(0, usedLeave - allowableLeave);
+    // Group leave requests by fiscal year
+    const leaveByFiscalYear = new Map<number, number>();
+    for (const req of approvedRequests) {
+      const fy = req.year;
+      leaveByFiscalYear.set(fy, (leaveByFiscalYear.get(fy) || 0) + req.daysCount);
+    }
+    
+    // Determine the starting fiscal year (earliest leave record or employee join date fiscal year)
+    const earliestLeaveYear = Math.min(...Array.from(leaveByFiscalYear.keys()), requestedFiscalYear);
+    const joinFiscalYear = getFiscalYear(new Date(employee.joinDate));
+    const startingFiscalYear = Math.min(earliestLeaveYear, joinFiscalYear);
+    
+    // Calculate cumulative carry-forward from ALL years (including gap years with no leave)
+    let carryForward = 0;
+    for (let fy = startingFiscalYear; fy < requestedFiscalYear; fy++) {
+      const usedInYear = leaveByFiscalYear.get(fy) || 0;
+      const allowableInYear = ANNUAL_LEAVE_ENTITLEMENT + carryForward;
+      carryForward = allowableInYear - usedInYear; // Remaining from this year becomes next year's carry-forward
+    }
+    
+    // Calculate balance for the requested fiscal year
+    const usedLeave = leaveByFiscalYear.get(requestedFiscalYear) || 0;
+    const allowableLeave = ANNUAL_LEAVE_ENTITLEMENT + carryForward;
+    const remainingLeave = allowableLeave - usedLeave;
+    const excessLeave = Math.max(0, -remainingLeave);
     
     // Calculate daily salary (26 working days per month)
     const dailySalary = employee.grossMonthlySalary / 26;
@@ -431,6 +456,8 @@ export class MemStorage implements IStorage {
       excessLeave,
       deductionAmount,
       dailySalary,
+      carryForward,
+      fiscalYear: requestedFiscalYear,
     };
   }
   
@@ -748,32 +775,69 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  async getEmployeeLeaveBalance(employeeId: string, tenantId: string, year?: number): Promise<{
+  async getEmployeeLeaveBalance(employeeId: string, tenantId: string, fiscalYear?: number): Promise<{
     allowableLeave: number;
     usedLeave: number;
     remainingLeave: number;
     excessLeave: number;
     deductionAmount: number;
     dailySalary: number;
+    carryForward: number;
+    fiscalYear: number;
   }> {
     const employee = await this.getEmployee(employeeId, tenantId);
     if (!employee) {
       throw new Error('Employee not found');
     }
     
-    const currentYear = year || new Date().getFullYear();
-    const leaveRequestsData = await this.getLeaveRequestsByEmployee(employeeId, tenantId, currentYear);
+    const { getCurrentFiscalYear, ANNUAL_LEAVE_ENTITLEMENT, getFiscalYear } = await import('@shared/leave-utils');
+    const requestedFiscalYear = fiscalYear || getCurrentFiscalYear();
     
-    // Calculate used leave (only approved requests) - recalculate excluding Sundays
-    const approvedRequests = leaveRequestsData.filter(req => req.status === 'approved');
-    const usedLeave = approvedRequests.reduce((total, req) => {
-      // Recalculate days excluding Sundays for accurate count
-      const actualDays = calculateLeaveDays(req.startDate, req.endDate);
-      return total + actualDays;
-    }, 0);
+    // Fetch ALL leave requests for this employee to calculate cumulative carry-forward
+    const allLeaveRequests = await this.getLeaveRequestsByEmployee(employeeId, tenantId);
+    const approvedRequests = allLeaveRequests.filter(req => req.status === 'approved');
     
-    // Use the enhanced leave balance calculation
-    return calculateLeaveBalance(usedLeave, employee.grossMonthlySalary);
+    // Group leave requests by fiscal year (using the year column which stores fiscal year)
+    const leaveByFiscalYear = new Map<number, number>();
+    for (const req of approvedRequests) {
+      const fy = req.year; // year column now represents fiscal year
+      const days = calculateLeaveDays(req.startDate, req.endDate);
+      leaveByFiscalYear.set(fy, (leaveByFiscalYear.get(fy) || 0) + days);
+    }
+    
+    // Determine the starting fiscal year (earliest leave record or employee join date fiscal year)
+    const earliestLeaveYear = Math.min(...Array.from(leaveByFiscalYear.keys()), requestedFiscalYear);
+    const joinFiscalYear = getFiscalYear(new Date(employee.joinDate));
+    const startingFiscalYear = Math.min(earliestLeaveYear, joinFiscalYear);
+    
+    // Calculate cumulative carry-forward from ALL years (including gap years with no leave)
+    let carryForward = 0;
+    for (let fy = startingFiscalYear; fy < requestedFiscalYear; fy++) {
+      const usedInYear = leaveByFiscalYear.get(fy) || 0;
+      const allowableInYear = ANNUAL_LEAVE_ENTITLEMENT + carryForward;
+      carryForward = allowableInYear - usedInYear; // Remaining from this year becomes next year's carry-forward
+    }
+    
+    // Calculate balance for the requested fiscal year
+    const usedLeave = leaveByFiscalYear.get(requestedFiscalYear) || 0;
+    const allowableLeave = ANNUAL_LEAVE_ENTITLEMENT + carryForward; // Fresh entitlement + carry forward
+    const remainingLeave = allowableLeave - usedLeave; // Can be negative
+    const excessLeave = Math.max(0, -remainingLeave); // Excess is when remaining goes negative
+    
+    // Calculate daily salary (26 working days per month)
+    const dailySalary = employee.grossMonthlySalary / 26;
+    const deductionAmount = excessLeave * dailySalary;
+    
+    return {
+      allowableLeave,
+      usedLeave,
+      remainingLeave,
+      excessLeave,
+      deductionAmount,
+      dailySalary,
+      carryForward,
+      fiscalYear: requestedFiscalYear,
+    };
   }
 
   // Overtime methods implementation

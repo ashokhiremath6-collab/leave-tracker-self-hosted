@@ -261,34 +261,29 @@ router.get('/api/employees/:employeeId/leave-requests', async (req, res) => {
 // Employee-scoped leave request creation - employeeId comes from URL params (not form data)
 router.post('/api/employees/:employeeId/leave-requests', isAdmin, async (req, res) => {
   try {
+    const { getFiscalYearFromDateString } = await import('@shared/leave-utils');
+    
     // Validate request body without status, year, and employeeId fields (employeeId comes from URL)
     const validatedData = insertLeaveRequestSchema.omit({ status: true, year: true, employeeId: true }).parse(req.body);
     
     // Use employeeId from URL params to ensure correct employee assignment
     const employeeId = req.params.employeeId;
     
-    // Calculate year from startDate server-side (support both dd/MM/yyyy and dd-MM-yyyy)
-    const parseDate = (dateStr: string): Date => {
-      const separator = dateStr.includes('/') ? '/' : '-';
-      const [day, month, year] = dateStr.split(separator);
-      return new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
-    };
-    
+    // Calculate FISCAL year from startDate (April-March fiscal year)
     let year: number;
     try {
-      const parsedDate = parseDate(validatedData.startDate);
-      year = parsedDate.getFullYear();
+      year = getFiscalYearFromDateString(validatedData.startDate);
       if (!Number.isFinite(year) || year < 1900 || year > 2100) {
-        throw new Error('Invalid year calculated from startDate');
+        throw new Error('Invalid fiscal year calculated from startDate');
       }
     } catch (error) {
-      return res.status(400).json({ error: 'Invalid startDate format or calculated year', details: error });
+      return res.status(400).json({ error: 'Invalid startDate format or calculated fiscal year', details: error });
     }
     
     const request = await storage.createLeaveRequest({ 
       ...validatedData, 
       employeeId,  // Use employeeId from URL params
-      year,
+      year,  // Now stores fiscal year (e.g., 2025 for FY 2025-26)
       status: 'approved',
       tenantId: req.tenantId 
     });
@@ -301,27 +296,22 @@ router.post('/api/employees/:employeeId/leave-requests', isAdmin, async (req, re
 // Only admins can edit leave requests
 router.put('/api/leave-requests/:id', isAdmin, async (req, res) => {
   try {
+    const { getFiscalYearFromDateString } = await import('@shared/leave-utils');
+    
     // Allow partial updates but omit status and year fields from validation
     const validatedData = insertLeaveRequestSchema.omit({ status: true, year: true }).partial().parse(req.body);
     
-    // If startDate is being updated, recalculate year server-side
+    // If startDate is being updated, recalculate FISCAL year server-side
     let updateData = { ...validatedData };
     if (validatedData.startDate) {
-      const parseDate = (dateStr: string): Date => {
-        const separator = dateStr.includes('/') ? '/' : '-';
-        const [day, month, year] = dateStr.split(separator);
-        return new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
-      };
-      
       try {
-        const parsedDate = parseDate(validatedData.startDate);
-        const year = parsedDate.getFullYear();
+        const year = getFiscalYearFromDateString(validatedData.startDate);
         if (!Number.isFinite(year) || year < 1900 || year > 2100) {
-          throw new Error('Invalid year calculated from startDate');
+          throw new Error('Invalid fiscal year calculated from startDate');
         }
         updateData.year = year;
       } catch (error) {
-        return res.status(400).json({ error: 'Invalid startDate format or calculated year', details: error });
+        return res.status(400).json({ error: 'Invalid startDate format or calculated fiscal year', details: error });
       }
     }
     

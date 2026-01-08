@@ -46,6 +46,20 @@ interface LeaveBalance {
   excessLeave: number;
   deductionAmount: number;
   dailySalary: number;
+  carryForward: number;
+  fiscalYear: number;
+}
+
+function formatFiscalYear(fiscalYear: number): string {
+  const endYearShort = (fiscalYear + 1).toString().slice(-2);
+  return `FY ${fiscalYear}-${endYearShort}`;
+}
+
+function getCurrentFiscalYear(): number {
+  const now = new Date();
+  const month = now.getMonth();
+  const year = now.getFullYear();
+  return month < 3 ? year - 1 : year;
 }
 
 function formatCurrency(amount: number): string {
@@ -81,22 +95,22 @@ function calculateWorkingDays(startDate: string, endDate: string): number {
 function EmployeeLeaveTab({ employee }: { employee: Employee }) {
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingLeave, setEditingLeave] = useState<LeaveRequest | null>(null);
-  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+  const [selectedFiscalYear, setSelectedFiscalYear] = useState(getCurrentFiscalYear());
   const queryClient = useQueryClient();
 
   const { data: leaveRequests, isLoading: leavesLoading } = useQuery({
-    queryKey: [`/api/employees/${employee.id}/leave-requests`, selectedYear],
+    queryKey: [`/api/employees/${employee.id}/leave-requests`, selectedFiscalYear],
     queryFn: async () => {
-      const res = await fetch(`/api/employees/${employee.id}/leave-requests?year=${selectedYear}`);
+      const res = await fetch(`/api/employees/${employee.id}/leave-requests?year=${selectedFiscalYear}`);
       if (!res.ok) throw new Error('Failed to fetch leave requests');
       return res.json();
     }
   });
 
   const { data: leaveBalance } = useQuery<LeaveBalance>({
-    queryKey: [`/api/employees/${employee.id}/leave-balance`, selectedYear],
+    queryKey: [`/api/employees/${employee.id}/leave-balance`, selectedFiscalYear],
     queryFn: async () => {
-      const res = await fetch(`/api/employees/${employee.id}/leave-balance?year=${selectedYear}`);
+      const res = await fetch(`/api/employees/${employee.id}/leave-balance?year=${selectedFiscalYear}`);
       if (!res.ok) throw new Error('Failed to fetch leave balance');
       return res.json();
     }
@@ -256,13 +270,45 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
         </div>
 
         <div className="bg-white rounded-lg shadow p-4 sm:p-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">Leave Balance & Deductions</h3>
+          <div className="flex justify-between items-center mb-4">
+            <h3 className="text-lg font-semibold text-gray-900">Leave Balance & Deductions</h3>
+            <select
+              value={selectedFiscalYear}
+              onChange={(e) => setSelectedFiscalYear(parseInt(e.target.value))}
+              className="px-3 py-1.5 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              data-testid="select-fiscal-year"
+            >
+              {[...Array(6)].map((_, i) => {
+                const fy = getCurrentFiscalYear() - 2 + i;
+                return (
+                  <option key={fy} value={fy}>
+                    {formatFiscalYear(fy)}
+                  </option>
+                );
+              })}
+            </select>
+          </div>
           <div className="space-y-3">
             {leaveBalance ? (
               <>
+                {leaveBalance.carryForward !== 0 && (
+                  <div className="flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-0 pb-2 border-b">
+                    <span className="text-sm text-gray-500">Carry Forward:</span>
+                    <span className={`font-medium ${leaveBalance.carryForward >= 0 ? 'text-blue-600' : 'text-orange-600'}`}>
+                      {leaveBalance.carryForward > 0 ? '+' : ''}{leaveBalance.carryForward} days
+                    </span>
+                  </div>
+                )}
                 <div className="flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-0">
-                  <span className="text-sm text-gray-500">Allowable Leave:</span>
-                  <span className="font-medium">{leaveBalance.allowableLeave} days/year</span>
+                  <span className="text-sm text-gray-500">Total Allowable:</span>
+                  <span className="font-medium">
+                    {leaveBalance.allowableLeave} days
+                    {leaveBalance.carryForward !== 0 && (
+                      <span className="text-xs text-gray-400 ml-1">
+                        (30 {leaveBalance.carryForward >= 0 ? '+' : ''} {leaveBalance.carryForward})
+                      </span>
+                    )}
+                  </span>
                 </div>
                 <div className="flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-0">
                   <span className="text-sm text-gray-500">Used Leave:</span>
@@ -270,7 +316,7 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
                 </div>
                 <div className="flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-0">
                   <span className="text-sm text-gray-500">Remaining:</span>
-                  <span className={`font-medium ${leaveBalance.remainingLeave > 0 ? 'text-green-600' : 'text-red-600'}`}>
+                  <span className={`font-medium ${leaveBalance.remainingLeave >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                     {leaveBalance.remainingLeave} days
                   </span>
                 </div>
@@ -299,7 +345,7 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
                   </>
                 )}
                 <div className="text-xs text-gray-400 mt-3 pt-2 border-t">
-                  * Leave calculation excludes Sundays from total days
+                  * Fiscal year: April 1 - March 31. Leave calculation excludes Sundays.
                 </div>
               </>
             ) : (
@@ -430,7 +476,7 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
                       </div>
                     </div>
                     <p className="text-gray-600 text-sm">{leave.reason}</p>
-                    <p className="text-xs text-gray-500">Year: {leave.year}</p>
+                    <p className="text-xs text-gray-500">{formatFiscalYear(leave.year)}</p>
                   </div>
                   <div className="flex gap-2 flex-shrink-0 w-full sm:w-auto">
                     <button 

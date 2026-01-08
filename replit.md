@@ -40,10 +40,15 @@ Preferred communication style: Simple, everyday language.
 
 ## Key Business Logic
 
-**Leave Calculation System**: 
-- Automatic calculation of leave days between start and end dates (inclusive)
-- 30-day annual leave limit with excess day tracking
-- Salary deduction calculation for leave days exceeding the annual limit
+**Leave Calculation System (Fiscal Year Based)**: 
+- **Fiscal Year**: April 1 to March 31 (e.g., FY 2025 = April 2025 - March 2026)
+- Automatic calculation of leave days between start and end dates (excluding Sundays)
+- 30-day fresh leave entitlement at start of each fiscal year
+- **Carry-Forward Logic**: Leave balances carry forward year-to-year
+  - Positive carry-forward: Unused leave days add to next year's entitlement
+  - Negative carry-forward: Excess leave days reduce next year's entitlement
+  - Gap years (no leave taken) properly accrue the 30-day entitlement
+- Salary deduction calculation for leave days exceeding the allowable balance
 - Date format standardization using DD-MMM-YYYY format throughout the application
 
 **Dashboard Analytics**:
