@@ -29,7 +29,7 @@ const getOidcConfig = memoize(
 );
 
 export function getSession() {
-  const sessionTtl = 365 * 24 * 60 * 60 * 1000; // 1 year
+  const sessionTtl = 7 * 24 * 60 * 60 * 1000; // 1 week
   const isProduction = process.env.NODE_ENV === 'production';
   
   // Use PostgreSQL session store if DATABASE_URL is available, otherwise use memory store
@@ -54,18 +54,15 @@ export function getSession() {
   }
 
   return session({
-    name: 'leave_tracker_sid', // Unique session cookie name
     secret: sessionSecret || 'leave-tracker-dev-secret',
     store: sessionStore,
     resave: false,
     saveUninitialized: false,
-    rolling: true, // Refresh session expiry on every request
     cookie: {
       httpOnly: true,
       secure: isProduction, // Only secure cookies in production
       sameSite: 'lax', // CSRF protection
       maxAge: sessionTtl,
-      path: '/', // Ensure cookie is available for all paths
     },
   });
 }
