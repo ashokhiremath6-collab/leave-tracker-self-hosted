@@ -81,14 +81,25 @@ function calculateWorkingDays(startDate: string, endDate: string): number {
 function EmployeeLeaveTab({ employee }: { employee: Employee }) {
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingLeave, setEditingLeave] = useState<LeaveRequest | null>(null);
+  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const queryClient = useQueryClient();
 
   const { data: leaveRequests, isLoading: leavesLoading } = useQuery({
-    queryKey: [`/api/employees/${employee.id}/leave-requests`]
+    queryKey: [`/api/employees/${employee.id}/leave-requests`, selectedYear],
+    queryFn: async () => {
+      const res = await fetch(`/api/employees/${employee.id}/leave-requests?year=${selectedYear}`);
+      if (!res.ok) throw new Error('Failed to fetch leave requests');
+      return res.json();
+    }
   });
 
   const { data: leaveBalance } = useQuery<LeaveBalance>({
-    queryKey: [`/api/employees/${employee.id}/leave-balance`]
+    queryKey: [`/api/employees/${employee.id}/leave-balance`, selectedYear],
+    queryFn: async () => {
+      const res = await fetch(`/api/employees/${employee.id}/leave-balance?year=${selectedYear}`);
+      if (!res.ok) throw new Error('Failed to fetch leave balance');
+      return res.json();
+    }
   });
 
   const { register, handleSubmit, reset, watch, setValue, formState: { errors } } = useForm<LeaveFormValues>({
