@@ -1,8 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "../lib/queryClient";
-import { Users, Shield, UserCheck, Crown } from "lucide-react";
+import { Users, Shield, UserCheck, Crown, Link } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
-import type { User } from "@shared/schema";
+import type { User, Employee } from "@shared/schema";
 
 export default function UserManagement() {
   const queryClient = useQueryClient();
@@ -25,6 +25,10 @@ export default function UserManagement() {
     queryKey: ['/api/users']
   });
 
+  const { data: employees = [] } = useQuery<Employee[]>({
+    queryKey: ['/api/employees']
+  });
+
   const updateRoleMutation = useMutation({
     mutationFn: (data: { userId: string; role: string }) =>
       apiRequest(`/api/users/${data.userId}/role`, {
@@ -41,7 +45,6 @@ export default function UserManagement() {
       setTimeout(() => successDiv.remove(), 3000);
     },
     onError: (error: any) => {
-      // Replace alert with a temporary error message
       const errorDiv = document.createElement('div');
       errorDiv.className = 'fixed top-4 right-4 bg-red-500 text-white px-4 py-2 rounded shadow-lg z-50';
       errorDiv.textContent = `Error: ${error.message || "Failed to update user role"}`;
@@ -49,6 +52,33 @@ export default function UserManagement() {
       setTimeout(() => errorDiv.remove(), 5000);
     }
   });
+
+  const linkEmployeeMutation = useMutation({
+    mutationFn: (data: { userId: string; employeeId: string | null }) =>
+      apiRequest(`/api/users/${data.userId}/employee`, {
+        method: 'PUT',
+        body: JSON.stringify({ employeeId: data.employeeId })
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/users'] });
+      const successDiv = document.createElement('div');
+      successDiv.className = 'fixed top-4 right-4 bg-green-500 text-white px-4 py-2 rounded shadow-lg z-50';
+      successDiv.textContent = 'User linked to employee successfully';
+      document.body.appendChild(successDiv);
+      setTimeout(() => successDiv.remove(), 3000);
+    },
+    onError: (error: any) => {
+      const errorDiv = document.createElement('div');
+      errorDiv.className = 'fixed top-4 right-4 bg-red-500 text-white px-4 py-2 rounded shadow-lg z-50';
+      errorDiv.textContent = `Error: ${error.message || "Failed to link user to employee"}`;
+      document.body.appendChild(errorDiv);
+      setTimeout(() => errorDiv.remove(), 5000);
+    }
+  });
+
+  const handleEmployeeLink = (userId: string, employeeId: string) => {
+    linkEmployeeMutation.mutate({ userId, employeeId: employeeId || null });
+  };
 
   const handleRoleChange = (userId: string, newRole: string) => {
     if (confirm(`Are you sure you want to change this user's role to ${newRole}?`)) {
@@ -172,6 +202,32 @@ export default function UserManagement() {
                 {user.id === currentUser?.id && (
                   <p className="text-xs text-gray-500">
                     You cannot change your own role
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-medium flex items-center gap-1">
+                  <Link className="h-3 w-3" />
+                  Link to Employee:
+                </label>
+                <select
+                  value={user.employeeId || ''}
+                  onChange={(e) => handleEmployeeLink(user.id, e.target.value)}
+                  disabled={linkEmployeeMutation.isPending}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm disabled:bg-gray-100 disabled:cursor-not-allowed"
+                  data-testid={`select-employee-${user.id}`}
+                >
+                  <option value="">Not linked</option>
+                  {employees.map((emp) => (
+                    <option key={emp.id} value={emp.id}>
+                      {emp.name} ({emp.email})
+                    </option>
+                  ))}
+                </select>
+                {user.employeeId && (
+                  <p className="text-xs text-green-600">
+                    Linked to employee profile
                   </p>
                 )}
               </div>

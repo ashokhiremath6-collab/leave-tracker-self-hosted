@@ -629,6 +629,33 @@ router.put('/api/users/:id/role', isSuperAdmin, async (req, res) => {
   }
 });
 
+router.put('/api/users/:id/employee', isSuperAdmin, async (req, res) => {
+  try {
+    const { employeeId } = req.body;
+    
+    // Allow null to unlink
+    if (employeeId !== null && typeof employeeId !== 'string') {
+      return res.status(400).json({ error: 'Invalid employee ID' });
+    }
+    
+    // Verify employee exists if linking
+    if (employeeId) {
+      const employee = await storage.getEmployee(employeeId, req.tenantId);
+      if (!employee) {
+        return res.status(404).json({ error: 'Employee not found' });
+      }
+    }
+    
+    const user = await storage.updateUserEmployeeId(req.params.id, employeeId, req.tenantId);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    res.json(user);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to link user to employee' });
+  }
+});
+
 // Loan and Advance routes - Admin only
 router.get('/api/loans/accounts', isAdmin, async (req, res) => {
   try {
