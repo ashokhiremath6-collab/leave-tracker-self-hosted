@@ -683,19 +683,30 @@ router.get('/api/loans/account/:employeeId', async (req, res) => {
     const userEmployeeId = dbUser?.employeeId;
     const emailMatchedEmployee = (req as any).employee;
     
+    console.log('[loans/account] Access check:', {
+      requestedEmployeeId: req.params.employeeId,
+      userRole,
+      userEmployeeId,
+      emailMatchedEmployeeId: emailMatchedEmployee?.id,
+      tenantId: req.tenantId
+    });
+    
     // Admins can view any account, employees can only view their own
     if (userRole !== 'admin' && userRole !== 'super_admin') {
       // Check against both employeeId and email-matched employee
       const isOwnEmployee = req.params.employeeId === userEmployeeId || 
                             req.params.employeeId === emailMatchedEmployee?.id;
+      console.log('[loans/account] isOwnEmployee:', isOwnEmployee);
       if (!isOwnEmployee) {
         return res.status(403).json({ error: 'Access denied' });
       }
     }
     
     const account = await storage.getLoanAccount(req.params.employeeId, req.tenantId);
+    console.log('[loans/account] Found account:', !!account);
     res.json(account || null);
   } catch (error) {
+    console.error('[loans/account] Error:', error);
     res.status(500).json({ error: 'Failed to fetch loan account' });
   }
 });
