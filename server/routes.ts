@@ -73,6 +73,35 @@ router.get('/api/tenant/config', async (req: any, res) => {
 // Apply auth middleware to protected routes
 router.use(authMiddleware);
 
+// Debug endpoint to help diagnose employee linking issues
+router.get('/api/me/debug', async (req, res) => {
+  try {
+    const dbUser = req.dbUser as any;
+    const reqEmployee = (req as any).employee;
+    
+    res.json({
+      user: {
+        id: dbUser?.id,
+        email: dbUser?.email,
+        role: dbUser?.role,
+        employeeId: dbUser?.employeeId || null,
+        tenantId: dbUser?.tenantId
+      },
+      emailMatchedEmployee: reqEmployee ? {
+        id: reqEmployee.id,
+        name: reqEmployee.name,
+        email: reqEmployee.email
+      } : null,
+      requestTenantId: req.tenantId,
+      message: dbUser?.employeeId 
+        ? 'User has employeeId linked' 
+        : (reqEmployee ? 'Employee found by email match' : 'No employee link found')
+    });
+  } catch (error) {
+    res.status(500).json({ error: "Debug endpoint failed" });
+  }
+});
+
 // Get current user's employee profile (self-scoped)
 router.get('/api/me/employee', async (req, res) => {
   try {
