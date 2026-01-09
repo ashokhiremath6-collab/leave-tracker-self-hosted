@@ -163,6 +163,13 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
     // Regular users: check if they have access to this specific tenant
     const dbUser = await storage.getUserByEmail(userEmail, req.tenantId);
     
+    console.log('[authMiddleware] User lookup:', {
+      email: userEmail,
+      tenantId: req.tenantId,
+      found: !!dbUser,
+      employeeId: dbUser?.employeeId
+    });
+    
     if (!dbUser || !dbUser.active) {
       return res.status(401).json({ message: "User not found or inactive" });
     }
