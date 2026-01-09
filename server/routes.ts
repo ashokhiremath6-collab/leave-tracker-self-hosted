@@ -79,13 +79,23 @@ router.get('/api/me/employee', async (req, res) => {
     const dbUser = req.dbUser as any;
     const reqEmployee = (req as any).employee;
     
+    console.log('[/api/me/employee] Debug:', {
+      userId: dbUser?.id,
+      userEmail: dbUser?.email,
+      userEmployeeId: dbUser?.employeeId,
+      reqEmployeeId: reqEmployee?.id,
+      tenantId: req.tenantId
+    });
+    
     // Check if user has employee record via dbUser.employeeId or req.employee (email-based)
     let employee = null;
     
     if (dbUser?.employeeId) {
       employee = await storage.getEmployee(dbUser.employeeId, req.tenantId);
+      console.log('[/api/me/employee] Fetched by employeeId:', employee?.id, employee?.name);
     } else if (reqEmployee) {
       employee = reqEmployee;
+      console.log('[/api/me/employee] Using email-matched employee:', employee?.id, employee?.name);
     }
     
     // Return employee profile or null (consistent with /api/auth/user pattern)
