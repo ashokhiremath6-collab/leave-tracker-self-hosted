@@ -62,7 +62,7 @@ export default function LoansAndAdvances() {
 
   // Fetch logged-in user's employee profile (for non-admins)
   const { data: myEmployee } = useQuery<Employee>({
-    queryKey: ["/api/employees/me"],
+    queryKey: ["/api/me/employee"],
     enabled: !isAdmin,
   });
 

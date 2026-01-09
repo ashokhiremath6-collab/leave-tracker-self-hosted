@@ -639,8 +639,19 @@ router.get('/api/loans/accounts', isAdmin, async (req, res) => {
   }
 });
 
-router.get('/api/loans/account/:employeeId', isAdmin, async (req, res) => {
+router.get('/api/loans/account/:employeeId', async (req, res) => {
   try {
+    const dbUser = req.dbUser as any;
+    const userRole = dbUser?.role;
+    const userEmployeeId = dbUser?.employeeId;
+    
+    // Admins can view any account, employees can only view their own
+    if (userRole !== 'admin' && userRole !== 'super_admin') {
+      if (req.params.employeeId !== userEmployeeId) {
+        return res.status(403).json({ error: 'Access denied' });
+      }
+    }
+    
     const account = await storage.getLoanAccount(req.params.employeeId, req.tenantId);
     res.json(account || null);
   } catch (error) {
@@ -688,8 +699,19 @@ router.put('/api/loans/account/:employeeId', isAdmin, async (req, res) => {
   }
 });
 
-router.get('/api/loans/transactions/:employeeId', isAdmin, async (req, res) => {
+router.get('/api/loans/transactions/:employeeId', async (req, res) => {
   try {
+    const dbUser = req.dbUser as any;
+    const userRole = dbUser?.role;
+    const userEmployeeId = dbUser?.employeeId;
+    
+    // Admins can view any transactions, employees can only view their own
+    if (userRole !== 'admin' && userRole !== 'super_admin') {
+      if (req.params.employeeId !== userEmployeeId) {
+        return res.status(403).json({ error: 'Access denied' });
+      }
+    }
+    
     const transactions = await storage.getLoanTransactions(req.params.employeeId, req.tenantId);
     res.json(transactions);
   } catch (error) {
