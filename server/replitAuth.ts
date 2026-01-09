@@ -102,6 +102,18 @@ async function upsertUser(claims: any, tenantSlug?: string) {
   if (existingUser) {
     // Update last login time
     await storage.updateLastLogin(existingUser.id, targetOrg.id);
+    
+    // If user doesn't have an employeeId linked, try to find matching employee
+    if (!existingUser.employeeId) {
+      const matchingEmployee = await storage.getEmployeeByEmail(userEmail, targetOrg.id);
+      if (matchingEmployee) {
+        // Link user to employee
+        await storage.updateUserEmployeeId(existingUser.id, matchingEmployee.id, targetOrg.id);
+        console.log(`✅ Linked existing user ${userEmail} to employee ${matchingEmployee.id}`);
+        return { ...existingUser, employeeId: matchingEmployee.id };
+      }
+    }
+    
     return existingUser;
   } else {
     // Check if this user corresponds to an existing employee in this organization

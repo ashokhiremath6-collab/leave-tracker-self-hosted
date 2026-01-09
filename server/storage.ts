@@ -45,6 +45,7 @@ export interface IStorage {
   createUser(user: InsertUser & { tenantId: string }): Promise<User>;
   updateUser(id: string, user: Partial<InsertUser>, tenantId: string): Promise<User | undefined>;
   updateUserRole(id: string, role: string, tenantId: string): Promise<User | undefined>;
+  updateUserEmployeeId(id: string, employeeId: string, tenantId: string): Promise<User | undefined>;
   updateLastLogin(id: string, tenantId: string): Promise<void>;
   
   // Employee methods (tenant-scoped)
@@ -234,6 +235,15 @@ export class MemStorage implements IStorage {
     if (!existing || existing.tenantId !== tenantId) return undefined;
     
     const updated = { ...existing, role };
+    this.users.set(id, updated);
+    return updated;
+  }
+
+  async updateUserEmployeeId(id: string, employeeId: string, tenantId: string): Promise<User | undefined> {
+    const existing = this.users.get(id);
+    if (!existing || existing.tenantId !== tenantId) return undefined;
+    
+    const updated = { ...existing, employeeId };
     this.users.set(id, updated);
     return updated;
   }
@@ -610,6 +620,11 @@ export class DatabaseStorage implements IStorage {
 
   async updateUserRole(id: string, role: string, tenantId: string): Promise<User | undefined> {
     const result = await db.update(users).set({ role }).where(and(eq(users.id, id), eq(users.tenantId, tenantId))).returning();
+    return result[0];
+  }
+
+  async updateUserEmployeeId(id: string, employeeId: string, tenantId: string): Promise<User | undefined> {
+    const result = await db.update(users).set({ employeeId }).where(and(eq(users.id, id), eq(users.tenantId, tenantId))).returning();
     return result[0];
   }
 

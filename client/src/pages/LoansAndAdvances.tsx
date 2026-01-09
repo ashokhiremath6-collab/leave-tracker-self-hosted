@@ -61,7 +61,7 @@ export default function LoansAndAdvances() {
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
 
   // Fetch logged-in user's employee profile (for non-admins)
-  const { data: myEmployee } = useQuery<Employee>({
+  const { data: myEmployee, isLoading: myEmployeeLoading } = useQuery<Employee>({
     queryKey: ["/api/me/employee"],
     enabled: !isAdmin,
   });
@@ -197,11 +197,20 @@ export default function LoansAndAdvances() {
     return 'text-gray-600';
   };
 
+  // For non-admins: wait for employee profile to load
+  if (!isAdmin && myEmployeeLoading) {
+    return (
+      <div className="flex justify-center items-center py-12">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
+      </div>
+    );
+  }
+
   // For non-admins without employee profile
   if (!isAdmin && !myEmployee) {
     return (
       <div className="text-center py-12">
-        <p className="text-gray-600">You need an employee profile to view your loans.</p>
+        <p className="text-gray-600">Your user account is not linked to an employee profile. Please ask an admin to link your account.</p>
       </div>
     );
   }
