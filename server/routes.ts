@@ -759,14 +759,46 @@ router.post('/api/loans/account', isAdmin, async (req, res) => {
 
 router.put('/api/loans/account/:employeeId', isAdmin, async (req, res) => {
   try {
-    const { monthlyDeduction } = req.body;
-    if (typeof monthlyDeduction !== 'number' || monthlyDeduction < 0) {
-      return res.status(400).json({ error: 'Invalid monthly deduction amount' });
+    const { monthlyDeduction, openingBalance, openingBalanceDate } = req.body;
+    const dbUser = req.dbUser as any;
+    const isSuperAdmin = dbUser?.role === 'super_admin';
+    
+    const updateData: any = {};
+    
+    // Monthly deduction can be updated by any admin
+    if (typeof monthlyDeduction === 'number' && monthlyDeduction >= 0) {
+      updateData.monthlyDeduction = monthlyDeduction;
+    }
+    
+    // Opening balance and date can only be updated by super admin
+    if (isSuperAdmin) {
+      if (typeof openingBalance === 'number' && openingBalance >= 0) {
+        updateData.openingBalance = openingBalance;
+        // Also update current balance to reflect the new opening balance
+        // This recalculates based on the opening balance
+        const existingAccount = await storage.getLoanAccount(req.params.employeeId, req.tenantId);
+        if (existingAccount) {
+          // Get transactions to recalculate balance
+          const transactions = await storage.getLoanTransactions(req.params.employeeId, req.tenantId);
+          // Filter out opening_balance transaction and sum remaining
+          const transactionSum = transactions
+            .filter(t => t.type !== 'opening_balance')
+            .reduce((sum, t) => sum + t.amount, 0);
+          updateData.currentBalance = openingBalance + transactionSum;
+        }
+      }
+      if (openingBalanceDate && typeof openingBalanceDate === 'string') {
+        updateData.openingBalanceDate = openingBalanceDate;
+      }
+    }
+    
+    if (Object.keys(updateData).length === 0) {
+      return res.status(400).json({ error: 'No valid update fields provided' });
     }
     
     const account = await storage.updateLoanAccount(
       req.params.employeeId,
-      { monthlyDeduction },
+      updateData,
       req.tenantId
     );
     
@@ -776,6 +808,7 @@ router.put('/api/loans/account/:employeeId', isAdmin, async (req, res) => {
     
     res.json(account);
   } catch (error) {
+    console.error('Error updating loan account:', error);
     res.status(500).json({ error: 'Failed to update loan account' });
   }
 });

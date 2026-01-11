@@ -52,6 +52,10 @@ export default function LoansAndAdvances() {
   });
   
   const [monthlyDeductionAmount, setMonthlyDeductionAmount] = useState("");
+  const [openingBalanceForm, setOpeningBalanceForm] = useState({
+    openingBalance: "",
+    openingBalanceDate: "",
+  });
 
   // Fetch all employees (for admin dropdown)
   const { data: employees = [], isLoading: employeesLoading } = useQuery<Employee[]>({
@@ -120,6 +124,23 @@ export default function LoansAndAdvances() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/loans/account/${activeEmployeeId}`] });
       setMonthlyDeductionAmount("");
+    },
+  });
+
+  // Update opening balance mutation (super admin only)
+  const updateOpeningBalance = useMutation({
+    mutationFn: (data: any) => apiRequest(`/api/loans/account/${activeEmployeeId}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/loans/account/${activeEmployeeId}`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/loans/transactions/${activeEmployeeId}`] });
+      setOpeningBalanceForm({ openingBalance: "", openingBalanceDate: "" });
+      alert("Opening balance updated successfully");
+    },
+    onError: (error: any) => {
+      alert(`Failed to update opening balance: ${error.message || 'Unknown error'}`);
     },
   });
 
@@ -196,6 +217,22 @@ export default function LoansAndAdvances() {
     updateMonthlyDeduction.mutate({
       monthlyDeduction: parseFloat(monthlyDeductionAmount),
     });
+  };
+
+  const handleUpdateOpeningBalance = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeEmployeeId || !openingBalanceForm.openingBalance) return;
+
+    const updateData: any = {
+      openingBalance: parseFloat(openingBalanceForm.openingBalance),
+    };
+
+    if (openingBalanceForm.openingBalanceDate) {
+      const [year, month, day] = openingBalanceForm.openingBalanceDate.split('-');
+      updateData.openingBalanceDate = `${day}/${month}/${year}`;
+    }
+
+    updateOpeningBalance.mutate(updateData);
   };
 
   const getTransactionTypeLabel = (type: string) => {
@@ -364,6 +401,57 @@ export default function LoansAndAdvances() {
               <div className="p-6">
                 {isAdmin && activeTab === 'account' && (
                   <div className="space-y-6">
+                    {/* Edit Opening Balance - Super Admin Only */}
+                    {user?.role === 'super_admin' && (
+                      <div className="border border-orange-200 bg-orange-50 rounded-lg p-4">
+                        <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                          <span className="text-orange-600">⚠️</span>
+                          Edit Opening Balance (Super Admin Only)
+                        </h3>
+                        <form onSubmit={handleUpdateOpeningBalance} className="space-y-4">
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                              <label htmlFor="editOpeningBalance" className="block text-sm font-medium text-gray-700 mb-1">
+                                New Opening Balance
+                              </label>
+                              <input
+                                id="editOpeningBalance"
+                                type="number"
+                                step="0.01"
+                                value={openingBalanceForm.openingBalance}
+                                onChange={(e) => setOpeningBalanceForm({ ...openingBalanceForm, openingBalance: e.target.value })}
+                                placeholder={`Current: ₹${loanAccount?.openingBalance.toFixed(2) || '0.00'}`}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                                data-testid="input-edit-opening-balance"
+                              />
+                            </div>
+                            <div>
+                              <label htmlFor="editOpeningBalanceDate" className="block text-sm font-medium text-gray-700 mb-1">
+                                New Opening Date (optional)
+                              </label>
+                              <input
+                                id="editOpeningBalanceDate"
+                                type="date"
+                                value={openingBalanceForm.openingBalanceDate}
+                                onChange={(e) => setOpeningBalanceForm({ ...openingBalanceForm, openingBalanceDate: e.target.value })}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                                data-testid="input-edit-opening-balance-date"
+                              />
+                              <p className="text-xs text-gray-500 mt-1">Current: {loanAccount?.openingBalanceDate || 'N/A'}</p>
+                            </div>
+                          </div>
+                          <button
+                            type="submit"
+                            disabled={updateOpeningBalance.isPending || !openingBalanceForm.openingBalance}
+                            className="px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                            data-testid="button-update-opening-balance"
+                          >
+                            {updateOpeningBalance.isPending ? 'Updating...' : 'Update Opening Balance'}
+                          </button>
+                        </form>
+                      </div>
+                    )}
+
                     {/* Update Monthly Deduction */}
                     <div>
                       <h3 className="text-lg font-semibold text-gray-900 mb-4">Update Monthly Deduction</h3>
