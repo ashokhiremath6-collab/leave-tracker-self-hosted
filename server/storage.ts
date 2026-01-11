@@ -1035,52 +1035,120 @@ export class DatabaseStorage implements IStorage {
       .where(eq(loanAccounts.tenantId, tenantId));
   }
 
-  // Process monthly deductions for all loan accounts in a tenant
+  // Helper: Get all months between opening date and now that need deductions
+  private getMissingDeductionMonths(openingDateStr: string, existingTransactions: LoanTransaction[]): { month: number; year: number; dateStr: string; monthYear: string }[] {
+    // Parse opening date (format: DD/MM/YYYY or DD-MMM-YYYY)
+    let openingDate: Date;
+    if (openingDateStr.includes('-')) {
+      // DD-MMM-YYYY format
+      const parts = openingDateStr.split('-');
+      const monthNames: Record<string, number> = {
+        'Jan': 0, 'Feb': 1, 'Mar': 2, 'Apr': 3, 'May': 4, 'Jun': 5,
+        'Jul': 6, 'Aug': 7, 'Sep': 8, 'Oct': 9, 'Nov': 10, 'Dec': 11
+      };
+      openingDate = new Date(parseInt(parts[2]), monthNames[parts[1]] || 0, parseInt(parts[0]));
+    } else {
+      // DD/MM/YYYY format
+      const parts = openingDateStr.split('/');
+      openingDate = new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
+    }
+    
+    const now = new Date();
+    const missingMonths: { month: number; year: number; dateStr: string; monthYear: string }[] = [];
+    
+    // Get set of already processed months
+    const processedMonths = new Set<string>();
+    for (const txn of existingTransactions) {
+      if (txn.type === 'monthly_deduction' && txn.description) {
+        // Extract MM/YYYY from description "Monthly deduction for MM/YYYY"
+        const match = txn.description.match(/(\d{2})\/(\d{4})/);
+        if (match) {
+          processedMonths.add(`${match[1]}/${match[2]}`);
+        }
+      }
+    }
+    
+    // Start from the month AFTER the opening date (first full month)
+    let currentMonth = openingDate.getMonth();
+    let currentYear = openingDate.getFullYear();
+    
+    // Move to next month after opening
+    currentMonth++;
+    if (currentMonth > 11) {
+      currentMonth = 0;
+      currentYear++;
+    }
+    
+    // Iterate through all months up to and including current month
+    while (currentYear < now.getFullYear() || 
+           (currentYear === now.getFullYear() && currentMonth <= now.getMonth())) {
+      const monthYear = `${String(currentMonth + 1).padStart(2, '0')}/${currentYear}`;
+      
+      if (!processedMonths.has(monthYear)) {
+        missingMonths.push({
+          month: currentMonth,
+          year: currentYear,
+          dateStr: `01/${String(currentMonth + 1).padStart(2, '0')}/${currentYear}`,
+          monthYear
+        });
+      }
+      
+      // Move to next month
+      currentMonth++;
+      if (currentMonth > 11) {
+        currentMonth = 0;
+        currentYear++;
+      }
+    }
+    
+    return missingMonths;
+  }
+
+  // Process monthly deductions for all loan accounts in a tenant (includes catch-up for missed months)
   async processMonthlyDeductions(tenantId: string): Promise<{ processed: number; errors: string[] }> {
     const accounts = await this.getAllLoanAccounts(tenantId);
     let processed = 0;
     const errors: string[] = [];
     
-    const now = new Date();
-    const monthYear = `${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
-    const dateStr = `01/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
-    
     for (const account of accounts) {
-      // Skip accounts with no monthly deduction or zero balance
+      // Skip accounts with no monthly deduction
       if (!account.monthlyDeduction || account.monthlyDeduction <= 0) {
         continue;
       }
       
+      // Skip accounts with zero or negative balance
       if (account.currentBalance <= 0) {
         continue;
       }
       
       try {
-        // Check if deduction already processed this month
+        // Get existing transactions and find all missing months
         const existingTransactions = await this.getLoanTransactions(account.employeeId, tenantId);
-        const alreadyProcessed = existingTransactions.some(txn => 
-          txn.type === 'monthly_deduction' && 
-          txn.description?.includes(monthYear)
-        );
+        const missingMonths = this.getMissingDeductionMonths(account.openingBalanceDate, existingTransactions);
         
-        if (alreadyProcessed) {
-          continue;
+        // Apply deductions for all missing months (in chronological order)
+        for (const monthInfo of missingMonths) {
+          // Re-fetch current balance before each deduction
+          const currentAccount = await this.getLoanAccount(account.employeeId, tenantId);
+          if (!currentAccount || currentAccount.currentBalance <= 0) {
+            break; // Stop if balance is depleted
+          }
+          
+          // Calculate deduction amount (don't deduct more than the remaining balance)
+          const deductionAmount = Math.min(account.monthlyDeduction, currentAccount.currentBalance);
+          
+          // Create the deduction transaction (negative amount to reduce balance)
+          await this.createLoanTransaction({
+            employeeId: account.employeeId,
+            tenantId: tenantId,
+            date: monthInfo.dateStr,
+            type: 'monthly_deduction',
+            amount: -deductionAmount,
+            description: `Monthly deduction for ${monthInfo.monthYear}`,
+          });
+          
+          processed++;
         }
-        
-        // Calculate deduction amount (don't deduct more than the balance)
-        const deductionAmount = Math.min(account.monthlyDeduction, account.currentBalance);
-        
-        // Create the deduction transaction (negative amount to reduce balance)
-        await this.createLoanTransaction({
-          employeeId: account.employeeId,
-          tenantId: tenantId,
-          date: dateStr,
-          type: 'monthly_deduction',
-          amount: -deductionAmount,
-          description: `Monthly deduction for ${monthYear}`,
-        });
-        
-        processed++;
       } catch (error) {
         errors.push(`Error processing deduction for employee ${account.employeeId}: ${error}`);
       }
