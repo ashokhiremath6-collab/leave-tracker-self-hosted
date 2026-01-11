@@ -41,6 +41,20 @@ async function startServer() {
       console.error('❌ Failed to initialize default organization:', error);
     }
     
+    // Process any pending monthly deductions on startup
+    try {
+      const orgs = await storage.getAllOrganizations();
+      for (const org of orgs) {
+        const result = await storage.processMonthlyDeductions(org.id);
+        if (result.processed > 0) {
+          log(`📊 Processed ${result.processed} monthly deductions for ${org.name}`);
+        }
+      }
+      log('✅ Monthly deduction check completed');
+    } catch (error) {
+      console.error('❌ Failed to process monthly deductions:', error);
+    }
+    
     if (isProduction) {
       // In production, serve static files
       log('🏗️ Setting up production server with static files');
