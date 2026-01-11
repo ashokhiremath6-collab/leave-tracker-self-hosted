@@ -1034,6 +1034,65 @@ export class DatabaseStorage implements IStorage {
       .from(loanAccounts)
       .where(eq(loanAccounts.tenantId, tenantId));
   }
+
+  // Process monthly deductions for all loan accounts in a tenant
+  async processMonthlyDeductions(tenantId: string): Promise<{ processed: number; errors: string[] }> {
+    const accounts = await this.getAllLoanAccounts(tenantId);
+    let processed = 0;
+    const errors: string[] = [];
+    
+    const now = new Date();
+    const monthYear = `${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
+    const dateStr = `01/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
+    
+    for (const account of accounts) {
+      // Skip accounts with no monthly deduction or zero balance
+      if (!account.monthlyDeduction || account.monthlyDeduction <= 0) {
+        continue;
+      }
+      
+      if (account.currentBalance <= 0) {
+        continue;
+      }
+      
+      try {
+        // Check if deduction already processed this month
+        const existingTransactions = await this.getLoanTransactions(account.employeeId, tenantId);
+        const alreadyProcessed = existingTransactions.some(txn => 
+          txn.type === 'monthly_deduction' && 
+          txn.description?.includes(monthYear)
+        );
+        
+        if (alreadyProcessed) {
+          continue;
+        }
+        
+        // Calculate deduction amount (don't deduct more than the balance)
+        const deductionAmount = Math.min(account.monthlyDeduction, account.currentBalance);
+        
+        // Create the deduction transaction (negative amount to reduce balance)
+        await this.createLoanTransaction({
+          employeeId: account.employeeId,
+          tenantId: tenantId,
+          date: dateStr,
+          type: 'monthly_deduction',
+          amount: -deductionAmount,
+          description: `Monthly deduction for ${monthYear}`,
+        });
+        
+        processed++;
+      } catch (error) {
+        errors.push(`Error processing deduction for employee ${account.employeeId}: ${error}`);
+      }
+    }
+    
+    return { processed, errors };
+  }
+
+  // Get all loan accounts across all tenants (for system-wide monthly processing)
+  async getAllLoanAccountsAllTenants(): Promise<LoanAccount[]> {
+    return await db.select().from(loanAccounts);
+  }
 }
 
 // Use database storage for production data persistence

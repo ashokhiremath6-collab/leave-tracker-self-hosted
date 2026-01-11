@@ -823,4 +823,20 @@ router.post('/api/loans/transaction', isAdmin, async (req, res) => {
   }
 });
 
+// Process monthly deductions for all loan accounts - Admin/Super Admin only
+router.post('/api/loans/process-monthly-deductions', isSuperAdmin, async (req, res) => {
+  try {
+    const result = await storage.processMonthlyDeductions(req.tenantId);
+    res.json({
+      success: true,
+      message: `Processed ${result.processed} monthly deductions`,
+      processed: result.processed,
+      errors: result.errors
+    });
+  } catch (error) {
+    console.error('Error processing monthly deductions:', error);
+    res.status(500).json({ error: 'Failed to process monthly deductions' });
+  }
+});
+
 export default router;

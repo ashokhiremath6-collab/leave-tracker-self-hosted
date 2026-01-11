@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "../lib/queryClient";
 import { useAuth } from "../hooks/useAuth";
-import { Users, DollarSign, Plus, Minus, Calendar, Receipt } from "lucide-react";
+import { Users, DollarSign, Plus, Minus, Calendar, Receipt, RefreshCw } from "lucide-react";
 
 interface Employee {
   id: string;
@@ -123,6 +123,25 @@ export default function LoansAndAdvances() {
     },
   });
 
+  // Process monthly deductions mutation (super admin only)
+  const processDeductions = useMutation({
+    mutationFn: () => apiRequest("/api/loans/process-monthly-deductions", {
+      method: "POST",
+    }),
+    onSuccess: (data: any) => {
+      // Invalidate all loan-related queries
+      queryClient.invalidateQueries({ queryKey: ["/api/loans"] });
+      if (activeEmployeeId) {
+        queryClient.invalidateQueries({ queryKey: [`/api/loans/account/${activeEmployeeId}`] });
+        queryClient.invalidateQueries({ queryKey: [`/api/loans/transactions/${activeEmployeeId}`] });
+      }
+      alert(`Monthly deductions processed: ${data.processed} accounts updated`);
+    },
+    onError: (error: any) => {
+      alert(`Failed to process deductions: ${error.message || 'Unknown error'}`);
+    },
+  });
+
   const handleCreateAccount = (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeEmployeeId) return;
@@ -225,29 +244,50 @@ export default function LoansAndAdvances() {
 
   return (
     <div className="space-y-6">
-      {/* Employee Selector - Only for Admins */}
+      {/* Employee Selector and Actions - Only for Admins */}
       {isAdmin && (
         <div className="bg-white shadow rounded-lg p-6">
-          <label htmlFor="employeeSelect" className="block text-sm font-medium text-gray-700 mb-2">
-            <div className="flex items-center gap-2">
-              <Users className="h-4 w-4" />
-              <span>Select Employee</span>
+          <div className="flex flex-col md:flex-row md:items-end gap-4">
+            <div className="flex-1">
+              <label htmlFor="employeeSelect" className="block text-sm font-medium text-gray-700 mb-2">
+                <div className="flex items-center gap-2">
+                  <Users className="h-4 w-4" />
+                  <span>Select Employee</span>
+                </div>
+              </label>
+              <select
+                id="employeeSelect"
+                value={selectedEmployeeId}
+                onChange={(e) => setSelectedEmployeeId(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                data-testid="select-employee"
+              >
+                <option value="">Select an employee...</option>
+                {employees.map((emp) => (
+                  <option key={emp.id} value={emp.id}>
+                    {emp.name}
+                  </option>
+                ))}
+              </select>
             </div>
-          </label>
-          <select
-            id="employeeSelect"
-            value={selectedEmployeeId}
-            onChange={(e) => setSelectedEmployeeId(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-            data-testid="select-employee"
-          >
-            <option value="">Select an employee...</option>
-            {employees.map((emp) => (
-              <option key={emp.id} value={emp.id}>
-                {emp.name}
-              </option>
-            ))}
-          </select>
+            
+            {/* Process Monthly Deductions Button - Super Admin Only */}
+            {user?.role === 'super_admin' && (
+              <button
+                onClick={() => {
+                  if (confirm('This will process monthly deductions for ALL employees with loan accounts. Continue?')) {
+                    processDeductions.mutate();
+                  }
+                }}
+                disabled={processDeductions.isPending}
+                className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                data-testid="button-process-deductions"
+              >
+                <RefreshCw className={`h-4 w-4 ${processDeductions.isPending ? 'animate-spin' : ''}`} />
+                {processDeductions.isPending ? 'Processing...' : 'Run Monthly Deductions'}
+              </button>
+            )}
+          </div>
         </div>
       )}
 
