@@ -207,17 +207,41 @@ function AdminNavigation() {
 
 function EmployeeNavigation() {
   const { logout, user } = useAuth();
+  const { tenantPath } = useTenant();
+  const [location] = useLocation();
   
   return (
     <nav className="bg-white shadow-sm border-b relative" role="navigation" aria-label="Primary">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between h-16">
-          <div className="flex items-center space-x-8">
+          <div className="flex items-center space-x-6">
             <h1 className="text-xl font-semibold text-gray-900">Leave Tracker</h1>
-            <span className="text-sm text-gray-600">Welcome, {user?.name}</span>
+            <div className="flex items-center space-x-4">
+              <Link
+                href={tenantPath("/")}
+                className={`px-3 py-2 rounded-md text-sm font-medium ${
+                  !location.includes('/loans')
+                    ? 'text-indigo-600 bg-indigo-50'
+                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
+                }`}
+              >
+                My Dashboard
+              </Link>
+              <Link
+                href={tenantPath("/loans")}
+                className={`px-3 py-2 rounded-md text-sm font-medium ${
+                  location.includes('/loans')
+                    ? 'text-indigo-600 bg-indigo-50'
+                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
+                }`}
+              >
+                Loans & Advances
+              </Link>
+            </div>
           </div>
           
           <div className="flex items-center space-x-4">
+            <span className="text-sm text-gray-600">Welcome, {user?.name}</span>
             <button
               onClick={logout}
               className="text-gray-500 hover:text-gray-700 px-3 py-2 rounded-md text-sm font-medium"
@@ -259,7 +283,13 @@ function EmployeeApp() {
     <div className="min-h-screen bg-gray-50">
       <EmployeeNavigation />
       <main className="max-w-6xl mx-auto py-6 sm:px-6 lg:px-8">
-        <EmployeeDashboard />
+        <Switch>
+          <Route path="/t/:slug/" component={EmployeeDashboard} />
+          <Route path="/t/:slug/loans" component={LoansAndAdvances} />
+          <Route>
+            <EmployeeDashboard />
+          </Route>
+        </Switch>
       </main>
     </div>
   );
