@@ -129,17 +129,22 @@ export default function LoansAndAdvances() {
 
   // Update opening balance mutation (super admin only)
   const updateOpeningBalance = useMutation({
-    mutationFn: (data: any) => apiRequest(`/api/loans/account/${activeEmployeeId}`, {
-      method: "PUT",
-      body: JSON.stringify(data),
-    }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [`/api/loans/account/${activeEmployeeId}`] });
-      queryClient.invalidateQueries({ queryKey: [`/api/loans/transactions/${activeEmployeeId}`] });
+    mutationFn: (data: { openingBalance: number; openingBalanceDate?: string; employeeId: string }) => {
+      console.log('[DEBUG] Mutation sending to:', `/api/loans/account/${data.employeeId}`, 'with data:', data);
+      return apiRequest(`/api/loans/account/${data.employeeId}`, {
+        method: "PUT",
+        body: JSON.stringify({ openingBalance: data.openingBalance, openingBalanceDate: data.openingBalanceDate }),
+      });
+    },
+    onSuccess: (_, variables) => {
+      console.log('[DEBUG] Mutation succeeded for employee:', variables.employeeId);
+      queryClient.invalidateQueries({ queryKey: [`/api/loans/account/${variables.employeeId}`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/loans/transactions/${variables.employeeId}`] });
       setOpeningBalanceForm({ openingBalance: "", openingBalanceDate: "" });
       alert("Opening balance updated successfully");
     },
     onError: (error: any) => {
+      console.error('[DEBUG] Mutation failed:', error);
       alert(`Failed to update opening balance: ${error.message || 'Unknown error'}`);
     },
   });
@@ -221,10 +226,20 @@ export default function LoansAndAdvances() {
 
   const handleUpdateOpeningBalance = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeEmployeeId || !openingBalanceForm.openingBalance) return;
+    console.log('[DEBUG] handleUpdateOpeningBalance called', { activeEmployeeId, openingBalanceForm });
+    
+    if (!activeEmployeeId) {
+      alert('Please select an employee first');
+      return;
+    }
+    if (!openingBalanceForm.openingBalance) {
+      alert('Please enter a new opening balance');
+      return;
+    }
 
-    const updateData: any = {
+    const updateData: { openingBalance: number; openingBalanceDate?: string; employeeId: string } = {
       openingBalance: parseFloat(openingBalanceForm.openingBalance),
+      employeeId: activeEmployeeId,
     };
 
     if (openingBalanceForm.openingBalanceDate) {
@@ -232,6 +247,7 @@ export default function LoansAndAdvances() {
       updateData.openingBalanceDate = `${day}/${month}/${year}`;
     }
 
+    console.log('[DEBUG] Calling updateOpeningBalance mutation with:', updateData, 'for employee:', activeEmployeeId);
     updateOpeningBalance.mutate(updateData);
   };
 
