@@ -437,13 +437,15 @@ export default function LoansAndAdvances() {
                                 id="editOpeningBalance"
                                 type="text"
                                 inputMode="decimal"
+                                autoComplete="off"
                                 value={openingBalanceForm.openingBalance}
                                 onChange={(e) => {
                                   console.log('[DEBUG] Opening balance input changed:', e.target.value);
                                   setOpeningBalanceForm({ ...openingBalanceForm, openingBalance: e.target.value });
                                 }}
                                 placeholder={`Current: ₹${loanAccount?.openingBalance.toFixed(2) || '0.00'}`}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent bg-white"
+                                style={{ pointerEvents: 'auto', opacity: 1 }}
                                 data-testid="input-edit-opening-balance"
                               />
                             </div>
