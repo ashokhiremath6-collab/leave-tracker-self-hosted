@@ -432,10 +432,13 @@ export default function LoansAndAdvances() {
                               </label>
                               <input
                                 id="editOpeningBalance"
-                                type="number"
-                                step="0.01"
+                                type="text"
+                                inputMode="decimal"
                                 value={openingBalanceForm.openingBalance}
-                                onChange={(e) => setOpeningBalanceForm({ ...openingBalanceForm, openingBalance: e.target.value })}
+                                onChange={(e) => {
+                                  console.log('[DEBUG] Opening balance input changed:', e.target.value);
+                                  setOpeningBalanceForm({ ...openingBalanceForm, openingBalance: e.target.value });
+                                }}
                                 placeholder={`Current: ₹${loanAccount?.openingBalance.toFixed(2) || '0.00'}`}
                                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent"
                                 data-testid="input-edit-opening-balance"
@@ -459,6 +462,7 @@ export default function LoansAndAdvances() {
                           <button
                             type="submit"
                             disabled={updateOpeningBalance.isPending || !openingBalanceForm.openingBalance}
+                            onClick={() => console.log('[DEBUG] Button clicked! Form state:', openingBalanceForm, 'Active employee:', activeEmployeeId)}
                             className="px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
                             data-testid="button-update-opening-balance"
                           >
