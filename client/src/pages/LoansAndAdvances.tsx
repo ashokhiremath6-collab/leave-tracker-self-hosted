@@ -425,6 +425,9 @@ export default function LoansAndAdvances() {
                           Edit Opening Balance (Super Admin Only)
                         </h3>
                         <form onSubmit={handleUpdateOpeningBalance} className="space-y-4">
+                          <p className="text-xs text-gray-500 bg-gray-100 p-2 rounded">
+                            Debug: Input value="{openingBalanceForm.openingBalance}" | Employee ID={activeEmployeeId || 'NONE'} | Button disabled={(!openingBalanceForm.openingBalance).toString()}
+                          </p>
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
                               <label htmlFor="editOpeningBalance" className="block text-sm font-medium text-gray-700 mb-1">
