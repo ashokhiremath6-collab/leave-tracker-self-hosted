@@ -136,6 +136,24 @@ export const loanTransactions = pgTable("loan_transactions", {
   index("idx_loan_transactions_type").on(table.type),
 ]);
 
+// Late attendance records table with tenant isolation
+export const lateAttendance = pgTable("late_attendance", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => organizations.id),
+  employeeId: varchar("employee_id").notNull().references(() => employees.id),
+  date: varchar("date").notNull(), // DD/MM/YYYY format
+  scheduledTime: varchar("scheduled_time").notNull(), // HH:MM format (24-hour) - when they should arrive
+  actualTime: varchar("actual_time").notNull(), // HH:MM format (24-hour) - when they actually arrived
+  lateMinutes: integer("late_minutes").notNull(), // Calculated difference in minutes
+  reason: varchar("reason"), // Optional reason for being late
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("idx_late_attendance_tenant_id").on(table.tenantId),
+  index("idx_late_attendance_employee_id").on(table.employeeId),
+  index("idx_late_attendance_tenant_employee").on(table.tenantId, table.employeeId),
+  index("idx_late_attendance_date").on(table.date),
+]);
+
 // Validation schemas
 export const insertOrganizationSchema = createInsertSchema(organizations).omit({
   id: true,
@@ -238,6 +256,19 @@ export const insertLoanTransactionSchema = createInsertSchema(loanTransactions).
   salaryPaid: z.number().positive().optional(),
 });
 
+export const insertLateAttendanceSchema = createInsertSchema(lateAttendance).omit({
+  id: true,
+  tenantId: true, // Will be injected by middleware
+  lateMinutes: true, // Will be calculated
+  createdAt: true,
+}).extend({
+  employeeId: z.string().min(1, "Employee is required"),
+  date: z.string().regex(/^\d{2}\/\d{2}\/\d{4}$/, "Date must be in DD/MM/YYYY format"),
+  scheduledTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Time must be in HH:MM format (24-hour)"),
+  actualTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Time must be in HH:MM format (24-hour)"),
+  reason: z.string().optional(),
+});
+
 // Types
 export type Organization = typeof organizations.$inferSelect;
 export type User = typeof users.$inferSelect;
@@ -246,6 +277,7 @@ export type LeaveRequest = typeof leaveRequests.$inferSelect;
 export type OvertimeEntry = typeof overtimeEntries.$inferSelect;
 export type LoanAccount = typeof loanAccounts.$inferSelect;
 export type LoanTransaction = typeof loanTransactions.$inferSelect;
+export type LateAttendance = typeof lateAttendance.$inferSelect;
 export type InsertOrganization = z.infer<typeof insertOrganizationSchema>;
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type InsertEmployee = z.infer<typeof insertEmployeeSchema>;
@@ -253,6 +285,7 @@ export type InsertLeaveRequest = z.infer<typeof insertLeaveRequestSchema>;
 export type InsertOvertimeEntry = z.infer<typeof insertOvertimeEntrySchema>;
 export type InsertLoanAccount = z.infer<typeof insertLoanAccountSchema>;
 export type InsertLoanTransaction = z.infer<typeof insertLoanTransactionSchema>;
+export type InsertLateAttendance = z.infer<typeof insertLateAttendanceSchema>;
 
 // API Response types
 export type LeaveBalance = {
@@ -281,6 +314,7 @@ export const organizationsRelations = relations(organizations, ({ many }) => ({
   overtimeEntries: many(overtimeEntries),
   loanAccounts: many(loanAccounts),
   loanTransactions: many(loanTransactions),
+  lateAttendance: many(lateAttendance),
 }));
 
 export const usersRelations = relations(users, ({ one }) => ({
@@ -310,6 +344,7 @@ export const employeesRelations = relations(employees, ({ one, many }) => ({
     references: [loanAccounts.employeeId],
   }),
   loanTransactions: many(loanTransactions),
+  lateAttendance: many(lateAttendance),
 }));
 
 export const leaveRequestsRelations = relations(leaveRequests, ({ one }) => ({
@@ -358,5 +393,16 @@ export const loanTransactionsRelations = relations(loanTransactions, ({ one }) =
   account: one(loanAccounts, {
     fields: [loanTransactions.employeeId, loanTransactions.tenantId],
     references: [loanAccounts.employeeId, loanAccounts.tenantId],
+  }),
+}));
+
+export const lateAttendanceRelations = relations(lateAttendance, ({ one }) => ({
+  organization: one(organizations, {
+    fields: [lateAttendance.tenantId],
+    references: [organizations.id],
+  }),
+  employee: one(employees, {
+    fields: [lateAttendance.employeeId],
+    references: [employees.id],
   }),
 }));
