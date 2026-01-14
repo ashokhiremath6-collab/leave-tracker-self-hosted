@@ -35,6 +35,7 @@ Preferred communication style: Simple, everyday language.
 - **Overtime Entries Table**: Tracks overtime work hours with automatic calculation of overtime pay including Rs 200 dinner allowance
 - **Loan Accounts Table**: Stores loan/advance account information including opening balance, monthly deduction settings, and current balance
 - **Loan Transactions Table**: Tracks all loan/advance transactions (loans, advances, deductions, salary payments) with running balance
+- **Late Attendance Table**: Tracks employee late arrivals with scheduled vs actual arrival times and automatic late minutes calculation
 
 **Data Validation**: Shared schema definitions between frontend and backend using Zod for consistent validation rules
 
@@ -69,6 +70,13 @@ Preferred communication style: Simple, everyday language.
 - User management interface for super admins to change user roles between admin and employee
 - Replit OAuth authentication with automatic user creation and tenant assignment
 - Super admin privileges based on email whitelist (ashokhiremath6@gmail.com)
+
+**Late Attendance Tracking**:
+- Record employee late arrivals with scheduled and actual arrival times
+- Automatic calculation of late minutes
+- Monthly statistics showing late instances, total late minutes, and average lateness
+- Optional reason field for explaining late arrivals
+- Admin-only creation and deletion, employees can view their own records
 
 ## External Dependencies
 
