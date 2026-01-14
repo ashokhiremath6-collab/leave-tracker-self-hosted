@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { storage } from './storage';
-import { insertEmployeeSchema, insertLeaveRequestSchema, insertOvertimeEntrySchema, insertOrganizationSchema, insertLoanAccountSchema, insertLoanTransactionSchema, User } from '@shared/schema';
+import { insertEmployeeSchema, insertLeaveRequestSchema, insertOvertimeEntrySchema, insertOrganizationSchema, insertLoanAccountSchema, insertLoanTransactionSchema, insertLateAttendanceSchema, User } from '@shared/schema';
 import { tenantMiddleware, authMiddleware } from './middleware';
 import { isAuthenticated, isAdmin, isSuperAdmin } from './replitAuth';
 
@@ -539,6 +539,60 @@ router.get('/api/overtime/monthly-summary', async (req, res) => {
     res.json(summary);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch overtime summary' });
+  }
+});
+
+// Late attendance routes
+router.get('/api/late-attendance', authMiddleware, async (req: any, res) => {
+  try {
+    const dbUser = req.dbUser as any;
+    const reqEmployee = (req as any).employee;
+    const isAdminUser = dbUser?.role === 'admin' || dbUser?.role === 'super_admin';
+    const { employeeId } = req.query;
+    
+    if (isAdminUser) {
+      const records = await storage.getLateAttendanceRecords(
+        req.tenantId,
+        employeeId ? String(employeeId) : undefined
+      );
+      return res.json(records);
+    } else {
+      // Non-admin users can only see their own late attendance records
+      const employeeIdToUse = dbUser?.employeeId || reqEmployee?.id;
+      if (!employeeIdToUse) {
+        return res.json([]);
+      }
+      const records = await storage.getLateAttendanceRecords(req.tenantId, employeeIdToUse);
+      return res.json(records);
+    }
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch late attendance records' });
+  }
+});
+
+router.post('/api/late-attendance', isAdmin, async (req, res) => {
+  try {
+    const validatedData = insertLateAttendanceSchema.parse(req.body);
+    const record = await storage.createLateAttendance({
+      ...validatedData,
+      tenantId: req.tenantId,
+    });
+    res.status(201).json(record);
+  } catch (error) {
+    console.error('Error creating late attendance record:', error);
+    res.status(400).json({ error: 'Invalid late attendance data' });
+  }
+});
+
+router.delete('/api/late-attendance/:id', isAdmin, async (req, res) => {
+  try {
+    const deleted = await storage.deleteLateAttendance(req.params.id, req.tenantId);
+    if (!deleted) {
+      return res.status(404).json({ error: 'Late attendance record not found' });
+    }
+    res.status(204).send();
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to delete late attendance record' });
   }
 });
 
