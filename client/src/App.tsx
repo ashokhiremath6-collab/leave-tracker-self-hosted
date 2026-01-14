@@ -18,6 +18,7 @@ import UserManagement from "./pages/UserManagement";
 import OrganizationManagement from "./pages/OrganizationManagement";
 import Overtime from "./pages/Overtime";
 import LoansAndAdvances from "./pages/LoansAndAdvances";
+import LateAttendance from "./pages/LateAttendance";
 
 function Landing() {
   const { login } = useAuth();
@@ -71,6 +72,9 @@ function AdminNavigation() {
               )}
               <Link href={tenantPath("/loans")} className="text-gray-600 hover:text-gray-900 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap" data-testid="nav-loans">
                 Loans
+              </Link>
+              <Link href={tenantPath("/late-attendance")} className="text-gray-600 hover:text-gray-900 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap" data-testid="nav-late-attendance">
+                Late Attendance
               </Link>
               {isSuperAdmin && (
                 <Link href={tenantPath("/user-management")} className="text-gray-600 hover:text-gray-900 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap" data-testid="nav-user-management">
@@ -162,6 +166,15 @@ function AdminNavigation() {
               role="menuitem"
             >
               Loans & Advances
+            </Link>
+            <Link 
+              href={tenantPath("/late-attendance")} 
+              className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
+              data-testid="mobile-nav-late-attendance"
+              onClick={closeMobileMenu}
+              role="menuitem"
+            >
+              Late Attendance
             </Link>
             {isSuperAdmin && (
               <Link 
@@ -270,6 +283,7 @@ function AdminApp() {
           <Route path="/t/:slug/leave-status" component={LeaveStatus} />
           <Route path="/t/:slug/overtime" component={Overtime} />
           <Route path="/t/:slug/loans" component={LoansAndAdvances} />
+          <Route path="/t/:slug/late-attendance" component={LateAttendance} />
           <Route path="/t/:slug/user-management" component={UserManagement} />
           <Route path="/t/:slug/organization-management" component={OrganizationManagement} />
         </Switch>
