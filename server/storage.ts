@@ -7,6 +7,7 @@ import {
   overtimeEntries,
   loanAccounts,
   loanTransactions,
+  lateAttendance,
   type Organization,
   type User,
   type Employee,
@@ -14,6 +15,7 @@ import {
   type OvertimeEntry,
   type LoanAccount,
   type LoanTransaction,
+  type LateAttendance,
   type InsertOrganization,
   type InsertUser,
   type InsertEmployee,
@@ -21,6 +23,7 @@ import {
   type InsertOvertimeEntry,
   type InsertLoanAccount,
   type InsertLoanTransaction,
+  type InsertLateAttendance,
   type OvertimeMonthlySummary
 } from "@shared/schema";
 import { db } from "./db";
@@ -99,6 +102,12 @@ export interface IStorage {
   getLoanTransactions(employeeId: string, tenantId: string): Promise<LoanTransaction[]>;
   createLoanTransaction(transaction: InsertLoanTransaction & { tenantId: string }): Promise<LoanTransaction>;
   getAllLoanAccounts(tenantId: string): Promise<LoanAccount[]>;
+  
+  // Late attendance methods (tenant-scoped)
+  getLateAttendanceRecords(tenantId: string, employeeId?: string): Promise<LateAttendance[]>;
+  getLateAttendanceRecord(id: string, tenantId: string): Promise<LateAttendance | undefined>;
+  createLateAttendance(record: InsertLateAttendance & { tenantId: string }): Promise<LateAttendance>;
+  deleteLateAttendance(id: string, tenantId: string): Promise<boolean>;
 }
 
 // In-memory storage implementation for development
@@ -534,6 +543,22 @@ export class MemStorage implements IStorage {
 
   async getAllLoanAccounts(tenantId: string): Promise<LoanAccount[]> {
     return [];
+  }
+  
+  async getLateAttendanceRecords(tenantId: string, employeeId?: string): Promise<LateAttendance[]> {
+    return [];
+  }
+  
+  async getLateAttendanceRecord(id: string, tenantId: string): Promise<LateAttendance | undefined> {
+    return undefined;
+  }
+  
+  async createLateAttendance(record: InsertLateAttendance & { tenantId: string }): Promise<LateAttendance> {
+    throw new Error("Late attendance not supported in memory storage");
+  }
+  
+  async deleteLateAttendance(id: string, tenantId: string): Promise<boolean> {
+    return false;
   }
 }
 
@@ -1033,6 +1058,50 @@ export class DatabaseStorage implements IStorage {
     return await db.select()
       .from(loanAccounts)
       .where(eq(loanAccounts.tenantId, tenantId));
+  }
+
+  // Late attendance methods
+  async getLateAttendanceRecords(tenantId: string, employeeId?: string): Promise<LateAttendance[]> {
+    if (employeeId) {
+      return await db.select()
+        .from(lateAttendance)
+        .where(and(eq(lateAttendance.tenantId, tenantId), eq(lateAttendance.employeeId, employeeId)))
+        .orderBy(lateAttendance.createdAt);
+    }
+    return await db.select()
+      .from(lateAttendance)
+      .where(eq(lateAttendance.tenantId, tenantId))
+      .orderBy(lateAttendance.createdAt);
+  }
+
+  async getLateAttendanceRecord(id: string, tenantId: string): Promise<LateAttendance | undefined> {
+    const result = await db.select()
+      .from(lateAttendance)
+      .where(and(eq(lateAttendance.id, id), eq(lateAttendance.tenantId, tenantId)))
+      .limit(1);
+    return result[0];
+  }
+
+  async createLateAttendance(record: InsertLateAttendance & { tenantId: string }): Promise<LateAttendance> {
+    // Calculate late minutes from scheduled and actual time
+    const [schedHour, schedMin] = record.scheduledTime.split(':').map(Number);
+    const [actualHour, actualMin] = record.actualTime.split(':').map(Number);
+    const scheduledMinutes = schedHour * 60 + schedMin;
+    const actualMinutes = actualHour * 60 + actualMin;
+    const lateMinutes = Math.max(0, actualMinutes - scheduledMinutes);
+
+    const result = await db.insert(lateAttendance).values({
+      ...record,
+      lateMinutes,
+    }).returning();
+    return result[0];
+  }
+
+  async deleteLateAttendance(id: string, tenantId: string): Promise<boolean> {
+    const result = await db.delete(lateAttendance)
+      .where(and(eq(lateAttendance.id, id), eq(lateAttendance.tenantId, tenantId)))
+      .returning();
+    return result.length > 0;
   }
 
   // Helper: Get all months between opening date and now that need deductions
