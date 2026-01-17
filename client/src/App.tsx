@@ -243,12 +243,22 @@ function EmployeeNavigation() {
               <Link
                 href={tenantPath("/loans")}
                 className={`px-3 py-2 rounded-md text-sm font-medium ${
-                  location.includes('/loans')
+                  location.includes('/loans') && !location.includes('/late')
                     ? 'text-indigo-600 bg-indigo-50'
                     : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
                 }`}
               >
                 Loans & Advances
+              </Link>
+              <Link
+                href={tenantPath("/late-attendance")}
+                className={`px-3 py-2 rounded-md text-sm font-medium ${
+                  location.includes('/late-attendance')
+                    ? 'text-indigo-600 bg-indigo-50'
+                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
+                }`}
+              >
+                Late Attendance
               </Link>
             </div>
           </div>
@@ -300,6 +310,7 @@ function EmployeeApp() {
         <Switch>
           <Route path="/t/:slug/" component={EmployeeDashboard} />
           <Route path="/t/:slug/loans" component={LoansAndAdvances} />
+          <Route path="/t/:slug/late-attendance" component={LateAttendance} />
           <Route>
             <EmployeeDashboard />
           </Route>
