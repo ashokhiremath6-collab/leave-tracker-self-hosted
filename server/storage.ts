@@ -1,4 +1,4 @@
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, sql, desc } from "drizzle-orm";
 import {
   organizations,
   users,
@@ -8,6 +8,7 @@ import {
   loanAccounts,
   loanTransactions,
   lateAttendance,
+  dogWalks,
   type Organization,
   type User,
   type Employee,
@@ -16,6 +17,7 @@ import {
   type LoanAccount,
   type LoanTransaction,
   type LateAttendance,
+  type DogWalk,
   type InsertOrganization,
   type InsertUser,
   type InsertEmployee,
@@ -24,7 +26,9 @@ import {
   type InsertLoanAccount,
   type InsertLoanTransaction,
   type InsertLateAttendance,
-  type OvertimeMonthlySummary
+  type InsertDogWalk,
+  type OvertimeMonthlySummary,
+  type DogWalkMonthlySummary
 } from "@shared/schema";
 import { db } from "./db";
 import { calculateLeaveBalance, calculateLeaveDays } from "@shared/leave-utils";
@@ -108,6 +112,12 @@ export interface IStorage {
   getLateAttendanceRecord(id: string, tenantId: string): Promise<LateAttendance | undefined>;
   createLateAttendance(record: InsertLateAttendance & { tenantId: string }): Promise<LateAttendance>;
   deleteLateAttendance(id: string, tenantId: string): Promise<boolean>;
+  
+  // Dog walk methods (tenant-scoped)
+  getDogWalks(tenantId: string): Promise<DogWalk[]>;
+  createDogWalk(walk: InsertDogWalk & { tenantId: string }): Promise<DogWalk>;
+  deleteDogWalk(id: string, tenantId: string): Promise<boolean>;
+  getDogWalkMonthlySummaries(tenantId: string): Promise<DogWalkMonthlySummary[]>;
 }
 
 // In-memory storage implementation for development
@@ -1229,6 +1239,73 @@ export class DatabaseStorage implements IStorage {
   // Get all loan accounts across all tenants (for system-wide monthly processing)
   async getAllLoanAccountsAllTenants(): Promise<LoanAccount[]> {
     return await db.select().from(loanAccounts);
+  }
+
+  // Dog walk methods
+  async getDogWalks(tenantId: string): Promise<DogWalk[]> {
+    return await db.select()
+      .from(dogWalks)
+      .where(eq(dogWalks.tenantId, tenantId))
+      .orderBy(desc(dogWalks.createdAt));
+  }
+
+  async createDogWalk(walk: InsertDogWalk & { tenantId: string }): Promise<DogWalk> {
+    const [result] = await db.insert(dogWalks).values(walk).returning();
+    return result;
+  }
+
+  async deleteDogWalk(id: string, tenantId: string): Promise<boolean> {
+    const result = await db.delete(dogWalks)
+      .where(and(eq(dogWalks.id, id), eq(dogWalks.tenantId, tenantId)))
+      .returning();
+    return result.length > 0;
+  }
+
+  async getDogWalkMonthlySummaries(tenantId: string): Promise<DogWalkMonthlySummary[]> {
+    const walks = await this.getDogWalks(tenantId);
+    
+    // Group walks by month (MM/YYYY format)
+    const monthlyData = new Map<string, { deepak: number; karu: number }>();
+    
+    for (const walk of walks) {
+      // Parse date from DD/MM/YYYY format
+      const parts = walk.date.split('/');
+      if (parts.length !== 3) continue;
+      
+      const monthYear = `${parts[1]}/${parts[2]}`; // MM/YYYY
+      
+      if (!monthlyData.has(monthYear)) {
+        monthlyData.set(monthYear, { deepak: 0, karu: 0 });
+      }
+      
+      const data = monthlyData.get(monthYear)!;
+      if (walk.dogwalker === "Deepak Thakur") {
+        data.deepak++;
+      } else if (walk.dogwalker === "Karu Yadav") {
+        data.karu++;
+      }
+    }
+    
+    // Convert to array and sort by date (newest first)
+    const summaries: DogWalkMonthlySummary[] = [];
+    for (const [month, data] of monthlyData.entries()) {
+      summaries.push({
+        month,
+        deepakThakurCount: data.deepak,
+        karuYadavCount: data.karu,
+        totalWalks: data.deepak + data.karu,
+      });
+    }
+    
+    // Sort by year and month descending
+    summaries.sort((a, b) => {
+      const [aMonth, aYear] = a.month.split('/').map(Number);
+      const [bMonth, bYear] = b.month.split('/').map(Number);
+      if (aYear !== bYear) return bYear - aYear;
+      return bMonth - aMonth;
+    });
+    
+    return summaries;
   }
 }
 

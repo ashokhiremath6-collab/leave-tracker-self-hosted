@@ -154,6 +154,21 @@ export const lateAttendance = pgTable("late_attendance", {
   index("idx_late_attendance_date").on(table.date),
 ]);
 
+// Dog walks table with tenant isolation
+export const dogWalks = pgTable("dog_walks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => organizations.id),
+  date: varchar("date").notNull(), // DD/MM/YYYY format
+  dogwalker: varchar("dogwalker").notNull(), // "Deepak Thakur" or "Karu Yadav"
+  walkTime: varchar("walk_time"), // Optional HH:MM format for time of walk
+  notes: varchar("notes"), // Optional notes
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("idx_dog_walks_tenant_id").on(table.tenantId),
+  index("idx_dog_walks_date").on(table.date),
+  index("idx_dog_walks_dogwalker").on(table.dogwalker),
+]);
+
 // Validation schemas
 export const insertOrganizationSchema = createInsertSchema(organizations).omit({
   id: true,
@@ -269,6 +284,17 @@ export const insertLateAttendanceSchema = createInsertSchema(lateAttendance).omi
   reason: z.string().optional(),
 });
 
+export const insertDogWalkSchema = createInsertSchema(dogWalks).omit({
+  id: true,
+  tenantId: true, // Will be injected by middleware
+  createdAt: true,
+}).extend({
+  date: z.string().regex(/^\d{2}\/\d{2}\/\d{4}$/, "Date must be in DD/MM/YYYY format"),
+  dogwalker: z.enum(["Deepak Thakur", "Karu Yadav"], { required_error: "Please select a dogwalker" }),
+  walkTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Time must be in HH:MM format (24-hour)").optional(),
+  notes: z.string().optional(),
+});
+
 // Types
 export type Organization = typeof organizations.$inferSelect;
 export type User = typeof users.$inferSelect;
@@ -278,6 +304,7 @@ export type OvertimeEntry = typeof overtimeEntries.$inferSelect;
 export type LoanAccount = typeof loanAccounts.$inferSelect;
 export type LoanTransaction = typeof loanTransactions.$inferSelect;
 export type LateAttendance = typeof lateAttendance.$inferSelect;
+export type DogWalk = typeof dogWalks.$inferSelect;
 export type InsertOrganization = z.infer<typeof insertOrganizationSchema>;
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type InsertEmployee = z.infer<typeof insertEmployeeSchema>;
@@ -286,6 +313,7 @@ export type InsertOvertimeEntry = z.infer<typeof insertOvertimeEntrySchema>;
 export type InsertLoanAccount = z.infer<typeof insertLoanAccountSchema>;
 export type InsertLoanTransaction = z.infer<typeof insertLoanTransactionSchema>;
 export type InsertLateAttendance = z.infer<typeof insertLateAttendanceSchema>;
+export type InsertDogWalk = z.infer<typeof insertDogWalkSchema>;
 
 // API Response types
 export type LeaveBalance = {
@@ -306,6 +334,13 @@ export type OvertimeMonthlySummary = {
   entries: OvertimeEntry[];
 };
 
+export type DogWalkMonthlySummary = {
+  month: string; // MM/YYYY format
+  deepakThakurCount: number;
+  karuYadavCount: number;
+  totalWalks: number;
+};
+
 // Relations
 export const organizationsRelations = relations(organizations, ({ many }) => ({
   users: many(users),
@@ -315,6 +350,7 @@ export const organizationsRelations = relations(organizations, ({ many }) => ({
   loanAccounts: many(loanAccounts),
   loanTransactions: many(loanTransactions),
   lateAttendance: many(lateAttendance),
+  dogWalks: many(dogWalks),
 }));
 
 export const usersRelations = relations(users, ({ one }) => ({
@@ -404,5 +440,12 @@ export const lateAttendanceRelations = relations(lateAttendance, ({ one }) => ({
   employee: one(employees, {
     fields: [lateAttendance.employeeId],
     references: [employees.id],
+  }),
+}));
+
+export const dogWalksRelations = relations(dogWalks, ({ one }) => ({
+  organization: one(organizations, {
+    fields: [dogWalks.tenantId],
+    references: [organizations.id],
   }),
 }));
