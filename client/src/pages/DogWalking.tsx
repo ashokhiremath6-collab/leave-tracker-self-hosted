@@ -4,7 +4,6 @@ import { apiRequest, queryClient } from "../lib/queryClient";
 import { useAuth } from "../hooks/useAuth";
 import { Trash2, Dog, Calendar, Plus, Clock, Check, Camera, Image } from "lucide-react";
 import { useUpload } from "../hooks/use-upload";
-import EXIF from "exif-js";
 
 interface DogWalk {
   id: string;
@@ -172,25 +171,15 @@ export default function DogWalking() {
     const file = e.target.files?.[0];
     if (!file) return;
     
+    if (file.lastModified) {
+      setPhotoTakenAt(new Date(file.lastModified).toISOString());
+    } else {
+      setPhotoTakenAt(new Date().toISOString());
+    }
+    
     const reader = new FileReader();
     reader.onload = (loadEvent) => {
       setPhotoPreview(loadEvent.target?.result as string);
-      
-      const img = new window.Image();
-      img.onload = function() {
-        EXIF.getData(img as any, function(this: any) {
-          const dateTimeOriginal = EXIF.getTag(this, "DateTimeOriginal");
-          if (dateTimeOriginal) {
-            const [datePart, timePart] = dateTimeOriginal.split(" ");
-            const [year, month, day] = datePart.split(":");
-            const isoDate = `${year}-${month}-${day}T${timePart}`;
-            setPhotoTakenAt(isoDate);
-          } else {
-            setPhotoTakenAt(new Date().toISOString());
-          }
-        });
-      };
-      img.src = loadEvent.target?.result as string;
     };
     reader.readAsDataURL(file);
     
