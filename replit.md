@@ -78,6 +78,13 @@ Preferred communication style: Simple, everyday language.
 - Optional reason field for explaining late arrivals
 - Admin-only creation and deletion, employees can view their own records
 
+**Dog Walking Tracking**:
+- Track dog walks by two designated dogwalkers: Deepak Thakur and Karu Yadav
+- Admin can record which dogwalker walked the dog on a given day (supports multiple walks per day)
+- Monthly summary shows total walks per dogwalker for each month
+- History of all dog walks with date, time, and notes
+- All users can view records, only admins can create/delete
+
 ## External Dependencies
 
 **UI Framework**: Radix UI primitives for accessible, unstyled components
