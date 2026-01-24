@@ -164,6 +164,8 @@ export const dogWalks = pgTable("dog_walks", {
   notes: varchar("notes"), // Optional notes
   status: varchar("status").notNull().default("pending"), // 'pending' or 'approved'
   createdByUserId: varchar("created_by_user_id"), // User ID who created the entry
+  photoUrl: varchar("photo_url"), // URL to uploaded photo
+  photoUploadedAt: timestamp("photo_uploaded_at"), // When photo was uploaded
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => [
   index("idx_dog_walks_tenant_id").on(table.tenantId),
@@ -291,11 +293,13 @@ export const insertDogWalkSchema = createInsertSchema(dogWalks).omit({
   id: true,
   tenantId: true, // Will be injected by middleware
   createdAt: true,
+  photoUploadedAt: true, // Will be set by server when photo is provided
 }).extend({
   date: z.string().regex(/^\d{2}\/\d{2}\/\d{4}$/, "Date must be in DD/MM/YYYY format"),
   dogwalker: z.enum(["Deepak Thakur", "Karu Yadav"], { required_error: "Please select a dogwalker" }),
   walkTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Time must be in HH:MM format (24-hour)").optional(),
   notes: z.string().optional(),
+  photoUrl: z.string().optional(),
 });
 
 // Types

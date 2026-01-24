@@ -1,8 +1,9 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "../lib/queryClient";
 import { useAuth } from "../hooks/useAuth";
-import { Trash2, Dog, Calendar, Plus, Clock, Check } from "lucide-react";
+import { Trash2, Dog, Calendar, Plus, Clock, Check, Camera, Image } from "lucide-react";
+import { useUpload } from "../hooks/use-upload";
 
 interface DogWalk {
   id: string;
@@ -13,6 +14,8 @@ interface DogWalk {
   notes: string | null;
   status: string;
   createdByUserId: string | null;
+  photoUrl: string | null;
+  photoUploadedAt: string | null;
   createdAt: string;
 }
 
@@ -65,6 +68,15 @@ export default function DogWalking() {
   const [walkTime, setWalkTime] = useState(getCurrentTime());
   const [notes, setNotes] = useState("");
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  
+  const { uploadFile, isUploading } = useUpload({
+    onSuccess: (response) => {
+      setPhotoUrl(response.objectPath);
+    },
+  });
   
   useEffect(() => {
     if (user?.name) {
@@ -96,7 +108,7 @@ export default function DogWalking() {
   });
   
   const createWalkMutation = useMutation({
-    mutationFn: async (data: { date: string; dogwalker: string; walkTime?: string; notes?: string }) => {
+    mutationFn: async (data: { date: string; dogwalker: string; walkTime?: string; notes?: string; photoUrl?: string }) => {
       return apiRequest('/api/dog-walks', {
         method: 'POST',
         body: JSON.stringify(data),
@@ -110,6 +122,8 @@ export default function DogWalking() {
       setWalkDate(getTodayFormatted());
       setWalkTime(getCurrentTime());
       setNotes("");
+      setPhotoUrl(null);
+      setPhotoPreview(null);
     },
   });
   
@@ -150,6 +164,19 @@ export default function DogWalking() {
     setDeleteConfirmId(null);
   };
   
+  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      setPhotoPreview(e.target?.result as string);
+    };
+    reader.readAsDataURL(file);
+    
+    await uploadFile(file);
+  };
+  
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedDogwalker) {
@@ -161,6 +188,7 @@ export default function DogWalking() {
       dogwalker: selectedDogwalker,
       walkTime: walkTime || undefined,
       notes: notes || undefined,
+      photoUrl: photoUrl || undefined,
     });
   };
   
@@ -240,9 +268,46 @@ export default function DogWalking() {
             />
           </div>
           
+          <div className="space-y-2">
+            <label className="block text-sm font-medium text-gray-700">
+              Photo (optional)
+            </label>
+            <div className="flex items-center gap-3">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={handlePhotoChange}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isUploading}
+                className="flex items-center gap-2 px-3 py-2 border border-gray-300 rounded-md shadow-sm hover:bg-gray-50 disabled:opacity-50"
+              >
+                <Camera className="h-4 w-4" />
+                {isUploading ? "Uploading..." : photoUrl ? "Change Photo" : "Take/Upload Photo"}
+              </button>
+              {photoPreview && (
+                <div className="relative">
+                  <img 
+                    src={photoPreview} 
+                    alt="Preview" 
+                    className="h-12 w-12 object-cover rounded border"
+                  />
+                  {photoUrl && (
+                    <span className="absolute -top-1 -right-1 bg-green-500 text-white text-xs rounded-full px-1">✓</span>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+          
           <button
             type="submit"
-            disabled={createWalkMutation.isPending}
+            disabled={createWalkMutation.isPending || isUploading}
             className="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 disabled:opacity-50"
           >
             {createWalkMutation.isPending ? "Recording..." : "Record Walk"}
@@ -263,6 +328,7 @@ export default function DogWalking() {
                   <th className="px-6 py-3 text-left text-xs font-medium text-amber-700 uppercase tracking-wider">Date</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-amber-700 uppercase tracking-wider">Dogwalker</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-amber-700 uppercase tracking-wider">Time</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-amber-700 uppercase tracking-wider">Photo</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-amber-700 uppercase tracking-wider">Notes</th>
                   {isAdmin && <th className="px-6 py-3 text-right text-xs font-medium text-amber-700 uppercase tracking-wider">Actions</th>}
                 </tr>
@@ -273,6 +339,20 @@ export default function DogWalking() {
                     <td className="px-6 py-4 whitespace-nowrap text-gray-900">{formatDate(walk.date)}</td>
                     <td className="px-6 py-4 whitespace-nowrap text-gray-700">{walk.dogwalker}</td>
                     <td className="px-6 py-4 whitespace-nowrap text-gray-700">{walk.walkTime || '-'}</td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      {walk.photoUrl ? (
+                        <a href={walk.photoUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-indigo-600 hover:text-indigo-800">
+                          <Image className="h-4 w-4" />
+                          <span className="text-xs">
+                            {walk.photoUploadedAt && new Date(walk.photoUploadedAt).toLocaleString('en-IN', { 
+                              day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' 
+                            })}
+                          </span>
+                        </a>
+                      ) : (
+                        <span className="text-gray-400">-</span>
+                      )}
+                    </td>
                     <td className="px-6 py-4 whitespace-nowrap text-gray-700">{walk.notes || '-'}</td>
                     {isAdmin && (
                       <td className="px-6 py-4 whitespace-nowrap text-right space-x-2">
@@ -348,6 +428,7 @@ export default function DogWalking() {
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Dogwalker</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Time</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Photo</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Notes</th>
                   {isAdmin && <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>}
                 </tr>
@@ -358,6 +439,20 @@ export default function DogWalking() {
                     <td className="px-6 py-4 whitespace-nowrap text-gray-900">{formatDate(walk.date)}</td>
                     <td className="px-6 py-4 whitespace-nowrap text-gray-700">{walk.dogwalker}</td>
                     <td className="px-6 py-4 whitespace-nowrap text-gray-700">{walk.walkTime || '-'}</td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      {walk.photoUrl ? (
+                        <a href={walk.photoUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-indigo-600 hover:text-indigo-800">
+                          <Image className="h-4 w-4" />
+                          <span className="text-xs">
+                            {walk.photoUploadedAt && new Date(walk.photoUploadedAt).toLocaleString('en-IN', { 
+                              day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' 
+                            })}
+                          </span>
+                        </a>
+                      ) : (
+                        <span className="text-gray-400">-</span>
+                      )}
+                    </td>
                     <td className="px-6 py-4 whitespace-nowrap text-gray-700">{walk.notes || '-'}</td>
                     {isAdmin && (
                       <td className="px-6 py-4 whitespace-nowrap text-right">

@@ -5,6 +5,7 @@ import { setupVite, serveStatic, log } from './vite';
 import { setupAuth } from './replitAuth';
 import { storage } from './storage';
 import { bootstrapDatabase } from './db';
+import { registerObjectStorageRoutes } from './replit_integrations/object_storage';
 
 const app = express();
 const server = createServer(app);
@@ -27,6 +28,9 @@ async function startServer() {
     app.get('/health', (_req, res) => {
       res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
     });
+    
+    // Register object storage routes for file uploads
+    registerObjectStorageRoutes(app);
     
     // API Routes (after auth setup)
     // Mount routes for regular /api/* paths and tenant-scoped /t/:slug/api/* paths
