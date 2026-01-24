@@ -352,7 +352,7 @@ export default function DogWalking() {
           
           <div className="space-y-2">
             <label htmlFor="time" className="block text-sm font-medium text-gray-700">
-              Time (optional)
+              Time
             </label>
             <input
               id="time"
