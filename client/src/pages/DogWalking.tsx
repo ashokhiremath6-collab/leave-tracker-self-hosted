@@ -379,7 +379,7 @@ export default function DogWalking() {
           
           <div className="space-y-2">
             <label className="block text-sm font-medium text-gray-700">
-              Photo (optional)
+              Photo
             </label>
             <div className="flex items-center gap-3">
               <input
