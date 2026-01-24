@@ -235,47 +235,52 @@ function EmployeeNavigation() {
   const { logout, user } = useAuth();
   const { tenantPath } = useTenant();
   const [location] = useLocation();
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  
+  const toggleMobileMenu = () => setIsMobileMenuOpen(!isMobileMenuOpen);
+  const closeMobileMenu = () => setIsMobileMenuOpen(false);
   
   return (
     <nav className="bg-white shadow-sm border-b relative" role="navigation" aria-label="Primary">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between h-16">
-          <div className="flex items-center space-x-6">
-            <h1 className="text-xl font-semibold text-gray-900">Leave Tracker</h1>
-            <div className="flex items-center space-x-4">
+        <div className="flex justify-between items-center h-16">
+          <div className="flex items-center space-x-4 lg:space-x-6 flex-1 min-w-0">
+            <h1 className="text-lg lg:text-xl font-semibold text-gray-900 whitespace-nowrap flex-shrink-0">Leave Tracker</h1>
+            {/* Desktop Navigation */}
+            <div className="hidden md:flex items-center space-x-2 lg:space-x-4">
               <Link
                 href={tenantPath("/")}
-                className={`px-3 py-2 rounded-md text-sm font-medium ${
-                  !location.includes('/loans')
+                className={`px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap ${
+                  !location.includes('/loans') && !location.includes('/late') && !location.includes('/dog')
                     ? 'text-indigo-600 bg-indigo-50'
                     : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
                 }`}
               >
-                My Dashboard
+                Dashboard
               </Link>
               <Link
                 href={tenantPath("/loans")}
-                className={`px-3 py-2 rounded-md text-sm font-medium ${
-                  location.includes('/loans') && !location.includes('/late')
+                className={`px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap ${
+                  location.includes('/loans')
                     ? 'text-indigo-600 bg-indigo-50'
                     : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
                 }`}
               >
-                Loans & Advances
+                Loans
               </Link>
               <Link
                 href={tenantPath("/late-attendance")}
-                className={`px-3 py-2 rounded-md text-sm font-medium ${
+                className={`px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap ${
                   location.includes('/late-attendance')
                     ? 'text-indigo-600 bg-indigo-50'
                     : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
                 }`}
               >
-                Late Attendance
+                Late
               </Link>
               <Link
                 href={tenantPath("/dog-walking")}
-                className={`px-3 py-2 rounded-md text-sm font-medium ${
+                className={`px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap ${
                   location.includes('/dog-walking')
                     ? 'text-indigo-600 bg-indigo-50'
                     : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
@@ -286,15 +291,78 @@ function EmployeeNavigation() {
             </div>
           </div>
           
-          <div className="flex items-center space-x-4">
-            <span className="text-sm text-gray-600">Welcome, {user?.name}</span>
+          <div className="flex items-center flex-shrink-0">
+            {/* Desktop Logout */}
             <button
               onClick={logout}
-              className="text-gray-500 hover:text-gray-700 px-3 py-2 rounded-md text-sm font-medium"
+              className="hidden md:block text-gray-500 hover:text-gray-700 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap"
               data-testid="button-logout"
             >
               Logout
             </button>
+            
+            {/* Mobile Menu Button */}
+            <button
+              onClick={toggleMobileMenu}
+              className="md:hidden relative z-20 p-3 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-md text-gray-600 hover:text-gray-900 hover:bg-gray-100 touch-manipulation"
+              aria-label="Open menu"
+              aria-expanded={isMobileMenuOpen}
+            >
+              {isMobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+            </button>
+          </div>
+        </div>
+        
+        {/* Mobile Navigation Panel */}
+        <div 
+          className={`md:hidden absolute top-full left-0 right-0 bg-white border-t shadow-lg z-10 ${isMobileMenuOpen ? 'block' : 'hidden'}`}
+          role="menu"
+        >
+          <div className="px-4 py-2 space-y-1">
+            <Link 
+              href={tenantPath("/")} 
+              className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
+              onClick={closeMobileMenu}
+              role="menuitem"
+            >
+              My Dashboard
+            </Link>
+            <Link 
+              href={tenantPath("/loans")} 
+              className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
+              onClick={closeMobileMenu}
+              role="menuitem"
+            >
+              Loans & Advances
+            </Link>
+            <Link 
+              href={tenantPath("/late-attendance")} 
+              className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
+              onClick={closeMobileMenu}
+              role="menuitem"
+            >
+              Late Attendance
+            </Link>
+            <Link 
+              href={tenantPath("/dog-walking")} 
+              className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
+              onClick={closeMobileMenu}
+              role="menuitem"
+            >
+              Dog Walking
+            </Link>
+            <div className="border-t pt-2">
+              <button
+                onClick={() => {
+                  logout();
+                  closeMobileMenu();
+                }}
+                className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-red-600 hover:text-red-700 hover:bg-red-50 transition-colors min-h-[44px] flex items-center"
+                role="menuitem"
+              >
+                Logout
+              </button>
+            </div>
           </div>
         </div>
       </div>
