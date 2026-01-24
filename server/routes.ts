@@ -599,10 +599,19 @@ router.delete('/api/late-attendance/:id', isAdmin, async (req, res) => {
 // Dog walking routes
 router.get('/api/dog-walks', authMiddleware, async (req, res) => {
   try {
-    const walks = await storage.getDogWalks(req.tenantId);
+    const walks = await storage.getApprovedDogWalks(req.tenantId);
     res.json(walks);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch dog walks' });
+  }
+});
+
+router.get('/api/dog-walks/pending', authMiddleware, async (req, res) => {
+  try {
+    const walks = await storage.getPendingDogWalks(req.tenantId);
+    res.json(walks);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch pending dog walks' });
   }
 });
 
@@ -615,17 +624,32 @@ router.get('/api/dog-walks/monthly-summaries', authMiddleware, async (req, res) 
   }
 });
 
-router.post('/api/dog-walks', isAdmin, async (req, res) => {
+router.post('/api/dog-walks', authMiddleware, async (req, res) => {
   try {
     const validatedData = insertDogWalkSchema.parse(req.body);
+    const isAdmin = req.user?.role === 'admin' || req.user?.role === 'super_admin';
     const walk = await storage.createDogWalk({
       ...validatedData,
       tenantId: req.tenantId,
+      status: isAdmin ? 'approved' : 'pending',
+      createdByUserId: req.user?.id,
     });
     res.status(201).json(walk);
   } catch (error) {
     console.error('Error creating dog walk:', error);
     res.status(400).json({ error: 'Invalid dog walk data' });
+  }
+});
+
+router.post('/api/dog-walks/:id/approve', isAdmin, async (req, res) => {
+  try {
+    const approved = await storage.approveDogWalk(req.params.id, req.tenantId);
+    if (!approved) {
+      return res.status(404).json({ error: 'Dog walk record not found' });
+    }
+    res.json(approved);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to approve dog walk record' });
   }
 });
 

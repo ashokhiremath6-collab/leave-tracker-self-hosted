@@ -114,8 +114,11 @@ export interface IStorage {
   deleteLateAttendance(id: string, tenantId: string): Promise<boolean>;
   
   // Dog walk methods (tenant-scoped)
-  getDogWalks(tenantId: string): Promise<DogWalk[]>;
-  createDogWalk(walk: InsertDogWalk & { tenantId: string }): Promise<DogWalk>;
+  getDogWalks(tenantId: string, status?: string): Promise<DogWalk[]>;
+  getPendingDogWalks(tenantId: string): Promise<DogWalk[]>;
+  getApprovedDogWalks(tenantId: string): Promise<DogWalk[]>;
+  createDogWalk(walk: InsertDogWalk & { tenantId: string; createdByUserId?: string }): Promise<DogWalk>;
+  approveDogWalk(id: string, tenantId: string): Promise<DogWalk | null>;
   deleteDogWalk(id: string, tenantId: string): Promise<boolean>;
   getDogWalkMonthlySummaries(tenantId: string): Promise<DogWalkMonthlySummary[]>;
 }
@@ -569,6 +572,34 @@ export class MemStorage implements IStorage {
   
   async deleteLateAttendance(id: string, tenantId: string): Promise<boolean> {
     return false;
+  }
+  
+  async getDogWalks(tenantId: string, status?: string): Promise<DogWalk[]> {
+    return [];
+  }
+  
+  async getPendingDogWalks(tenantId: string): Promise<DogWalk[]> {
+    return [];
+  }
+  
+  async getApprovedDogWalks(tenantId: string): Promise<DogWalk[]> {
+    return [];
+  }
+  
+  async createDogWalk(walk: InsertDogWalk & { tenantId: string; createdByUserId?: string }): Promise<DogWalk> {
+    throw new Error("Dog walks not supported in memory storage");
+  }
+  
+  async approveDogWalk(id: string, tenantId: string): Promise<DogWalk | null> {
+    return null;
+  }
+  
+  async deleteDogWalk(id: string, tenantId: string): Promise<boolean> {
+    return false;
+  }
+  
+  async getDogWalkMonthlySummaries(tenantId: string): Promise<DogWalkMonthlySummary[]> {
+    return [];
   }
 }
 
@@ -1242,16 +1273,38 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Dog walk methods
-  async getDogWalks(tenantId: string): Promise<DogWalk[]> {
+  async getDogWalks(tenantId: string, status?: string): Promise<DogWalk[]> {
+    if (status) {
+      return await db.select()
+        .from(dogWalks)
+        .where(and(eq(dogWalks.tenantId, tenantId), eq(dogWalks.status, status)))
+        .orderBy(desc(dogWalks.createdAt));
+    }
     return await db.select()
       .from(dogWalks)
       .where(eq(dogWalks.tenantId, tenantId))
       .orderBy(desc(dogWalks.createdAt));
   }
 
-  async createDogWalk(walk: InsertDogWalk & { tenantId: string }): Promise<DogWalk> {
+  async getPendingDogWalks(tenantId: string): Promise<DogWalk[]> {
+    return this.getDogWalks(tenantId, 'pending');
+  }
+
+  async getApprovedDogWalks(tenantId: string): Promise<DogWalk[]> {
+    return this.getDogWalks(tenantId, 'approved');
+  }
+
+  async createDogWalk(walk: InsertDogWalk & { tenantId: string; createdByUserId?: string }): Promise<DogWalk> {
     const [result] = await db.insert(dogWalks).values(walk).returning();
     return result;
+  }
+
+  async approveDogWalk(id: string, tenantId: string): Promise<DogWalk | null> {
+    const [result] = await db.update(dogWalks)
+      .set({ status: 'approved' })
+      .where(and(eq(dogWalks.id, id), eq(dogWalks.tenantId, tenantId)))
+      .returning();
+    return result || null;
   }
 
   async deleteDogWalk(id: string, tenantId: string): Promise<boolean> {
@@ -1262,7 +1315,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getDogWalkMonthlySummaries(tenantId: string): Promise<DogWalkMonthlySummary[]> {
-    const walks = await this.getDogWalks(tenantId);
+    const walks = await this.getApprovedDogWalks(tenantId);
     
     // Group walks by month (MM/YYYY format)
     const monthlyData = new Map<string, { deepak: number; karu: number }>();

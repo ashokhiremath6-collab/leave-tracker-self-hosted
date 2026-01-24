@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "../lib/queryClient";
 import { useAuth } from "../hooks/useAuth";
-import { Trash2, Dog, Calendar, Plus } from "lucide-react";
+import { Trash2, Dog, Calendar, Plus, Clock, Check } from "lucide-react";
 
 interface DogWalk {
   id: string;
@@ -11,6 +11,8 @@ interface DogWalk {
   dogwalker: string;
   walkTime: string | null;
   notes: string | null;
+  status: string;
+  createdByUserId: string | null;
   createdAt: string;
 }
 
@@ -68,6 +70,10 @@ export default function DogWalking() {
     queryKey: ['/api/dog-walks'],
   });
   
+  const { data: pendingWalks = [], isLoading: pendingLoading } = useQuery<DogWalk[]>({
+    queryKey: ['/api/dog-walks/pending'],
+  });
+  
   const { data: monthlySummaries = [], isLoading: summariesLoading } = useQuery<DogWalkMonthlySummary[]>({
     queryKey: ['/api/dog-walks/monthly-summaries'],
   });
@@ -81,11 +87,23 @@ export default function DogWalking() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/dog-walks'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/dog-walks/pending'] });
       queryClient.invalidateQueries({ queryKey: ['/api/dog-walks/monthly-summaries'] });
       setSelectedDogwalker("");
       setWalkDate(getTodayFormatted());
       setWalkTime(getCurrentTime());
       setNotes("");
+    },
+  });
+  
+  const approveWalkMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return apiRequest(`/api/dog-walks/${id}/approve`, { method: 'POST' });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/dog-walks'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/dog-walks/pending'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/dog-walks/monthly-summaries'] });
     },
   });
   
@@ -95,6 +113,7 @@ export default function DogWalking() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/dog-walks'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/dog-walks/pending'] });
       queryClient.invalidateQueries({ queryKey: ['/api/dog-walks/monthly-summaries'] });
       setDeleteConfirmId(null);
     },
@@ -128,7 +147,7 @@ export default function DogWalking() {
     });
   };
   
-  if (walksLoading || summariesLoading) {
+  if (walksLoading || summariesLoading || pendingLoading) {
     return <div className="text-center py-8">Loading...</div>;
   }
   
@@ -139,79 +158,130 @@ export default function DogWalking() {
         <h1 className="text-2xl font-bold text-gray-900">Dog Walking</h1>
       </div>
       
-      {isAdmin && (
-        <div className="bg-white rounded-lg shadow p-6">
-          <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-            <Plus className="h-5 w-5" />
-            Record Dog Walk
-          </h2>
-          <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
-            <div className="space-y-2">
-              <label htmlFor="dogwalker" className="block text-sm font-medium text-gray-700">
-                Dogwalker
-              </label>
-              <select
-                id="dogwalker"
-                value={selectedDogwalker}
-                onChange={(e) => setSelectedDogwalker(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
-              >
-                <option value="">Select dogwalker</option>
-                {DOGWALKERS.map((walker) => (
-                  <option key={walker} value={walker}>{walker}</option>
-                ))}
-              </select>
-            </div>
-            
-            <div className="space-y-2">
-              <label htmlFor="date" className="block text-sm font-medium text-gray-700">
-                Date (DD/MM/YYYY)
-              </label>
-              <input
-                id="date"
-                type="text"
-                value={walkDate}
-                onChange={(e) => setWalkDate(e.target.value)}
-                placeholder="DD/MM/YYYY"
-                className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
-              />
-            </div>
-            
-            <div className="space-y-2">
-              <label htmlFor="time" className="block text-sm font-medium text-gray-700">
-                Time (optional)
-              </label>
-              <input
-                id="time"
-                type="time"
-                value={walkTime}
-                onChange={(e) => setWalkTime(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
-              />
-            </div>
-            
-            <div className="space-y-2">
-              <label htmlFor="notes" className="block text-sm font-medium text-gray-700">
-                Notes (optional)
-              </label>
-              <input
-                id="notes"
-                type="text"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Any notes..."
-                className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
-              />
-            </div>
-            
-            <button
-              type="submit"
-              disabled={createWalkMutation.isPending}
-              className="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 disabled:opacity-50"
+      <div className="bg-white rounded-lg shadow p-6">
+        <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+          <Plus className="h-5 w-5" />
+          Record Dog Walk
+          {!isAdmin && <span className="text-sm font-normal text-gray-500">(requires admin approval)</span>}
+        </h2>
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
+          <div className="space-y-2">
+            <label htmlFor="dogwalker" className="block text-sm font-medium text-gray-700">
+              Dogwalker
+            </label>
+            <select
+              id="dogwalker"
+              value={selectedDogwalker}
+              onChange={(e) => setSelectedDogwalker(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
             >
-              {createWalkMutation.isPending ? "Recording..." : "Record Walk"}
-            </button>
-          </form>
+              <option value="">Select dogwalker</option>
+              {DOGWALKERS.map((walker) => (
+                <option key={walker} value={walker}>{walker}</option>
+              ))}
+            </select>
+          </div>
+          
+          <div className="space-y-2">
+            <label htmlFor="date" className="block text-sm font-medium text-gray-700">
+              Date (DD/MM/YYYY)
+            </label>
+            <input
+              id="date"
+              type="text"
+              value={walkDate}
+              onChange={(e) => setWalkDate(e.target.value)}
+              placeholder="DD/MM/YYYY"
+              className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
+            />
+          </div>
+          
+          <div className="space-y-2">
+            <label htmlFor="time" className="block text-sm font-medium text-gray-700">
+              Time (optional)
+            </label>
+            <input
+              id="time"
+              type="time"
+              value={walkTime}
+              onChange={(e) => setWalkTime(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
+            />
+          </div>
+          
+          <div className="space-y-2">
+            <label htmlFor="notes" className="block text-sm font-medium text-gray-700">
+              Notes (optional)
+            </label>
+            <input
+              id="notes"
+              type="text"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Any notes..."
+              className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
+            />
+          </div>
+          
+          <button
+            type="submit"
+            disabled={createWalkMutation.isPending}
+            className="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 disabled:opacity-50"
+          >
+            {createWalkMutation.isPending ? "Recording..." : "Record Walk"}
+          </button>
+        </form>
+      </div>
+      
+      {pendingWalks.length > 0 && (
+        <div className="bg-amber-50 border border-amber-200 rounded-lg shadow p-6">
+          <h2 className="text-lg font-semibold mb-4 flex items-center gap-2 text-amber-800">
+            <Clock className="h-5 w-5" />
+            Under Approval ({pendingWalks.length})
+          </h2>
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-amber-200">
+              <thead className="bg-amber-100">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-amber-700 uppercase tracking-wider">Date</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-amber-700 uppercase tracking-wider">Dogwalker</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-amber-700 uppercase tracking-wider">Time</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-amber-700 uppercase tracking-wider">Notes</th>
+                  {isAdmin && <th className="px-6 py-3 text-right text-xs font-medium text-amber-700 uppercase tracking-wider">Actions</th>}
+                </tr>
+              </thead>
+              <tbody className="bg-white divide-y divide-amber-100">
+                {pendingWalks.map((walk) => (
+                  <tr key={walk.id}>
+                    <td className="px-6 py-4 whitespace-nowrap text-gray-900">{formatDate(walk.date)}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-gray-700">{walk.dogwalker}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-gray-700">{walk.walkTime || '-'}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-gray-700">{walk.notes || '-'}</td>
+                    {isAdmin && (
+                      <td className="px-6 py-4 whitespace-nowrap text-right space-x-2">
+                        <button
+                          onClick={() => approveWalkMutation.mutate(walk.id)}
+                          disabled={approveWalkMutation.isPending}
+                          className="text-green-600 hover:text-green-800 p-2"
+                          title="Approve"
+                        >
+                          <Check className="h-4 w-4" />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteClick(walk.id)}
+                          disabled={deleteWalkMutation.isPending}
+                          className="text-red-500 hover:text-red-700 p-2"
+                          title="Delete"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
       
@@ -221,7 +291,7 @@ export default function DogWalking() {
           Monthly Summary
         </h2>
         {monthlySummaries.length === 0 ? (
-          <p className="text-gray-500 text-center py-4">No dog walk records yet.</p>
+          <p className="text-gray-500 text-center py-4">No approved dog walk records yet.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200">
@@ -249,9 +319,9 @@ export default function DogWalking() {
       </div>
       
       <div className="bg-white rounded-lg shadow p-6">
-        <h2 className="text-lg font-semibold mb-4">Recent Dog Walks</h2>
+        <h2 className="text-lg font-semibold mb-4">Approved Dog Walks</h2>
         {walks.length === 0 ? (
-          <p className="text-gray-500 text-center py-4">No dog walk records yet.</p>
+          <p className="text-gray-500 text-center py-4">No approved dog walk records yet.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200">

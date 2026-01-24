@@ -80,10 +80,12 @@ Preferred communication style: Simple, everyday language.
 
 **Dog Walking Tracking**:
 - Track dog walks by two designated dogwalkers: Deepak Thakur and Karu Yadav
-- Admin can record which dogwalker walked the dog on a given day (supports multiple walks per day)
-- Monthly summary shows total walks per dogwalker for each month
-- History of all dog walks with date, time, and notes
-- All users can view records, only admins can create/delete
+- Any authenticated user can record walks, but non-admin entries require admin approval
+- Admin entries are automatically approved; non-admin entries go to "Under Approval" section
+- Admins can approve or reject pending walk entries
+- Monthly summary shows total walks per dogwalker for each month (approved only)
+- History of all approved dog walks with date, time, and notes
+- Delete confirmation dialog prevents accidental deletions
 
 ## External Dependencies
 

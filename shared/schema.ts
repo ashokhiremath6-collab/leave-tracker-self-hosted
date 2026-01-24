@@ -162,11 +162,14 @@ export const dogWalks = pgTable("dog_walks", {
   dogwalker: varchar("dogwalker").notNull(), // "Deepak Thakur" or "Karu Yadav"
   walkTime: varchar("walk_time"), // Optional HH:MM format for time of walk
   notes: varchar("notes"), // Optional notes
+  status: varchar("status").notNull().default("pending"), // 'pending' or 'approved'
+  createdByUserId: varchar("created_by_user_id"), // User ID who created the entry
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => [
   index("idx_dog_walks_tenant_id").on(table.tenantId),
   index("idx_dog_walks_date").on(table.date),
   index("idx_dog_walks_dogwalker").on(table.dogwalker),
+  index("idx_dog_walks_status").on(table.status),
 ]);
 
 // Validation schemas
