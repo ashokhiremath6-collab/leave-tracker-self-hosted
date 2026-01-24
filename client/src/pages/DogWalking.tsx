@@ -2,8 +2,9 @@ import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "../lib/queryClient";
 import { useAuth } from "../hooks/useAuth";
-import { Trash2, Dog, Calendar, Plus, Clock, Check, Camera, Image } from "lucide-react";
+import { Trash2, Dog, Calendar, Plus, Clock, Check, Camera, Image, Loader2 } from "lucide-react";
 import { useUpload } from "../hooks/use-upload";
+import heic2any from "heic2any";
 
 interface DogWalk {
   id: string;
@@ -73,6 +74,8 @@ export default function DogWalking() {
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [photoTakenAt, setPhotoTakenAt] = useState<string | null>(null);
   const [viewingPhoto, setViewingPhoto] = useState<{ url: string; takenAt: string | null } | null>(null);
+  const [convertedPhotoUrl, setConvertedPhotoUrl] = useState<string | null>(null);
+  const [isConvertingPhoto, setIsConvertingPhoto] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   
   const { uploadFile, isUploading } = useUpload({
@@ -166,6 +169,44 @@ export default function DogWalking() {
   
   const handleCancelDelete = () => {
     setDeleteConfirmId(null);
+  };
+
+  const handleViewPhoto = async (url: string, takenAt: string | null) => {
+    setViewingPhoto({ url, takenAt });
+    setConvertedPhotoUrl(null);
+    setIsConvertingPhoto(true);
+    
+    try {
+      const response = await fetch(url);
+      const blob = await response.blob();
+      
+      if (blob.type === 'image/heic' || blob.type === 'image/heif' || url.toLowerCase().includes('.heic')) {
+        const convertedBlob = await heic2any({
+          blob,
+          toType: 'image/jpeg',
+          quality: 0.85
+        });
+        const resultBlob = Array.isArray(convertedBlob) ? convertedBlob[0] : convertedBlob;
+        const objectUrl = URL.createObjectURL(resultBlob);
+        setConvertedPhotoUrl(objectUrl);
+      } else {
+        const objectUrl = URL.createObjectURL(blob);
+        setConvertedPhotoUrl(objectUrl);
+      }
+    } catch (error) {
+      console.error('Error loading/converting image:', error);
+      setConvertedPhotoUrl(url);
+    } finally {
+      setIsConvertingPhoto(false);
+    }
+  };
+
+  const handleClosePhoto = () => {
+    if (convertedPhotoUrl && convertedPhotoUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(convertedPhotoUrl);
+    }
+    setViewingPhoto(null);
+    setConvertedPhotoUrl(null);
   };
   
   const convertToJpeg = (file: File): Promise<File> => {
@@ -410,7 +451,7 @@ export default function DogWalking() {
                     <td className="px-6 py-4 whitespace-nowrap">
                       {walk.photoUrl ? (
                         <button 
-                          onClick={() => setViewingPhoto({ url: walk.photoUrl!, takenAt: walk.photoTakenAt || walk.photoUploadedAt })}
+                          onClick={() => handleViewPhoto(walk.photoUrl!, walk.photoTakenAt || walk.photoUploadedAt)}
                           className="flex items-center gap-1 text-indigo-600 hover:text-indigo-800 cursor-pointer"
                         >
                           <Image className="h-4 w-4" />
@@ -513,7 +554,7 @@ export default function DogWalking() {
                     <td className="px-6 py-4 whitespace-nowrap">
                       {walk.photoUrl ? (
                         <button 
-                          onClick={() => setViewingPhoto({ url: walk.photoUrl!, takenAt: walk.photoTakenAt || walk.photoUploadedAt })}
+                          onClick={() => handleViewPhoto(walk.photoUrl!, walk.photoTakenAt || walk.photoUploadedAt)}
                           className="flex items-center gap-1 text-indigo-600 hover:text-indigo-800 cursor-pointer"
                         >
                           <Image className="h-4 w-4" />
@@ -574,21 +615,28 @@ export default function DogWalking() {
       {viewingPhoto && (
         <div 
           className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50"
-          onClick={() => setViewingPhoto(null)}
+          onClick={handleClosePhoto}
         >
           <div className="relative max-w-4xl max-h-[90vh] mx-4" onClick={(e) => e.stopPropagation()}>
             <button
-              onClick={() => setViewingPhoto(null)}
+              onClick={handleClosePhoto}
               className="absolute -top-10 right-0 text-white hover:text-gray-300 text-xl font-bold"
             >
               ✕ Close
             </button>
-            <img 
-              src={viewingPhoto.url} 
-              alt="Dog walk photo" 
-              className="max-w-full max-h-[85vh] object-contain rounded-lg"
-            />
-            {viewingPhoto.takenAt && (
+            {isConvertingPhoto ? (
+              <div className="flex flex-col items-center justify-center p-12 text-white">
+                <Loader2 className="h-12 w-12 animate-spin mb-4" />
+                <p>Loading photo...</p>
+              </div>
+            ) : convertedPhotoUrl ? (
+              <img 
+                src={convertedPhotoUrl} 
+                alt="Dog walk photo" 
+                className="max-w-full max-h-[85vh] object-contain rounded-lg"
+              />
+            ) : null}
+            {viewingPhoto.takenAt && !isConvertingPhoto && (
               <div className="absolute bottom-4 left-4 bg-black bg-opacity-60 text-white px-3 py-1 rounded text-sm">
                 Taken: {new Date(viewingPhoto.takenAt).toLocaleString('en-IN', {
                   day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
