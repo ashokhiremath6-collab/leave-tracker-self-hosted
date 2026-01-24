@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { storage } from './storage';
-import { insertEmployeeSchema, insertLeaveRequestSchema, insertOvertimeEntrySchema, insertOrganizationSchema, insertLoanAccountSchema, insertLoanTransactionSchema, insertLateAttendanceSchema, User } from '@shared/schema';
+import { insertEmployeeSchema, insertLeaveRequestSchema, insertOvertimeEntrySchema, insertOrganizationSchema, insertLoanAccountSchema, insertLoanTransactionSchema, insertLateAttendanceSchema, insertDogWalkSchema, User } from '@shared/schema';
 import { tenantMiddleware, authMiddleware } from './middleware';
 import { isAuthenticated, isAdmin, isSuperAdmin } from './replitAuth';
 
@@ -593,6 +593,51 @@ router.delete('/api/late-attendance/:id', isAdmin, async (req, res) => {
     res.status(204).send();
   } catch (error) {
     res.status(500).json({ error: 'Failed to delete late attendance record' });
+  }
+});
+
+// Dog walking routes
+router.get('/api/dog-walks', authMiddleware, async (req, res) => {
+  try {
+    const walks = await storage.getDogWalks(req.tenantId);
+    res.json(walks);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch dog walks' });
+  }
+});
+
+router.get('/api/dog-walks/monthly-summaries', authMiddleware, async (req, res) => {
+  try {
+    const summaries = await storage.getDogWalkMonthlySummaries(req.tenantId);
+    res.json(summaries);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch monthly summaries' });
+  }
+});
+
+router.post('/api/dog-walks', isAdmin, async (req, res) => {
+  try {
+    const validatedData = insertDogWalkSchema.parse(req.body);
+    const walk = await storage.createDogWalk({
+      ...validatedData,
+      tenantId: req.tenantId,
+    });
+    res.status(201).json(walk);
+  } catch (error) {
+    console.error('Error creating dog walk:', error);
+    res.status(400).json({ error: 'Invalid dog walk data' });
+  }
+});
+
+router.delete('/api/dog-walks/:id', isAdmin, async (req, res) => {
+  try {
+    const deleted = await storage.deleteDogWalk(req.params.id, req.tenantId);
+    if (!deleted) {
+      return res.status(404).json({ error: 'Dog walk record not found' });
+    }
+    res.status(204).send();
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to delete dog walk record' });
   }
 });
 
