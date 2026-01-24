@@ -102,10 +102,13 @@ export class ObjectStorageService {
       // Get the ACL policy for the object.
       const aclPolicy = await getObjectAclPolicy(file);
       const isPublic = aclPolicy?.visibility === "public";
-      // Set appropriate headers
+      // Set appropriate headers - use inline for images to display in browser
+      const contentType = metadata.contentType || "application/octet-stream";
+      const isImage = contentType.startsWith("image/");
       res.set({
-        "Content-Type": metadata.contentType || "application/octet-stream",
+        "Content-Type": contentType,
         "Content-Length": metadata.size,
+        "Content-Disposition": isImage ? "inline" : "attachment",
         "Cache-Control": `${
           isPublic ? "public" : "private"
         }, max-age=${cacheTtlSec}`,
