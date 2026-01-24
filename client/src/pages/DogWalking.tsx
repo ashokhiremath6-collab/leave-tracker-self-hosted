@@ -167,6 +167,51 @@ export default function DogWalking() {
     setDeleteConfirmId(null);
   };
   
+  const convertToJpeg = (file: File): Promise<File> => {
+    return new Promise((resolve, reject) => {
+      const img = new window.Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const maxSize = 1920;
+        let width = img.width;
+        let height = img.height;
+        
+        if (width > maxSize || height > maxSize) {
+          if (width > height) {
+            height = (height / width) * maxSize;
+            width = maxSize;
+          } else {
+            width = (width / height) * maxSize;
+            height = maxSize;
+          }
+        }
+        
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Failed to get canvas context'));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        
+        canvas.toBlob((blob) => {
+          if (!blob) {
+            reject(new Error('Failed to convert image'));
+            return;
+          }
+          const jpegFile = new File([blob], file.name.replace(/\.[^.]+$/, '.jpg'), {
+            type: 'image/jpeg',
+            lastModified: file.lastModified,
+          });
+          resolve(jpegFile);
+        }, 'image/jpeg', 0.85);
+      };
+      img.onerror = () => reject(new Error('Failed to load image'));
+      img.src = URL.createObjectURL(file);
+    });
+  };
+
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -177,13 +222,25 @@ export default function DogWalking() {
       setPhotoTakenAt(new Date().toISOString());
     }
     
-    const reader = new FileReader();
-    reader.onload = (loadEvent) => {
-      setPhotoPreview(loadEvent.target?.result as string);
-    };
-    reader.readAsDataURL(file);
-    
-    await uploadFile(file);
+    try {
+      const jpegFile = await convertToJpeg(file);
+      
+      const reader = new FileReader();
+      reader.onload = (loadEvent) => {
+        setPhotoPreview(loadEvent.target?.result as string);
+      };
+      reader.readAsDataURL(jpegFile);
+      
+      await uploadFile(jpegFile);
+    } catch (error) {
+      console.error('Error converting image:', error);
+      const reader = new FileReader();
+      reader.onload = (loadEvent) => {
+        setPhotoPreview(loadEvent.target?.result as string);
+      };
+      reader.readAsDataURL(file);
+      await uploadFile(file);
+    }
   };
   
   const handleSubmit = (e: React.FormEvent) => {
