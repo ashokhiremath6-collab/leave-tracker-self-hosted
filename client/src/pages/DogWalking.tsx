@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "../lib/queryClient";
 import { useAuth } from "../hooks/useAuth";
@@ -65,6 +65,18 @@ export default function DogWalking() {
   const [walkTime, setWalkTime] = useState(getCurrentTime());
   const [notes, setNotes] = useState("");
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  
+  useEffect(() => {
+    if (user?.name) {
+      const matchingDogwalker = DOGWALKERS.find(
+        (walker) => user.name.toLowerCase().includes(walker.toLowerCase()) || 
+                    walker.toLowerCase().includes(user.name.toLowerCase())
+      );
+      if (matchingDogwalker) {
+        setSelectedDogwalker(matchingDogwalker);
+      }
+    }
+  }, [user?.name]);
   
   const { data: walks = [], isLoading: walksLoading } = useQuery<DogWalk[]>({
     queryKey: ['/api/dog-walks'],
