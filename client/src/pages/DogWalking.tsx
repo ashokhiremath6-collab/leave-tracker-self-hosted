@@ -62,6 +62,7 @@ export default function DogWalking() {
   const [walkDate, setWalkDate] = useState(getTodayFormatted());
   const [walkTime, setWalkTime] = useState(getCurrentTime());
   const [notes, setNotes] = useState("");
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   
   const { data: walks = [], isLoading: walksLoading } = useQuery<DogWalk[]>({
     queryKey: ['/api/dog-walks'],
@@ -95,8 +96,23 @@ export default function DogWalking() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/dog-walks'] });
       queryClient.invalidateQueries({ queryKey: ['/api/dog-walks/monthly-summaries'] });
+      setDeleteConfirmId(null);
     },
   });
+  
+  const handleDeleteClick = (id: string) => {
+    setDeleteConfirmId(id);
+  };
+  
+  const handleConfirmDelete = () => {
+    if (deleteConfirmId) {
+      deleteWalkMutation.mutate(deleteConfirmId);
+    }
+  };
+  
+  const handleCancelDelete = () => {
+    setDeleteConfirmId(null);
+  };
   
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -258,7 +274,7 @@ export default function DogWalking() {
                     {isAdmin && (
                       <td className="px-6 py-4 whitespace-nowrap text-right">
                         <button
-                          onClick={() => deleteWalkMutation.mutate(walk.id)}
+                          onClick={() => handleDeleteClick(walk.id)}
                           disabled={deleteWalkMutation.isPending}
                           className="text-red-500 hover:text-red-700 p-2"
                         >
@@ -273,6 +289,30 @@ export default function DogWalking() {
           </div>
         )}
       </div>
+      
+      {deleteConfirmId && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 max-w-sm mx-4 shadow-xl">
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">Are you sure you want to delete?</h3>
+            <p className="text-gray-600 mb-6">This action cannot be undone.</p>
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={handleCancelDelete}
+                className="px-4 py-2 text-gray-700 border border-gray-300 rounded-md hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleConfirmDelete}
+                disabled={deleteWalkMutation.isPending}
+                className="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 disabled:opacity-50"
+              >
+                {deleteWalkMutation.isPending ? "Deleting..." : "Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
