@@ -72,6 +72,7 @@ export default function DogWalking() {
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [photoTakenAt, setPhotoTakenAt] = useState<string | null>(null);
+  const [viewingPhoto, setViewingPhoto] = useState<{ url: string; takenAt: string | null } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   
   const { uploadFile, isUploading } = useUpload({
@@ -408,14 +409,17 @@ export default function DogWalking() {
                     <td className="px-6 py-4 whitespace-nowrap text-gray-700">{walk.walkTime || '-'}</td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       {walk.photoUrl ? (
-                        <a href={walk.photoUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-indigo-600 hover:text-indigo-800">
+                        <button 
+                          onClick={() => setViewingPhoto({ url: walk.photoUrl!, takenAt: walk.photoTakenAt || walk.photoUploadedAt })}
+                          className="flex items-center gap-1 text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                        >
                           <Image className="h-4 w-4" />
                           <span className="text-xs">
                             {(walk.photoTakenAt || walk.photoUploadedAt) && new Date(walk.photoTakenAt || walk.photoUploadedAt!).toLocaleString('en-IN', { 
                               day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' 
                             })}
                           </span>
-                        </a>
+                        </button>
                       ) : (
                         <span className="text-gray-400">-</span>
                       )}
@@ -508,14 +512,17 @@ export default function DogWalking() {
                     <td className="px-6 py-4 whitespace-nowrap text-gray-700">{walk.walkTime || '-'}</td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       {walk.photoUrl ? (
-                        <a href={walk.photoUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-indigo-600 hover:text-indigo-800">
+                        <button 
+                          onClick={() => setViewingPhoto({ url: walk.photoUrl!, takenAt: walk.photoTakenAt || walk.photoUploadedAt })}
+                          className="flex items-center gap-1 text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                        >
                           <Image className="h-4 w-4" />
                           <span className="text-xs">
                             {(walk.photoTakenAt || walk.photoUploadedAt) && new Date(walk.photoTakenAt || walk.photoUploadedAt!).toLocaleString('en-IN', { 
                               day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' 
                             })}
                           </span>
-                        </a>
+                        </button>
                       ) : (
                         <span className="text-gray-400">-</span>
                       )}
@@ -560,6 +567,34 @@ export default function DogWalking() {
                 {deleteWalkMutation.isPending ? "Deleting..." : "Delete"}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {viewingPhoto && (
+        <div 
+          className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50"
+          onClick={() => setViewingPhoto(null)}
+        >
+          <div className="relative max-w-4xl max-h-[90vh] mx-4" onClick={(e) => e.stopPropagation()}>
+            <button
+              onClick={() => setViewingPhoto(null)}
+              className="absolute -top-10 right-0 text-white hover:text-gray-300 text-xl font-bold"
+            >
+              ✕ Close
+            </button>
+            <img 
+              src={viewingPhoto.url} 
+              alt="Dog walk photo" 
+              className="max-w-full max-h-[85vh] object-contain rounded-lg"
+            />
+            {viewingPhoto.takenAt && (
+              <div className="absolute bottom-4 left-4 bg-black bg-opacity-60 text-white px-3 py-1 rounded text-sm">
+                Taken: {new Date(viewingPhoto.takenAt).toLocaleString('en-IN', {
+                  day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+                })}
+              </div>
+            )}
           </div>
         </div>
       )}
