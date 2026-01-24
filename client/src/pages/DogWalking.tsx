@@ -4,6 +4,7 @@ import { apiRequest, queryClient } from "../lib/queryClient";
 import { useAuth } from "../hooks/useAuth";
 import { Trash2, Dog, Calendar, Plus, Clock, Check, Camera, Image } from "lucide-react";
 import { useUpload } from "../hooks/use-upload";
+import EXIF from "exif-js";
 
 interface DogWalk {
   id: string;
@@ -16,6 +17,7 @@ interface DogWalk {
   createdByUserId: string | null;
   photoUrl: string | null;
   photoUploadedAt: string | null;
+  photoTakenAt: string | null;
   createdAt: string;
 }
 
@@ -70,6 +72,7 @@ export default function DogWalking() {
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [photoTakenAt, setPhotoTakenAt] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   
   const { uploadFile, isUploading } = useUpload({
@@ -108,7 +111,7 @@ export default function DogWalking() {
   });
   
   const createWalkMutation = useMutation({
-    mutationFn: async (data: { date: string; dogwalker: string; walkTime?: string; notes?: string; photoUrl?: string }) => {
+    mutationFn: async (data: { date: string; dogwalker: string; walkTime?: string; notes?: string; photoUrl?: string; photoTakenAt?: string }) => {
       return apiRequest('/api/dog-walks', {
         method: 'POST',
         body: JSON.stringify(data),
@@ -124,6 +127,7 @@ export default function DogWalking() {
       setNotes("");
       setPhotoUrl(null);
       setPhotoPreview(null);
+      setPhotoTakenAt(null);
     },
   });
   
@@ -169,8 +173,24 @@ export default function DogWalking() {
     if (!file) return;
     
     const reader = new FileReader();
-    reader.onload = (e) => {
-      setPhotoPreview(e.target?.result as string);
+    reader.onload = (loadEvent) => {
+      setPhotoPreview(loadEvent.target?.result as string);
+      
+      const img = new window.Image();
+      img.onload = function() {
+        EXIF.getData(img as any, function(this: any) {
+          const dateTimeOriginal = EXIF.getTag(this, "DateTimeOriginal");
+          if (dateTimeOriginal) {
+            const [datePart, timePart] = dateTimeOriginal.split(" ");
+            const [year, month, day] = datePart.split(":");
+            const isoDate = `${year}-${month}-${day}T${timePart}`;
+            setPhotoTakenAt(isoDate);
+          } else {
+            setPhotoTakenAt(new Date().toISOString());
+          }
+        });
+      };
+      img.src = loadEvent.target?.result as string;
     };
     reader.readAsDataURL(file);
     
@@ -189,6 +209,7 @@ export default function DogWalking() {
       walkTime: walkTime || undefined,
       notes: notes || undefined,
       photoUrl: photoUrl || undefined,
+      photoTakenAt: photoTakenAt || undefined,
     });
   };
   
@@ -344,7 +365,7 @@ export default function DogWalking() {
                         <a href={walk.photoUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-indigo-600 hover:text-indigo-800">
                           <Image className="h-4 w-4" />
                           <span className="text-xs">
-                            {walk.photoUploadedAt && new Date(walk.photoUploadedAt).toLocaleString('en-IN', { 
+                            {(walk.photoTakenAt || walk.photoUploadedAt) && new Date(walk.photoTakenAt || walk.photoUploadedAt!).toLocaleString('en-IN', { 
                               day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' 
                             })}
                           </span>
@@ -444,7 +465,7 @@ export default function DogWalking() {
                         <a href={walk.photoUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-indigo-600 hover:text-indigo-800">
                           <Image className="h-4 w-4" />
                           <span className="text-xs">
-                            {walk.photoUploadedAt && new Date(walk.photoUploadedAt).toLocaleString('en-IN', { 
+                            {(walk.photoTakenAt || walk.photoUploadedAt) && new Date(walk.photoTakenAt || walk.photoUploadedAt!).toLocaleString('en-IN', { 
                               day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' 
                             })}
                           </span>

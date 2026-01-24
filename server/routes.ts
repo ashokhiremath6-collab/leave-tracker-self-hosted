@@ -634,6 +634,7 @@ router.post('/api/dog-walks', authMiddleware, async (req, res) => {
       status: isAdmin ? 'approved' : 'pending',
       createdByUserId: req.user?.id,
       photoUploadedAt: validatedData.photoUrl ? new Date() : null,
+      photoTakenAt: validatedData.photoTakenAt ? new Date(validatedData.photoTakenAt) : null,
     });
     res.status(201).json(walk);
   } catch (error) {
