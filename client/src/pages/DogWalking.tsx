@@ -68,10 +68,15 @@ export default function DogWalking() {
   
   useEffect(() => {
     if (user?.name) {
-      const matchingDogwalker = DOGWALKERS.find(
-        (walker) => user.name.toLowerCase().includes(walker.toLowerCase()) || 
-                    walker.toLowerCase().includes(user.name.toLowerCase())
-      );
+      const userName = user.name.toLowerCase().trim();
+      const matchingDogwalker = DOGWALKERS.find((walker) => {
+        const walkerLower = walker.toLowerCase();
+        const walkerFirstName = walkerLower.split(' ')[0];
+        return userName.includes(walkerFirstName) || 
+               walkerFirstName.includes(userName) ||
+               walkerLower.includes(userName) ||
+               userName.includes(walkerLower);
+      });
       if (matchingDogwalker) {
         setSelectedDogwalker(matchingDogwalker);
       }
@@ -274,10 +279,11 @@ export default function DogWalking() {
                         <button
                           onClick={() => approveWalkMutation.mutate(walk.id)}
                           disabled={approveWalkMutation.isPending}
-                          className="text-green-600 hover:text-green-800 p-2"
+                          className="text-green-600 hover:text-green-800 p-2 flex items-center gap-1"
                           title="Approve"
                         >
                           <Check className="h-4 w-4" />
+                          <span className="text-green-600 font-medium">Approve</span>
                         </button>
                         <button
                           onClick={() => handleDeleteClick(walk.id)}
