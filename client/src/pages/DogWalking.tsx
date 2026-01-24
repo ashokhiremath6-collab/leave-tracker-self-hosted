@@ -343,7 +343,7 @@ export default function DogWalking() {
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/gif,image/webp"
                 capture="environment"
                 onChange={handlePhotoChange}
                 className="hidden"
