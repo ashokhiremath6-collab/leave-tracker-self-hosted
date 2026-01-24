@@ -86,6 +86,11 @@ Preferred communication style: Simple, everyday language.
 - Monthly summary shows total walks per dogwalker for each month (approved only)
 - History of all approved dog walks with date, time, and notes
 - Delete confirmation dialog prevents accidental deletions
+- **Photo Upload Feature**: Dogwalkers can take/upload photos when recording walks
+  - Photos stored in Replit Object Storage with presigned URL upload flow
+  - HEIC images (iPhone format) automatically converted to JPEG for browser display using heic2any library
+  - Photos display in modal overlay with timestamp showing when photo was taken (from file.lastModified)
+  - Photos limited to JPEG, PNG, GIF, WebP formats for upload; HEIC files converted on-the-fly for viewing
 
 ## External Dependencies
 
