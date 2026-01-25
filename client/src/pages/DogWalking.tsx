@@ -697,7 +697,7 @@ export default function DogWalking() {
           </div>
           
           <div className="bg-white rounded-lg shadow p-6">
-            <h2 className="text-lg font-semibold mb-4">All Dog Walks</h2>
+            <h2 className="text-lg font-semibold mb-4">All dog walks for current month</h2>
             {walks.length === 0 ? (
               <p className="text-gray-500 text-center py-4">No dog walk history yet.</p>
             ) : (
