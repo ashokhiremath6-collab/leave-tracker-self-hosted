@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "../lib/queryClient";
 import { useAuth } from "../hooks/useAuth";
-import { Trash2, Dog, Calendar, Plus, Clock, Check, Camera, Image, Loader2 } from "lucide-react";
+import { Trash2, Dog, Calendar, Plus, Clock, Check, Camera, Image, Loader2, History } from "lucide-react";
 import { useUpload } from "../hooks/use-upload";
 import heic2any from "heic2any";
 
@@ -63,6 +63,21 @@ function getCurrentTime(): string {
   return `${hours}:${minutes}`;
 }
 
+function getCurrentMonthYear(): string {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const year = now.getFullYear();
+  return `${month}/${year}`;
+}
+
+function isCurrentMonth(dateStr: string): boolean {
+  const parts = dateStr.split('/');
+  if (parts.length !== 3) return false;
+  const [, month, year] = parts;
+  const currentMonth = getCurrentMonthYear();
+  return `${month}/${year}` === currentMonth;
+}
+
 export default function DogWalking() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
@@ -72,6 +87,7 @@ export default function DogWalking() {
   const [walkTime, setWalkTime] = useState(getCurrentTime());
   const [notes, setNotes] = useState("");
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'current' | 'history'>('current');
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [photoTakenAt, setPhotoTakenAt] = useState<string | null>(null);
@@ -446,7 +462,33 @@ export default function DogWalking() {
         </form>
       </div>
       
-      {pendingWalks.length > 0 && (
+      {/* Tabs */}
+      <div className="flex gap-2 border-b border-gray-200">
+        <button
+          onClick={() => setActiveTab('current')}
+          className={`px-4 py-2 font-medium text-sm border-b-2 transition-colors ${
+            activeTab === 'current'
+              ? 'border-indigo-600 text-indigo-600'
+              : 'border-transparent text-gray-500 hover:text-gray-700'
+          }`}
+        >
+          <Dog className="h-4 w-4 inline mr-2" />
+          Current Month
+        </button>
+        <button
+          onClick={() => setActiveTab('history')}
+          className={`px-4 py-2 font-medium text-sm border-b-2 transition-colors ${
+            activeTab === 'history'
+              ? 'border-indigo-600 text-indigo-600'
+              : 'border-transparent text-gray-500 hover:text-gray-700'
+          }`}
+        >
+          <History className="h-4 w-4 inline mr-2" />
+          History
+        </button>
+      </div>
+      
+      {activeTab === 'current' && pendingWalks.length > 0 && (
         <div className="bg-amber-50 border border-amber-200 rounded-lg shadow p-6">
           <h2 className="text-lg font-semibold mb-4 flex items-center gap-2 text-amber-800">
             <Clock className="h-5 w-5" />
@@ -517,98 +559,204 @@ export default function DogWalking() {
         </div>
       )}
       
-      <div className="bg-white rounded-lg shadow p-6">
-        <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-          <Calendar className="h-5 w-5" />
-          Monthly Summary
-        </h2>
-        {monthlySummaries.length === 0 ? (
-          <p className="text-gray-500 text-center py-4">No approved dog walk records yet.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Month</th>
-                  <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Deepak Thakur</th>
-                  <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Karu Yadav</th>
-                  <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Total Walks</th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {monthlySummaries.map((summary) => (
-                  <tr key={summary.month}>
-                    <td className="px-6 py-4 whitespace-nowrap font-medium text-gray-900">{formatMonthYear(summary.month)}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center text-gray-700">{summary.deepakThakurCount}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center text-gray-700">{summary.karuYadavCount}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center font-semibold text-gray-900">{summary.totalWalks}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      {/* Current Month Tab Content */}
+      {activeTab === 'current' && (
+        <>
+          <div className="bg-white rounded-lg shadow p-6">
+            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <Calendar className="h-5 w-5" />
+              This Month's Summary
+            </h2>
+            {(() => {
+              const currentMonthSummary = monthlySummaries.find(s => s.month === getCurrentMonthYear());
+              if (!currentMonthSummary) {
+                return <p className="text-gray-500 text-center py-4">No approved dog walks this month yet.</p>;
+              }
+              return (
+                <div className="grid grid-cols-3 gap-4 text-center">
+                  <div className="bg-blue-50 rounded-lg p-4">
+                    <div className="text-2xl font-bold text-blue-600">{currentMonthSummary.deepakThakurCount}</div>
+                    <div className="text-sm text-blue-600">Deepak Thakur</div>
+                  </div>
+                  <div className="bg-green-50 rounded-lg p-4">
+                    <div className="text-2xl font-bold text-green-600">{currentMonthSummary.karuYadavCount}</div>
+                    <div className="text-sm text-green-600">Karu Yadav</div>
+                  </div>
+                  <div className="bg-purple-50 rounded-lg p-4">
+                    <div className="text-2xl font-bold text-purple-600">{currentMonthSummary.totalWalks}</div>
+                    <div className="text-sm text-purple-600">Total Walks</div>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
-        )}
-      </div>
+          
+          <div className="bg-white rounded-lg shadow p-6">
+            <h2 className="text-lg font-semibold mb-4">This Month's Walks</h2>
+            {(() => {
+              const currentMonthWalks = walks.filter(w => isCurrentMonth(w.date));
+              if (currentMonthWalks.length === 0) {
+                return <p className="text-gray-500 text-center py-4">No approved dog walks this month yet.</p>;
+              }
+              return (
+                <div className="overflow-x-auto">
+                  <table className="min-w-full divide-y divide-gray-200">
+                    <thead className="bg-gray-50">
+                      <tr>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Dogwalker</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Time</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Photo</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Notes</th>
+                        {isAdmin && <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>}
+                      </tr>
+                    </thead>
+                    <tbody className="bg-white divide-y divide-gray-200">
+                      {currentMonthWalks.map((walk) => (
+                        <tr key={walk.id}>
+                          <td className="px-6 py-4 whitespace-nowrap text-gray-900">{formatDate(walk.date)}</td>
+                          <td className="px-6 py-4 whitespace-nowrap text-gray-700">{walk.dogwalker}</td>
+                          <td className="px-6 py-4 whitespace-nowrap text-gray-700">{walk.walkTime || '-'}</td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            {walk.photoUrl ? (
+                              <button 
+                                onClick={() => handleViewPhoto(walk.photoUrl!, walk.photoTakenAt || walk.photoUploadedAt, walk.photoLatitude, walk.photoLongitude)}
+                                className="flex items-center gap-1 text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                              >
+                                <Image className="h-4 w-4" />
+                                <span className="text-xs">
+                                  {(walk.photoTakenAt || walk.photoUploadedAt) && new Date(walk.photoTakenAt || walk.photoUploadedAt!).toLocaleString('en-IN', { 
+                                    day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' 
+                                  })}
+                                </span>
+                              </button>
+                            ) : (
+                              <span className="text-gray-400">-</span>
+                            )}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-gray-700">{walk.notes || '-'}</td>
+                          {isAdmin && (
+                            <td className="px-6 py-4 whitespace-nowrap text-right">
+                              <button
+                                onClick={() => handleDeleteClick(walk.id)}
+                                disabled={deleteWalkMutation.isPending}
+                                className="text-red-500 hover:text-red-700 p-2"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            })()}
+          </div>
+        </>
+      )}
       
-      <div className="bg-white rounded-lg shadow p-6">
-        <h2 className="text-lg font-semibold mb-4">Approved Dog Walks</h2>
-        {walks.length === 0 ? (
-          <p className="text-gray-500 text-center py-4">No approved dog walk records yet.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Dogwalker</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Time</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Photo</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Notes</th>
-                  {isAdmin && <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>}
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {walks.map((walk) => (
-                  <tr key={walk.id}>
-                    <td className="px-6 py-4 whitespace-nowrap text-gray-900">{formatDate(walk.date)}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-gray-700">{walk.dogwalker}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-gray-700">{walk.walkTime || '-'}</td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      {walk.photoUrl ? (
-                        <button 
-                          onClick={() => handleViewPhoto(walk.photoUrl!, walk.photoTakenAt || walk.photoUploadedAt, walk.photoLatitude, walk.photoLongitude)}
-                          className="flex items-center gap-1 text-indigo-600 hover:text-indigo-800 cursor-pointer"
-                        >
-                          <Image className="h-4 w-4" />
-                          <span className="text-xs">
-                            {(walk.photoTakenAt || walk.photoUploadedAt) && new Date(walk.photoTakenAt || walk.photoUploadedAt!).toLocaleString('en-IN', { 
-                              day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' 
-                            })}
-                          </span>
-                        </button>
-                      ) : (
-                        <span className="text-gray-400">-</span>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-gray-700">{walk.notes || '-'}</td>
-                    {isAdmin && (
-                      <td className="px-6 py-4 whitespace-nowrap text-right">
-                        <button
-                          onClick={() => handleDeleteClick(walk.id)}
-                          disabled={deleteWalkMutation.isPending}
-                          className="text-red-500 hover:text-red-700 p-2"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      {/* History Tab Content */}
+      {activeTab === 'history' && (
+        <>
+          <div className="bg-white rounded-lg shadow p-6">
+            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <Calendar className="h-5 w-5" />
+              Monthly Summary (All Months)
+            </h2>
+            {monthlySummaries.length === 0 ? (
+              <p className="text-gray-500 text-center py-4">No dog walk history yet.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-gray-200">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Month</th>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Deepak Thakur</th>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Karu Yadav</th>
+                      <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Total Walks</th>
+                    </tr>
+                  </thead>
+                  <tbody className="bg-white divide-y divide-gray-200">
+                    {monthlySummaries.map((summary) => (
+                      <tr key={summary.month} className={summary.month === getCurrentMonthYear() ? 'bg-indigo-50' : ''}>
+                        <td className="px-6 py-4 whitespace-nowrap font-medium text-gray-900">
+                          {formatMonthYear(summary.month)}
+                          {summary.month === getCurrentMonthYear() && <span className="ml-2 text-xs text-indigo-600">(Current)</span>}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-center text-gray-700">{summary.deepakThakurCount}</td>
+                        <td className="px-6 py-4 whitespace-nowrap text-center text-gray-700">{summary.karuYadavCount}</td>
+                        <td className="px-6 py-4 whitespace-nowrap text-center font-semibold text-gray-900">{summary.totalWalks}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+          
+          <div className="bg-white rounded-lg shadow p-6">
+            <h2 className="text-lg font-semibold mb-4">All Dog Walks</h2>
+            {walks.length === 0 ? (
+              <p className="text-gray-500 text-center py-4">No dog walk history yet.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-gray-200">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Dogwalker</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Time</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Photo</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Notes</th>
+                      {isAdmin && <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>}
+                    </tr>
+                  </thead>
+                  <tbody className="bg-white divide-y divide-gray-200">
+                    {walks.map((walk) => (
+                      <tr key={walk.id} className={isCurrentMonth(walk.date) ? 'bg-indigo-50' : ''}>
+                        <td className="px-6 py-4 whitespace-nowrap text-gray-900">{formatDate(walk.date)}</td>
+                        <td className="px-6 py-4 whitespace-nowrap text-gray-700">{walk.dogwalker}</td>
+                        <td className="px-6 py-4 whitespace-nowrap text-gray-700">{walk.walkTime || '-'}</td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          {walk.photoUrl ? (
+                            <button 
+                              onClick={() => handleViewPhoto(walk.photoUrl!, walk.photoTakenAt || walk.photoUploadedAt, walk.photoLatitude, walk.photoLongitude)}
+                              className="flex items-center gap-1 text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                            >
+                              <Image className="h-4 w-4" />
+                              <span className="text-xs">
+                                {(walk.photoTakenAt || walk.photoUploadedAt) && new Date(walk.photoTakenAt || walk.photoUploadedAt!).toLocaleString('en-IN', { 
+                                  day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' 
+                                })}
+                              </span>
+                            </button>
+                          ) : (
+                            <span className="text-gray-400">-</span>
+                          )}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-gray-700">{walk.notes || '-'}</td>
+                        {isAdmin && (
+                          <td className="px-6 py-4 whitespace-nowrap text-right">
+                            <button
+                              onClick={() => handleDeleteClick(walk.id)}
+                              disabled={deleteWalkMutation.isPending}
+                              className="text-red-500 hover:text-red-700 p-2"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </>
+      )}
       
       {deleteConfirmId && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
