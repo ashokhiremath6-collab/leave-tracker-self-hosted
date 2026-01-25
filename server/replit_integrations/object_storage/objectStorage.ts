@@ -240,6 +240,21 @@ export class ObjectStorageService {
       requestedPermission: requestedPermission ?? ObjectPermission.READ,
     });
   }
+
+  // Deletes an object entity by its path (e.g., /objects/uploads/uuid)
+  async deleteObjectEntity(objectPath: string): Promise<boolean> {
+    try {
+      const objectFile = await this.getObjectEntityFile(objectPath);
+      await objectFile.delete();
+      return true;
+    } catch (error) {
+      if (error instanceof ObjectNotFoundError) {
+        return true; // Already deleted, consider success
+      }
+      console.error('Error deleting object:', error);
+      return false;
+    }
+  }
 }
 
 function parseObjectPath(path: string): {

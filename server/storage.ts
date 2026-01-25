@@ -1,4 +1,4 @@
-import { eq, and, sql, desc } from "drizzle-orm";
+import { eq, and, sql, desc, isNotNull, lt } from "drizzle-orm";
 import {
   organizations,
   users,
@@ -121,6 +121,8 @@ export interface IStorage {
   approveDogWalk(id: string, tenantId: string): Promise<DogWalk | null>;
   deleteDogWalk(id: string, tenantId: string): Promise<boolean>;
   getDogWalkMonthlySummaries(tenantId: string): Promise<DogWalkMonthlySummary[]>;
+  getWalksWithExpiredPhotos(daysAfterApproval: number): Promise<DogWalk[]>;
+  clearDogWalkPhoto(id: string): Promise<boolean>;
 }
 
 // In-memory storage implementation for development
@@ -600,6 +602,14 @@ export class MemStorage implements IStorage {
   
   async getDogWalkMonthlySummaries(tenantId: string): Promise<DogWalkMonthlySummary[]> {
     return [];
+  }
+
+  async getWalksWithExpiredPhotos(daysAfterApproval: number): Promise<DogWalk[]> {
+    return [];
+  }
+
+  async clearDogWalkPhoto(id: string): Promise<boolean> {
+    return false;
   }
 }
 
@@ -1359,6 +1369,38 @@ export class DatabaseStorage implements IStorage {
     });
     
     return summaries;
+  }
+
+  async getWalksWithExpiredPhotos(daysAfterApproval: number): Promise<DogWalk[]> {
+    const cutoffDate = new Date();
+    cutoffDate.setDate(cutoffDate.getDate() - daysAfterApproval);
+    
+    // Find approved walks with photos where createdAt is older than cutoff
+    const walks = await db.select()
+      .from(dogWalks)
+      .where(
+        and(
+          eq(dogWalks.status, 'approved'),
+          isNotNull(dogWalks.photoUrl),
+          lt(dogWalks.createdAt, cutoffDate)
+        )
+      );
+    
+    return walks;
+  }
+
+  async clearDogWalkPhoto(id: string): Promise<boolean> {
+    const [result] = await db.update(dogWalks)
+      .set({ 
+        photoUrl: null, 
+        photoUploadedAt: null, 
+        photoTakenAt: null,
+        photoLatitude: null,
+        photoLongitude: null
+      })
+      .where(eq(dogWalks.id, id))
+      .returning();
+    return !!result;
   }
 }
 

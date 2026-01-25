@@ -6,6 +6,7 @@ import { setupAuth } from './replitAuth';
 import { storage } from './storage';
 import { bootstrapDatabase } from './db';
 import { registerObjectStorageRoutes } from './replit_integrations/object_storage';
+import { ObjectStorageService } from './replit_integrations/object_storage/objectStorage';
 
 const app = express();
 const server = createServer(app);
@@ -57,6 +58,29 @@ async function startServer() {
       log('✅ Monthly deduction check completed');
     } catch (error) {
       console.error('❌ Failed to process monthly deductions:', error);
+    }
+    
+    // Cleanup expired dog walk photos (7 days after approval)
+    try {
+      const objectStorage = new ObjectStorageService();
+      const expiredWalks = await storage.getWalksWithExpiredPhotos(7);
+      let cleanedCount = 0;
+      
+      for (const walk of expiredWalks) {
+        if (walk.photoUrl) {
+          const deleted = await objectStorage.deleteObjectEntity(walk.photoUrl);
+          if (deleted) {
+            await storage.clearDogWalkPhoto(walk.id);
+            cleanedCount++;
+          }
+        }
+      }
+      
+      if (cleanedCount > 0) {
+        log(`🗑️ Cleaned up ${cleanedCount} expired dog walk photos`);
+      }
+    } catch (error) {
+      console.error('❌ Failed to cleanup expired photos:', error);
     }
     
     if (isProduction) {
