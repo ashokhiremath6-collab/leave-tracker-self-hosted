@@ -167,6 +167,8 @@ export const dogWalks = pgTable("dog_walks", {
   photoUrl: varchar("photo_url"), // URL to uploaded photo
   photoUploadedAt: timestamp("photo_uploaded_at"), // When photo was uploaded
   photoTakenAt: timestamp("photo_taken_at"), // When photo was actually taken (from EXIF)
+  photoLatitude: real("photo_latitude"), // GPS latitude when photo was taken
+  photoLongitude: real("photo_longitude"), // GPS longitude when photo was taken
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => [
   index("idx_dog_walks_tenant_id").on(table.tenantId),
@@ -296,6 +298,8 @@ export const insertDogWalkSchema = createInsertSchema(dogWalks).omit({
   createdAt: true,
   photoUploadedAt: true, // Will be set by server when photo is provided
   photoTakenAt: true, // Will be set from client EXIF data
+  photoLatitude: true, // Will be set from client geolocation
+  photoLongitude: true, // Will be set from client geolocation
 }).extend({
   date: z.string().regex(/^\d{2}\/\d{2}\/\d{4}$/, "Date must be in DD/MM/YYYY format"),
   dogwalker: z.enum(["Deepak Thakur", "Karu Yadav"], { required_error: "Please select a dogwalker" }),
@@ -303,6 +307,8 @@ export const insertDogWalkSchema = createInsertSchema(dogWalks).omit({
   notes: z.string().optional(),
   photoUrl: z.string().optional(),
   photoTakenAt: z.string().optional(), // ISO date string from EXIF
+  photoLatitude: z.number().optional(), // GPS latitude
+  photoLongitude: z.number().optional(), // GPS longitude
 });
 
 // Types

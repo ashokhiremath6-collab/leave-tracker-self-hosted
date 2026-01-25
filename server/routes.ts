@@ -635,6 +635,8 @@ router.post('/api/dog-walks', authMiddleware, async (req, res) => {
       createdByUserId: req.user?.id,
       photoUploadedAt: validatedData.photoUrl ? new Date() : null,
       photoTakenAt: validatedData.photoTakenAt ? new Date(validatedData.photoTakenAt) : null,
+      photoLatitude: validatedData.photoLatitude ?? null,
+      photoLongitude: validatedData.photoLongitude ?? null,
     });
     res.status(201).json(walk);
   } catch (error) {

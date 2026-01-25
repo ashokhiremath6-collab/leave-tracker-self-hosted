@@ -18,6 +18,8 @@ interface DogWalk {
   photoUrl: string | null;
   photoUploadedAt: string | null;
   photoTakenAt: string | null;
+  photoLatitude: number | null;
+  photoLongitude: number | null;
   createdAt: string;
 }
 
@@ -73,7 +75,9 @@ export default function DogWalking() {
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [photoTakenAt, setPhotoTakenAt] = useState<string | null>(null);
-  const [viewingPhoto, setViewingPhoto] = useState<{ url: string; takenAt: string | null } | null>(null);
+  const [photoLatitude, setPhotoLatitude] = useState<number | null>(null);
+  const [photoLongitude, setPhotoLongitude] = useState<number | null>(null);
+  const [viewingPhoto, setViewingPhoto] = useState<{ url: string; takenAt: string | null; latitude: number | null; longitude: number | null } | null>(null);
   const [convertedPhotoUrl, setConvertedPhotoUrl] = useState<string | null>(null);
   const [isConvertingPhoto, setIsConvertingPhoto] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -114,7 +118,7 @@ export default function DogWalking() {
   });
   
   const createWalkMutation = useMutation({
-    mutationFn: async (data: { date: string; dogwalker: string; walkTime?: string; notes?: string; photoUrl?: string; photoTakenAt?: string }) => {
+    mutationFn: async (data: { date: string; dogwalker: string; walkTime?: string; notes?: string; photoUrl?: string; photoTakenAt?: string; photoLatitude?: number; photoLongitude?: number }) => {
       return apiRequest('/api/dog-walks', {
         method: 'POST',
         body: JSON.stringify(data),
@@ -131,6 +135,8 @@ export default function DogWalking() {
       setPhotoUrl(null);
       setPhotoPreview(null);
       setPhotoTakenAt(null);
+      setPhotoLatitude(null);
+      setPhotoLongitude(null);
     },
   });
   
@@ -171,8 +177,8 @@ export default function DogWalking() {
     setDeleteConfirmId(null);
   };
 
-  const handleViewPhoto = async (url: string, takenAt: string | null) => {
-    setViewingPhoto({ url, takenAt });
+  const handleViewPhoto = async (url: string, takenAt: string | null, latitude: number | null, longitude: number | null) => {
+    setViewingPhoto({ url, takenAt, latitude, longitude });
     setConvertedPhotoUrl(null);
     setIsConvertingPhoto(true);
     
@@ -264,6 +270,20 @@ export default function DogWalking() {
       setPhotoTakenAt(new Date().toISOString());
     }
     
+    // Capture location when photo is selected
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setPhotoLatitude(position.coords.latitude);
+          setPhotoLongitude(position.coords.longitude);
+        },
+        (error) => {
+          console.log('Could not get location:', error.message);
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+    
     try {
       const jpegFile = await convertToJpeg(file);
       
@@ -298,6 +318,8 @@ export default function DogWalking() {
       notes: notes || undefined,
       photoUrl: photoUrl || undefined,
       photoTakenAt: photoTakenAt || undefined,
+      photoLatitude: photoLatitude || undefined,
+      photoLongitude: photoLongitude || undefined,
     });
   };
   
@@ -451,7 +473,7 @@ export default function DogWalking() {
                     <td className="px-6 py-4 whitespace-nowrap">
                       {walk.photoUrl ? (
                         <button 
-                          onClick={() => handleViewPhoto(walk.photoUrl!, walk.photoTakenAt || walk.photoUploadedAt)}
+                          onClick={() => handleViewPhoto(walk.photoUrl!, walk.photoTakenAt || walk.photoUploadedAt, walk.photoLatitude, walk.photoLongitude)}
                           className="flex items-center gap-1 text-indigo-600 hover:text-indigo-800 cursor-pointer"
                         >
                           <Image className="h-4 w-4" />
@@ -554,7 +576,7 @@ export default function DogWalking() {
                     <td className="px-6 py-4 whitespace-nowrap">
                       {walk.photoUrl ? (
                         <button 
-                          onClick={() => handleViewPhoto(walk.photoUrl!, walk.photoTakenAt || walk.photoUploadedAt)}
+                          onClick={() => handleViewPhoto(walk.photoUrl!, walk.photoTakenAt || walk.photoUploadedAt, walk.photoLatitude, walk.photoLongitude)}
                           className="flex items-center gap-1 text-indigo-600 hover:text-indigo-800 cursor-pointer"
                         >
                           <Image className="h-4 w-4" />
@@ -636,11 +658,28 @@ export default function DogWalking() {
                 className="max-w-full max-h-[85vh] object-contain rounded-lg"
               />
             ) : null}
-            {viewingPhoto.takenAt && !isConvertingPhoto && (
-              <div className="absolute bottom-4 left-4 bg-black bg-opacity-60 text-white px-3 py-1 rounded text-sm">
-                Taken: {new Date(viewingPhoto.takenAt).toLocaleString('en-IN', {
-                  day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
-                })}
+            {!isConvertingPhoto && (viewingPhoto.takenAt || (viewingPhoto.latitude && viewingPhoto.longitude)) && (
+              <div className="absolute bottom-4 left-4 bg-black bg-opacity-60 text-white px-3 py-2 rounded text-sm space-y-1">
+                {viewingPhoto.takenAt && (
+                  <div>
+                    Taken: {new Date(viewingPhoto.takenAt).toLocaleString('en-IN', {
+                      day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+                    })}
+                  </div>
+                )}
+                {viewingPhoto.latitude && viewingPhoto.longitude && (
+                  <div>
+                    <a 
+                      href={`https://www.google.com/maps?q=${viewingPhoto.latitude},${viewingPhoto.longitude}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-blue-300 hover:text-blue-200 underline"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      📍 View on Map
+                    </a>
+                  </div>
+                )}
               </div>
             )}
           </div>
