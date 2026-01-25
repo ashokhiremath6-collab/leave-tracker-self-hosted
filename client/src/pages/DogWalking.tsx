@@ -696,65 +696,6 @@ export default function DogWalking() {
             )}
           </div>
           
-          <div className="bg-white rounded-lg shadow p-6">
-            <h2 className="text-lg font-semibold mb-4">All dog walks for current month</h2>
-            {walks.length === 0 ? (
-              <p className="text-gray-500 text-center py-4">No dog walk history yet.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-50">
-                    <tr>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Dogwalker</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Time</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Photo</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Notes</th>
-                      {isAdmin && <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>}
-                    </tr>
-                  </thead>
-                  <tbody className="bg-white divide-y divide-gray-200">
-                    {walks.map((walk) => (
-                      <tr key={walk.id} className={isCurrentMonth(walk.date) ? 'bg-indigo-50' : ''}>
-                        <td className="px-6 py-4 whitespace-nowrap text-gray-900">{formatDate(walk.date)}</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-gray-700">{walk.dogwalker}</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-gray-700">{walk.walkTime || '-'}</td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          {walk.photoUrl ? (
-                            <button 
-                              onClick={() => handleViewPhoto(walk.photoUrl!, walk.photoTakenAt || walk.photoUploadedAt, walk.photoLatitude, walk.photoLongitude)}
-                              className="flex items-center gap-1 text-indigo-600 hover:text-indigo-800 cursor-pointer"
-                            >
-                              <Image className="h-4 w-4" />
-                              <span className="text-xs">
-                                {(walk.photoTakenAt || walk.photoUploadedAt) && new Date(walk.photoTakenAt || walk.photoUploadedAt!).toLocaleString('en-IN', { 
-                                  day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' 
-                                })}
-                              </span>
-                            </button>
-                          ) : (
-                            <span className="text-gray-400">-</span>
-                          )}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-gray-700">{walk.notes || '-'}</td>
-                        {isAdmin && (
-                          <td className="px-6 py-4 whitespace-nowrap text-right">
-                            <button
-                              onClick={() => handleDeleteClick(walk.id)}
-                              disabled={deleteWalkMutation.isPending}
-                              className="text-red-500 hover:text-red-700 p-2"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
         </>
       )}
       
