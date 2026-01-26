@@ -2,8 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { User } from "@shared/schema";
 import { isUnauthorizedError } from "@/lib/authUtils";
 
+type UserWithDogwalker = User & { isDogwalker?: boolean };
+
 export function useAuth() {
-  const { data: user, isLoading, error } = useQuery<User | null>({
+  const { data: user, isLoading, error } = useQuery<UserWithDogwalker | null>({
     queryKey: ["/api/auth/user"],
     retry: false,
   });
@@ -31,6 +33,7 @@ export function useAuth() {
     isAdmin: user?.role === "admin" || user?.role === "super_admin",
     isSuperAdmin,
     isEmployee: user?.role === "employee",
+    isDogwalker: !!user?.isDogwalker,
     needsAuth,
     login,
     logout,

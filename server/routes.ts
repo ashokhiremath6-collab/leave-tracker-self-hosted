@@ -39,7 +39,17 @@ router.get('/api/auth/user', async (req: any, res) => {
     if (!user) {
       return res.json(null); // User not found, return null instead of error
     }
-    res.json(user);
+    
+    // Check if user's linked employee is a dogwalker
+    let isDogwalker = false;
+    if (user.employeeId) {
+      const employee = await storage.getEmployee(user.employeeId, user.tenantId);
+      if (employee?.isDogwalker) {
+        isDogwalker = true;
+      }
+    }
+    
+    res.json({ ...user, isDogwalker });
   } catch (error) {
     console.error("Error fetching user:", error);
     // Even on error, return null instead of 500 to prevent blocking the frontend

@@ -413,6 +413,63 @@ function EmployeeApp() {
   );
 }
 
+function DogwalkerNavigation() {
+  const { logout, user } = useAuth();
+  const { tenantPath } = useTenant();
+  
+  return (
+    <nav className="bg-white shadow-sm border-b" role="navigation" aria-label="Primary">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex justify-between items-center h-16">
+          <div className="flex items-center space-x-4">
+            <h1 className="text-lg lg:text-xl font-semibold text-gray-900">Leave Tracker</h1>
+            <Link
+              href={tenantPath("/dog-walking")}
+              className="px-3 py-2 rounded-md text-sm font-medium text-indigo-600 bg-indigo-50"
+            >
+              Dog Walking
+            </Link>
+          </div>
+          <div className="flex items-center space-x-4">
+            {user && (
+              <span className="text-sm text-gray-600 hidden sm:block">
+                {user.name}
+              </span>
+            )}
+            <button
+              onClick={logout}
+              className="text-gray-600 hover:text-gray-900 text-sm font-medium"
+            >
+              Log out
+            </button>
+          </div>
+        </div>
+      </div>
+    </nav>
+  );
+}
+
+function DogwalkerApp() {
+  const { tenantPath } = useTenant();
+  
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <DogwalkerNavigation />
+      <main className="max-w-6xl mx-auto py-6 sm:px-6 lg:px-8">
+        <Switch>
+          <Route path="/t/:slug/dog-walking" component={DogWalking} />
+          <Route path="/t/:slug/">
+            <Redirect to={tenantPath("/dog-walking")} />
+          </Route>
+          <Route>
+            <Redirect to={tenantPath("/dog-walking")} />
+          </Route>
+        </Switch>
+      </main>
+    </div>
+  );
+}
+
 function EmployeeDashboard() {
   const { user } = useAuth();
   
@@ -579,7 +636,12 @@ function EmployeeLeaveView({ employee }: { employee: Employee }) {
 }
 
 function AuthenticatedApp() {
-  const { isAdmin, isEmployee } = useAuth();
+  const { isAdmin, isEmployee, isDogwalker } = useAuth();
+  
+  // Dogwalkers get their own restricted app (only dog walking page)
+  if (isDogwalker && !isAdmin) {
+    return <DogwalkerApp />;
+  }
   
   if (isAdmin) {
     return <AdminApp />;

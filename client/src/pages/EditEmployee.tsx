@@ -15,7 +15,8 @@ export default function EditEmployee() {
     email: "",
     grossMonthlySalary: "",
     overtimeRate: "",
-    joinDate: ""
+    joinDate: "",
+    isDogwalker: false
   });
 
   // Fetch existing employee data
@@ -32,7 +33,8 @@ export default function EditEmployee() {
         email: employee.email || "",
         grossMonthlySalary: employee.grossMonthlySalary?.toString() || "",
         overtimeRate: employee.overtimeRate?.toString() || "",
-        joinDate: employee.joinDate || ""
+        joinDate: employee.joinDate || "",
+        isDogwalker: employee.isDogwalker || false
       });
     }
   }, [employee]);
@@ -198,6 +200,20 @@ export default function EditEmployee() {
                 placeholder="DD/MM/YYYY"
                 data-testid="input-join-date"
               />
+            </div>
+
+            <div className="flex items-center">
+              <input
+                type="checkbox"
+                id="isDogwalker"
+                name="isDogwalker"
+                checked={formData.isDogwalker}
+                onChange={(e) => setFormData({ ...formData, isDogwalker: e.target.checked })}
+                className="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+              />
+              <label htmlFor="isDogwalker" className="ml-2 block text-sm text-gray-700">
+                This employee is a dogwalker (only sees Dog Walking page)
+              </label>
             </div>
           </div>
 

@@ -13,6 +13,7 @@ export default function AddEmployee() {
     grossMonthlySalary: "",
     overtimeRate: "",
     joinDate: "",
+    isDogwalker: false,
   });
 
   const queryClient = useQueryClient();
@@ -30,7 +31,7 @@ export default function AddEmployee() {
       queryClient.invalidateQueries({ queryKey: ["/api/employees"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
       // Reset form
-      setFormData({ name: "", email: "", grossMonthlySalary: "", overtimeRate: "", joinDate: "" });
+      setFormData({ name: "", email: "", grossMonthlySalary: "", overtimeRate: "", joinDate: "", isDogwalker: false });
       // Navigate back to employees list
       setLocation(tenantPath("/employees"));
     },
@@ -145,6 +146,20 @@ export default function AddEmployee() {
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 data-testid="input-join-date"
               />
+            </div>
+
+            <div className="flex items-center">
+              <input
+                type="checkbox"
+                id="isDogwalker"
+                name="isDogwalker"
+                checked={formData.isDogwalker}
+                onChange={(e) => setFormData({ ...formData, isDogwalker: e.target.checked })}
+                className="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+              />
+              <label htmlFor="isDogwalker" className="ml-2 block text-sm text-gray-700">
+                This employee is a dogwalker (only sees Dog Walking page)
+              </label>
             </div>
           </div>
 

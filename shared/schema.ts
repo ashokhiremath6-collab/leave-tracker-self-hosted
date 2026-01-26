@@ -55,6 +55,7 @@ export const employees = pgTable("employees", {
   overtimeRate: real("overtime_rate").default(0), // Hourly overtime rate
   joinDate: varchar("join_date").notNull(), // DD/MM/YYYY format
   active: boolean("active").notNull().default(true),
+  isDogwalker: boolean("is_dogwalker").notNull().default(false), // If true, user only sees dog walking page
 }, (table) => [
   // Composite unique constraint - email must be unique per tenant
   unique("employees_email_tenant_unique").on(table.email, table.tenantId),
