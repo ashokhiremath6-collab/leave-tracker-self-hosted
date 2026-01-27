@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { User } from "@shared/schema";
 import { isUnauthorizedError } from "@/lib/authUtils";
 
-type UserWithDogwalker = User & { isDogwalker?: boolean };
+type UserWithDogwalker = User & { isDogwalker?: boolean; employeeName?: string | null };
 
 export function useAuth() {
   const { data: user, isLoading, error } = useQuery<UserWithDogwalker | null>({

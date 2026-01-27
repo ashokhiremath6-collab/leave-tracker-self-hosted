@@ -105,21 +105,24 @@ export default function DogWalking() {
   });
   
   useEffect(() => {
-    if (user?.name) {
-      const userName = user.name.toLowerCase().trim();
+    // First try to match by employee name (more reliable for dogwalkers)
+    const nameToMatch = (user as any)?.employeeName || user?.name;
+    if (nameToMatch) {
+      const userName = nameToMatch.toLowerCase().trim();
       const matchingDogwalker = DOGWALKERS.find((walker) => {
         const walkerLower = walker.toLowerCase();
         const walkerFirstName = walkerLower.split(' ')[0];
         return userName.includes(walkerFirstName) || 
                walkerFirstName.includes(userName) ||
                walkerLower.includes(userName) ||
-               userName.includes(walkerLower);
+               userName.includes(walkerLower) ||
+               walkerLower === userName;
       });
       if (matchingDogwalker) {
         setSelectedDogwalker(matchingDogwalker);
       }
     }
-  }, [user?.name]);
+  }, [user]);
   
   const { data: walks = [], isLoading: walksLoading } = useQuery<DogWalk[]>({
     queryKey: ['/api/dog-walks'],
