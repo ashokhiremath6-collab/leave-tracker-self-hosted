@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo } from "react";
+import { useState, useRef, useMemo, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "../lib/queryClient";
 import { useAuth } from "../hooks/useAuth";
@@ -95,6 +95,27 @@ export default function Attendance() {
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>("all");
   const [recordForEmployeeId, setRecordForEmployeeId] = useState<string>(""); // Admin: which employee to record for
   const fileInputRef = useRef<HTMLInputElement>(null);
+  
+  // Pre-fetch location on page load so it's ready instantly when user takes a photo
+  useEffect(() => {
+    if (navigator.geolocation) {
+      setIsCapturingLocation(true);
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          console.log('Pre-fetched location:', position.coords.latitude, position.coords.longitude);
+          setLatitude(position.coords.latitude);
+          setLongitude(position.coords.longitude);
+          setIsCapturingLocation(false);
+        },
+        (error) => {
+          console.log('Could not pre-fetch location:', error.message);
+          setLocationError('Location not available');
+          setIsCapturingLocation(false);
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+  }, []);
   
   const { uploadFile, isUploading } = useUpload({
     onSuccess: (response) => {
@@ -324,28 +345,30 @@ export default function Attendance() {
     const file = e.target.files?.[0];
     if (!file) return;
     
-    setIsCapturingLocation(true);
     setLocationError(null);
     
-    // Capture location using browser geolocation (same as dog walking)
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          console.log('Browser GPS:', position.coords.latitude, position.coords.longitude);
-          setLatitude(position.coords.latitude);
-          setLongitude(position.coords.longitude);
-          setIsCapturingLocation(false);
-        },
-        (error) => {
-          console.log('Could not get location:', error.message);
-          setLocationError('Location not available');
-          setIsCapturingLocation(false);
-        },
-        { enableHighAccuracy: true, timeout: 10000 }
-      );
+    // If we don't have location yet, try to get it now
+    if (!latitude || !longitude) {
+      if (navigator.geolocation) {
+        setIsCapturingLocation(true);
+        navigator.geolocation.getCurrentPosition(
+          (position) => {
+            console.log('Got location on photo:', position.coords.latitude, position.coords.longitude);
+            setLatitude(position.coords.latitude);
+            setLongitude(position.coords.longitude);
+            setIsCapturingLocation(false);
+          },
+          (error) => {
+            console.log('Could not get location:', error.message);
+            setLocationError('Location not available');
+            setIsCapturingLocation(false);
+          },
+          { enableHighAccuracy: true, timeout: 10000 }
+        );
+      }
     } else {
-      setLocationError('Location not supported');
-      setIsCapturingLocation(false);
+      // Location already pre-fetched, no need to wait
+      console.log('Using pre-fetched location:', latitude, longitude);
     }
     
     try {
