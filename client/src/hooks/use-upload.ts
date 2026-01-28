@@ -67,6 +67,7 @@ export function useUpload(options: UseUploadOptions = {}) {
         headers: {
           "Content-Type": "application/json",
         },
+        credentials: "include", // Include cookies for authentication
         body: JSON.stringify({
           name: file.name,
           size: file.size,
@@ -76,7 +77,7 @@ export function useUpload(options: UseUploadOptions = {}) {
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || "Failed to get upload URL");
+        throw new Error(errorData.error || `Failed to get upload URL (${response.status})`);
       }
 
       return response.json();

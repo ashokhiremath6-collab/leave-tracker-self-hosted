@@ -347,7 +347,7 @@ export default function Attendance() {
           setLocationError('Location unavailable');
           setIsCapturingLocation(false);
         },
-        { enableHighAccuracy: true, timeout: 15000, maximumAge: 300000 }
+        { enableHighAccuracy: true, timeout: 10000 }
       );
     } else {
       setLocationError('Location not supported');
