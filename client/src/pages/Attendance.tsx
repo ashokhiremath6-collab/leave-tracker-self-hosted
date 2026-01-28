@@ -399,6 +399,7 @@ export default function Attendance() {
       alert("Please select an employee to record attendance for");
       return;
     }
+    console.log('Submitting attendance with coordinates:', { latitude, longitude });
     createRecordMutation.mutate({
       clockType,
       photoUrl,
