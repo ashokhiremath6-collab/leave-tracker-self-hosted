@@ -56,6 +56,12 @@ Preferred communication style: Simple, everyday language.
 - Real-time statistics including total employees, current leave status, excess leave cases, and total deductions
 - Year-based filtering and leave record aggregation
 
+**Penalties System**:
+- **Late Intimation Penalty**: Staff must inform about boarding a train/flight at least 1 day in advance of their due date. Failure results in a 3-day salary penalty.
+- **Overstay Penalty**: If staff overstays beyond their originally granted leave, extra days are counted as 1.5 times the number of days overstayed.
+- Admin-only access for recording and managing penalties
+- History tracking with penalty type, date, and calculated penalty days
+
 **Loans and Advances System**:
 - Track loan and advance accounts for each employee with opening balance and date
 - Support for multiple transaction types: new loans, new advances, monthly deductions, manual deductions, and salary payments
