@@ -3,6 +3,7 @@ import { storage } from './storage';
 import { insertEmployeeSchema, insertLeaveRequestSchema, insertOvertimeEntrySchema, insertOrganizationSchema, insertLoanAccountSchema, insertLoanTransactionSchema, insertLateAttendanceSchema, insertDogWalkSchema, insertPenaltySchema, insertAttendanceRecordSchema, User, InsertAuditLog } from '@shared/schema';
 import { tenantMiddleware, authMiddleware } from './middleware';
 import { isAuthenticated, isAdmin, isSuperAdmin } from './replitAuth';
+import { verifyDolphinSign } from './imageVerification';
 
 const router = Router({ mergeParams: true });
 
@@ -1173,9 +1174,27 @@ router.post('/api/attendance', isAuthenticated, async (req, res) => {
       ...req.body,
       employeeId: req.user.employeeId,
     });
+    
+    // Verify photo for "Dolphin" sign
+    let dolphinDetected = false;
+    let approvalStatus = 'pending';
+    
+    try {
+      const verification = await verifyDolphinSign(validatedData.photoUrl);
+      dolphinDetected = verification.detected;
+      // Auto-approve if Dolphin sign is detected with high/medium confidence
+      if (dolphinDetected && (verification.confidence === 'high' || verification.confidence === 'medium')) {
+        approvalStatus = 'approved';
+      }
+    } catch (verifyError) {
+      console.error('Photo verification failed, defaulting to pending:', verifyError);
+    }
+    
     const record = await storage.createAttendanceRecord({
       ...validatedData,
       tenantId: req.tenantId,
+      dolphinDetected,
+      approvalStatus,
     });
     res.status(201).json(record);
   } catch (error) {
@@ -1207,6 +1226,54 @@ router.delete('/api/attendance/:id', isAdmin, async (req, res) => {
     res.status(204).send();
   } catch (error) {
     res.status(500).json({ error: 'Failed to delete attendance record' });
+  }
+});
+
+// Get pending attendance records for approval (admin only)
+router.get('/api/attendance/pending', isAdmin, async (req, res) => {
+  try {
+    const records = await storage.getPendingAttendanceRecords(req.tenantId);
+    res.json(records);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch pending attendance records' });
+  }
+});
+
+// Approve attendance record (admin only)
+router.post('/api/attendance/:id/approve', isAdmin, async (req, res) => {
+  try {
+    const user = req.dbUser as User;
+    const record = await storage.approveAttendanceRecord(req.params.id, req.tenantId, user.id);
+    if (!record) {
+      return res.status(404).json({ error: 'Attendance record not found' });
+    }
+    
+    // Log the approval action
+    const employee = await storage.getEmployee(record.employeeId, req.tenantId);
+    await logAction(req, 'approve', 'attendance', record.id, employee?.name || 'Unknown', 'Attendance record approved');
+    
+    res.json(record);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to approve attendance record' });
+  }
+});
+
+// Reject attendance record (admin only)
+router.post('/api/attendance/:id/reject', isAdmin, async (req, res) => {
+  try {
+    const user = req.dbUser as User;
+    const record = await storage.rejectAttendanceRecord(req.params.id, req.tenantId, user.id);
+    if (!record) {
+      return res.status(404).json({ error: 'Attendance record not found' });
+    }
+    
+    // Log the rejection action
+    const employee = await storage.getEmployee(record.employeeId, req.tenantId);
+    await logAction(req, 'reject', 'attendance', record.id, employee?.name || 'Unknown', 'Attendance record rejected');
+    
+    res.json(record);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to reject attendance record' });
   }
 });
 

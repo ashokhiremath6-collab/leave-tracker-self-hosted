@@ -2,7 +2,7 @@ import { useState, useRef, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "../lib/queryClient";
 import { useAuth } from "../hooks/useAuth";
-import { Clock, MapPin, Camera, Loader2, Trash2, Edit, LogIn, LogOut, X, History, Calendar } from "lucide-react";
+import { Clock, MapPin, Camera, Loader2, Trash2, Edit, LogIn, LogOut, X, History, Calendar, Check, XCircle, AlertCircle } from "lucide-react";
 import { useUpload } from "../hooks/use-upload";
 import { Link } from "wouter";
 import { useTenant } from "../contexts/TenantContext";
@@ -18,6 +18,10 @@ interface AttendanceRecord {
   longitude: number | null;
   timestamp: string;
   notes: string | null;
+  approvalStatus: 'approved' | 'pending' | 'rejected';
+  dolphinDetected: boolean;
+  approvedBy: string | null;
+  approvedAt: string | null;
   createdAt: string;
 }
 
@@ -178,6 +182,32 @@ export default function Attendance() {
       queryClient.invalidateQueries({ queryKey: ['/api/attendance'] });
       queryClient.invalidateQueries({ queryKey: ['/api/attendance/my'] });
       setDeleteConfirmId(null);
+    },
+  });
+
+  // Query for pending attendance records (admin only)
+  const { data: pendingRecords = [] } = useQuery<AttendanceRecord[]>({
+    queryKey: ['/api/attendance/pending'],
+    enabled: isAdmin,
+  });
+
+  const approveRecordMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return apiRequest(`/api/attendance/${id}/approve`, { method: 'POST' });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/attendance'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/attendance/pending'] });
+    },
+  });
+
+  const rejectRecordMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return apiRequest(`/api/attendance/${id}/reject`, { method: 'POST' });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/attendance'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/attendance/pending'] });
     },
   });
 
@@ -554,6 +584,63 @@ export default function Attendance() {
         </form>
       </div>
 
+      {/* Pending Approvals Section (Admin only) */}
+      {isAdmin && pendingRecords.length > 0 && (
+        <div className="bg-yellow-50 border border-yellow-200 rounded-lg shadow p-6">
+          <h2 className="text-lg font-semibold mb-4 text-yellow-800 flex items-center gap-2">
+            <AlertCircle className="h-5 w-5" />
+            Pending Approvals ({pendingRecords.length})
+          </h2>
+          <div className="space-y-3">
+            {pendingRecords.map((record) => (
+              <div key={record.id} className="bg-white border rounded-lg p-4 flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <button
+                    onClick={() => handleViewPhoto(record.photoUrl, record.latitude, record.longitude, record.timestamp)}
+                    className="h-12 w-12 rounded-lg bg-gray-100 flex items-center justify-center hover:bg-gray-200 overflow-hidden"
+                  >
+                    <Camera className="h-5 w-5 text-gray-400" />
+                  </button>
+                  <div>
+                    <div className="font-medium">{getEmployeeName(record.employeeId)}</div>
+                    <div className="flex items-center gap-2 text-sm">
+                      {record.clockType === 'clock_in' ? (
+                        <span className="text-green-600">Clock In</span>
+                      ) : (
+                        <span className="text-red-600">Clock Out</span>
+                      )}
+                      <span className="text-gray-500">at {formatTime(record.timestamp)}</span>
+                    </div>
+                    <div className="text-xs text-gray-400">{formatDate(record.timestamp)}</div>
+                    {!record.dolphinDetected && (
+                      <div className="text-xs text-orange-600 mt-1">Dolphin sign not detected in photo</div>
+                    )}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => approveRecordMutation.mutate(record.id)}
+                    disabled={approveRecordMutation.isPending}
+                    className="px-3 py-1.5 bg-green-600 text-white rounded-lg hover:bg-green-700 flex items-center gap-1 disabled:opacity-50"
+                  >
+                    <Check className="h-4 w-4" />
+                    Approve
+                  </button>
+                  <button
+                    onClick={() => rejectRecordMutation.mutate(record.id)}
+                    disabled={rejectRecordMutation.isPending}
+                    className="px-3 py-1.5 bg-red-600 text-white rounded-lg hover:bg-red-700 flex items-center gap-1 disabled:opacity-50"
+                  >
+                    <XCircle className="h-4 w-4" />
+                    Reject
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Current Month Attendance Records */}
       <div className="bg-white rounded-lg shadow p-6">
         <h2 className="text-lg font-semibold mb-4">
@@ -597,6 +684,22 @@ export default function Attendance() {
                               </span>
                             )}
                             <span className="text-gray-500">at {formatTime(record.timestamp)}</span>
+                            {record.approvalStatus === 'approved' ? (
+                              <span className="flex items-center gap-1 text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full">
+                                <Check className="h-3 w-3" />
+                                {record.dolphinDetected ? 'Auto-Approved' : 'Approved'}
+                              </span>
+                            ) : record.approvalStatus === 'pending' ? (
+                              <span className="flex items-center gap-1 text-xs bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded-full">
+                                <AlertCircle className="h-3 w-3" />
+                                Pending
+                              </span>
+                            ) : (
+                              <span className="flex items-center gap-1 text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full">
+                                <XCircle className="h-3 w-3" />
+                                Rejected
+                              </span>
+                            )}
                           </div>
                           {isAdmin && (
                             <div className="text-sm text-gray-500">{getEmployeeName(record.employeeId)}</div>

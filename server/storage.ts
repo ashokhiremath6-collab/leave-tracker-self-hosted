@@ -1587,7 +1587,7 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(attendanceRecords.timestamp));
   }
 
-  async createAttendanceRecord(record: InsertAttendanceRecord & { tenantId: string }): Promise<AttendanceRecord> {
+  async createAttendanceRecord(record: InsertAttendanceRecord & { tenantId: string; dolphinDetected?: boolean; approvalStatus?: string }): Promise<AttendanceRecord> {
     const [result] = await db.insert(attendanceRecords).values({
       tenantId: record.tenantId,
       employeeId: record.employeeId,
@@ -1596,6 +1596,8 @@ export class DatabaseStorage implements IStorage {
       latitude: record.latitude || null,
       longitude: record.longitude || null,
       notes: record.notes || null,
+      dolphinDetected: record.dolphinDetected || false,
+      approvalStatus: record.approvalStatus || 'pending',
     }).returning();
     return result;
   }
@@ -1612,6 +1614,37 @@ export class DatabaseStorage implements IStorage {
     const result = await db.delete(attendanceRecords)
       .where(and(eq(attendanceRecords.id, id), eq(attendanceRecords.tenantId, tenantId)));
     return (result.rowCount ?? 0) > 0;
+  }
+
+  async getPendingAttendanceRecords(tenantId: string): Promise<AttendanceRecord[]> {
+    return db.select()
+      .from(attendanceRecords)
+      .where(and(eq(attendanceRecords.tenantId, tenantId), eq(attendanceRecords.approvalStatus, 'pending')))
+      .orderBy(desc(attendanceRecords.timestamp));
+  }
+
+  async approveAttendanceRecord(id: string, tenantId: string, userId: string): Promise<AttendanceRecord | undefined> {
+    const [result] = await db.update(attendanceRecords)
+      .set({
+        approvalStatus: 'approved',
+        approvedBy: userId,
+        approvedAt: new Date(),
+      })
+      .where(and(eq(attendanceRecords.id, id), eq(attendanceRecords.tenantId, tenantId)))
+      .returning();
+    return result;
+  }
+
+  async rejectAttendanceRecord(id: string, tenantId: string, userId: string): Promise<AttendanceRecord | undefined> {
+    const [result] = await db.update(attendanceRecords)
+      .set({
+        approvalStatus: 'rejected',
+        approvedBy: userId,
+        approvedAt: new Date(),
+      })
+      .where(and(eq(attendanceRecords.id, id), eq(attendanceRecords.tenantId, tenantId)))
+      .returning();
+    return result;
   }
 }
 

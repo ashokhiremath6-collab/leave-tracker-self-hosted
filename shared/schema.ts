@@ -228,12 +228,17 @@ export const attendanceRecords = pgTable("attendance_records", {
   longitude: real("longitude"),
   timestamp: timestamp("timestamp").defaultNow().notNull(),
   notes: varchar("notes"),
+  approvalStatus: varchar("approval_status").notNull().default("pending"), // 'approved', 'pending', 'rejected'
+  dolphinDetected: boolean("dolphin_detected").default(false), // True if "Dolphin" sign detected in photo
+  approvedBy: varchar("approved_by").references(() => users.id), // Admin who approved (if manual approval)
+  approvedAt: timestamp("approved_at"), // When approved
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => [
   index("idx_attendance_records_tenant_id").on(table.tenantId),
   index("idx_attendance_records_employee_id").on(table.employeeId),
   index("idx_attendance_records_timestamp").on(table.timestamp),
   index("idx_attendance_records_clock_type").on(table.clockType),
+  index("idx_attendance_records_approval_status").on(table.approvalStatus),
 ]);
 
 // Validation schemas
