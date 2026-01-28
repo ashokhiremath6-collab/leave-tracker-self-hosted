@@ -1167,12 +1167,24 @@ router.get('/api/attendance/employee/:employeeId', isAdmin, async (req, res) => 
 
 router.post('/api/attendance', isAuthenticated, async (req, res) => {
   try {
-    if (!req.user?.employeeId) {
+    const user = req.dbUser as User;
+    const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
+    
+    // For admins, use the provided employeeId; for regular users, use their own employeeId
+    let employeeId: string;
+    if (isAdmin && req.body.employeeId) {
+      // Admin recording on behalf of an employee
+      employeeId = req.body.employeeId;
+    } else if (req.user?.employeeId) {
+      // Regular user recording their own attendance
+      employeeId = req.user.employeeId;
+    } else {
       return res.status(400).json({ error: 'No employee record linked to this user' });
     }
+    
     const validatedData = insertAttendanceRecordSchema.parse({
       ...req.body,
-      employeeId: req.user.employeeId,
+      employeeId,
     });
     
     // Verify location against Dolphin building coordinates
@@ -1193,6 +1205,7 @@ router.post('/api/attendance', isAuthenticated, async (req, res) => {
     if (error instanceof Error && error.name === 'ZodError') {
       return res.status(400).json({ error: 'Invalid attendance data', details: error });
     }
+    console.error('Failed to create attendance record:', error);
     res.status(500).json({ error: 'Failed to create attendance record' });
   }
 });

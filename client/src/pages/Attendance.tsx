@@ -93,6 +93,7 @@ export default function Attendance() {
   const [editingRecord, setEditingRecord] = useState<AttendanceRecord | null>(null);
   const [editNotes, setEditNotes] = useState("");
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>("all");
+  const [recordForEmployeeId, setRecordForEmployeeId] = useState<string>(""); // Admin: which employee to record for
   const fileInputRef = useRef<HTMLInputElement>(null);
   
   const { uploadFile, isUploading } = useUpload({
@@ -146,7 +147,7 @@ export default function Attendance() {
   }, [currentMonthRecords]);
 
   const createRecordMutation = useMutation({
-    mutationFn: async (data: { clockType: string; photoUrl: string; latitude?: number; longitude?: number; notes?: string }) => {
+    mutationFn: async (data: { clockType: string; photoUrl: string; latitude?: number; longitude?: number; notes?: string; employeeId?: string }) => {
       return apiRequest('/api/attendance', {
         method: 'POST',
         body: JSON.stringify(data),
@@ -155,7 +156,9 @@ export default function Attendance() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/attendance'] });
       queryClient.invalidateQueries({ queryKey: ['/api/attendance/my'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/attendance/pending'] });
       resetForm();
+      setRecordForEmployeeId(""); // Reset the employee selector
     },
   });
 
@@ -365,12 +368,17 @@ export default function Attendance() {
       alert("Please take or upload a photo");
       return;
     }
+    if (isAdmin && !recordForEmployeeId) {
+      alert("Please select an employee to record attendance for");
+      return;
+    }
     createRecordMutation.mutate({
       clockType,
       photoUrl,
       latitude: latitude || undefined,
       longitude: longitude || undefined,
       notes: notes || undefined,
+      employeeId: isAdmin ? recordForEmployeeId : undefined,
     });
   };
 
@@ -491,6 +499,27 @@ export default function Attendance() {
               Clock Out
             </button>
           </div>
+
+          {/* Employee Selector (Admin only) */}
+          {isAdmin && (
+            <div className="space-y-2">
+              <label htmlFor="record-for-employee" className="block text-sm font-medium text-gray-700">
+                Record for Employee <span className="text-red-500">*</span>
+              </label>
+              <select
+                id="record-for-employee"
+                value={recordForEmployeeId}
+                onChange={(e) => setRecordForEmployeeId(e.target.value)}
+                className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                required
+              >
+                <option value="">Select an employee...</option>
+                {employees.map((emp) => (
+                  <option key={emp.id} value={emp.id}>{emp.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div className="space-y-2">
             <label className="block text-sm font-medium text-gray-700">
