@@ -159,6 +159,11 @@ export default function Attendance() {
       queryClient.invalidateQueries({ queryKey: ['/api/attendance/pending'] });
       resetForm();
       setRecordForEmployeeId(""); // Reset the employee selector
+      alert("Attendance recorded successfully!");
+    },
+    onError: (error: Error) => {
+      console.error('Failed to create attendance:', error);
+      alert(`Failed to record attendance: ${error.message}`);
     },
   });
 
@@ -322,19 +327,27 @@ export default function Attendance() {
     setIsCapturingLocation(true);
     setLocationError(null);
     
+    // Try to get location with a short timeout - don't block the form
     if (navigator.geolocation) {
+      const timeoutId = setTimeout(() => {
+        setLocationError('Location timeout');
+        setIsCapturingLocation(false);
+      }, 5000); // 5 second timeout
+      
       navigator.geolocation.getCurrentPosition(
         (position) => {
+          clearTimeout(timeoutId);
           setLatitude(position.coords.latitude);
           setLongitude(position.coords.longitude);
           setIsCapturingLocation(false);
         },
         (error) => {
+          clearTimeout(timeoutId);
           console.log('Could not get location:', error.message);
           setLocationError('Location not available');
           setIsCapturingLocation(false);
         },
-        { enableHighAccuracy: true, timeout: 10000 }
+        { enableHighAccuracy: true, timeout: 5000, maximumAge: 60000 }
       );
     } else {
       setLocationError('Location not supported');
@@ -561,7 +574,7 @@ export default function Attendance() {
                 </span>
               )}
               {locationError && (
-                <span className="text-sm text-amber-600">{locationError}</span>
+                <span className="text-sm text-amber-600">{locationError} - will need approval</span>
               )}
             </div>
             {photoPreview && (
