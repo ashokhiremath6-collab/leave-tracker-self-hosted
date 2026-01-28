@@ -569,21 +569,19 @@ export default function Attendance() {
                   Uploading...
                 </span>
               )}
-              {isCapturingLocation && (
-                <span className="flex items-center gap-1 text-sm text-gray-500">
-                  <MapPin className="h-4 w-4 animate-pulse" />
-                  Getting location...
-                </span>
-              )}
-              {latitude && longitude && (
+              {latitude && longitude ? (
                 <span className="flex items-center gap-1 text-sm text-green-600">
                   <MapPin className="h-4 w-4" />
                   Location captured
                 </span>
-              )}
-              {locationError && (
-                <span className="text-sm text-amber-600">{locationError} - will need approval</span>
-              )}
+              ) : isCapturingLocation ? (
+                <span className="flex items-center gap-1 text-sm text-gray-400">
+                  <MapPin className="h-4 w-4" />
+                  (getting location...)
+                </span>
+              ) : locationError ? (
+                <span className="text-sm text-gray-400">No location</span>
+              ) : null}
             </div>
             {photoPreview && (
               <div className="mt-2">
