@@ -10,6 +10,7 @@ import {
   lateAttendance,
   dogWalks,
   auditLogs,
+  penalties,
   type Organization,
   type User,
   type Employee,
@@ -20,6 +21,7 @@ import {
   type LateAttendance,
   type DogWalk,
   type AuditLog,
+  type Penalty,
   type InsertOrganization,
   type InsertUser,
   type InsertEmployee,
@@ -30,6 +32,7 @@ import {
   type InsertLateAttendance,
   type InsertDogWalk,
   type InsertAuditLog,
+  type InsertPenalty,
   type OvertimeMonthlySummary,
   type DogWalkMonthlySummary
 } from "@shared/schema";
@@ -130,6 +133,12 @@ export interface IStorage {
   // Audit log methods (tenant-scoped)
   getAuditLogs(tenantId: string, limit?: number): Promise<AuditLog[]>;
   createAuditLog(log: InsertAuditLog & { tenantId: string }): Promise<AuditLog>;
+  
+  // Penalty methods (tenant-scoped)
+  getPenalties(tenantId: string): Promise<Penalty[]>;
+  getPenaltiesByEmployee(employeeId: string, tenantId: string): Promise<Penalty[]>;
+  createPenalty(penalty: InsertPenalty & { tenantId: string }): Promise<Penalty>;
+  deletePenalty(id: string, tenantId: string): Promise<boolean>;
 }
 
 // In-memory storage implementation for development
@@ -643,6 +652,46 @@ export class MemStorage implements IStorage {
     };
     this.auditLogsStore.push(newLog);
     return newLog;
+  }
+
+  // Penalty methods (MemStorage - basic implementation)
+  private penaltiesStore: Penalty[] = [];
+
+  async getPenalties(tenantId: string): Promise<Penalty[]> {
+    return this.penaltiesStore
+      .filter(p => p.tenantId === tenantId)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
+  async getPenaltiesByEmployee(employeeId: string, tenantId: string): Promise<Penalty[]> {
+    return this.penaltiesStore
+      .filter(p => p.tenantId === tenantId && p.employeeId === employeeId)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
+  async createPenalty(penalty: InsertPenalty & { tenantId: string }): Promise<Penalty> {
+    const newPenalty: Penalty = {
+      id: crypto.randomUUID(),
+      tenantId: penalty.tenantId,
+      employeeId: penalty.employeeId,
+      penaltyType: penalty.penaltyType,
+      penaltyDate: penalty.penaltyDate,
+      originalLeaveEndDate: penalty.originalLeaveEndDate || null,
+      actualReturnDate: penalty.actualReturnDate || null,
+      overstayDays: penalty.overstayDays || null,
+      penaltyDays: penalty.penaltyDays,
+      notes: penalty.notes || null,
+      createdAt: new Date(),
+    };
+    this.penaltiesStore.push(newPenalty);
+    return newPenalty;
+  }
+
+  async deletePenalty(id: string, tenantId: string): Promise<boolean> {
+    const index = this.penaltiesStore.findIndex(p => p.id === id && p.tenantId === tenantId);
+    if (index === -1) return false;
+    this.penaltiesStore.splice(index, 1);
+    return true;
   }
 }
 
@@ -1456,6 +1505,42 @@ export class DatabaseStorage implements IStorage {
       details: log.details || null,
     }).returning();
     return result;
+  }
+
+  // Penalty methods
+  async getPenalties(tenantId: string): Promise<Penalty[]> {
+    return db.select()
+      .from(penalties)
+      .where(eq(penalties.tenantId, tenantId))
+      .orderBy(desc(penalties.createdAt));
+  }
+
+  async getPenaltiesByEmployee(employeeId: string, tenantId: string): Promise<Penalty[]> {
+    return db.select()
+      .from(penalties)
+      .where(and(eq(penalties.employeeId, employeeId), eq(penalties.tenantId, tenantId)))
+      .orderBy(desc(penalties.createdAt));
+  }
+
+  async createPenalty(penalty: InsertPenalty & { tenantId: string }): Promise<Penalty> {
+    const [result] = await db.insert(penalties).values({
+      tenantId: penalty.tenantId,
+      employeeId: penalty.employeeId,
+      penaltyType: penalty.penaltyType,
+      penaltyDate: penalty.penaltyDate,
+      originalLeaveEndDate: penalty.originalLeaveEndDate || null,
+      actualReturnDate: penalty.actualReturnDate || null,
+      overstayDays: penalty.overstayDays || null,
+      penaltyDays: penalty.penaltyDays,
+      notes: penalty.notes || null,
+    }).returning();
+    return result;
+  }
+
+  async deletePenalty(id: string, tenantId: string): Promise<boolean> {
+    const result = await db.delete(penalties)
+      .where(and(eq(penalties.id, id), eq(penalties.tenantId, tenantId)));
+    return (result.rowCount ?? 0) > 0;
   }
 }
 
