@@ -1,0 +1,626 @@
+import { useState, useRef } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "../lib/queryClient";
+import { useAuth } from "../hooks/useAuth";
+import { Clock, MapPin, Camera, Loader2, Trash2, Edit, LogIn, LogOut, X } from "lucide-react";
+import { useUpload } from "../hooks/use-upload";
+import heic2any from "heic2any";
+
+interface AttendanceRecord {
+  id: string;
+  tenantId: string;
+  employeeId: string;
+  clockType: 'clock_in' | 'clock_out';
+  photoUrl: string;
+  latitude: number | null;
+  longitude: number | null;
+  timestamp: string;
+  notes: string | null;
+  createdAt: string;
+}
+
+interface Employee {
+  id: string;
+  name: string;
+  email: string;
+}
+
+function formatDateTime(isoString: string): string {
+  const date = new Date(isoString);
+  const day = String(date.getDate()).padStart(2, '0');
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const month = months[date.getMonth()];
+  const year = date.getFullYear();
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${day}-${month}-${year} ${hours}:${minutes}`;
+}
+
+function formatDate(isoString: string): string {
+  const date = new Date(isoString);
+  const day = String(date.getDate()).padStart(2, '0');
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const month = months[date.getMonth()];
+  const year = date.getFullYear();
+  return `${day}-${month}-${year}`;
+}
+
+function formatTime(isoString: string): string {
+  const date = new Date(isoString);
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${hours}:${minutes}`;
+}
+
+export default function Attendance() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
+  
+  const [clockType, setClockType] = useState<'clock_in' | 'clock_out'>('clock_in');
+  const [notes, setNotes] = useState("");
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [latitude, setLatitude] = useState<number | null>(null);
+  const [longitude, setLongitude] = useState<number | null>(null);
+  const [isCapturingLocation, setIsCapturingLocation] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [viewingPhoto, setViewingPhoto] = useState<{ url: string; latitude: number | null; longitude: number | null; timestamp: string } | null>(null);
+  const [convertedPhotoUrl, setConvertedPhotoUrl] = useState<string | null>(null);
+  const [isConvertingPhoto, setIsConvertingPhoto] = useState(false);
+  const [editingRecord, setEditingRecord] = useState<AttendanceRecord | null>(null);
+  const [editNotes, setEditNotes] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  
+  const { uploadFile, isUploading } = useUpload({
+    onSuccess: (response) => {
+      setPhotoUrl(response.objectPath);
+    },
+  });
+
+  const { data: myRecords = [], isLoading: myRecordsLoading } = useQuery<AttendanceRecord[]>({
+    queryKey: ['/api/attendance/my'],
+    enabled: !isAdmin,
+  });
+
+  const { data: allRecords = [], isLoading: allRecordsLoading } = useQuery<AttendanceRecord[]>({
+    queryKey: ['/api/attendance'],
+    enabled: isAdmin,
+  });
+
+  const { data: employees = [] } = useQuery<Employee[]>({
+    queryKey: ['/api/employees'],
+    enabled: isAdmin,
+  });
+
+  const records = isAdmin ? allRecords : myRecords;
+  const isLoading = isAdmin ? allRecordsLoading : myRecordsLoading;
+
+  const createRecordMutation = useMutation({
+    mutationFn: async (data: { clockType: string; photoUrl: string; latitude?: number; longitude?: number; notes?: string }) => {
+      return apiRequest('/api/attendance', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/attendance'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/attendance/my'] });
+      resetForm();
+    },
+  });
+
+  const updateRecordMutation = useMutation({
+    mutationFn: async ({ id, notes }: { id: string; notes: string }) => {
+      return apiRequest(`/api/attendance/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ notes }),
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/attendance'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/attendance/my'] });
+      setEditingRecord(null);
+      setEditNotes("");
+    },
+  });
+
+  const deleteRecordMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return apiRequest(`/api/attendance/${id}`, { method: 'DELETE' });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/attendance'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/attendance/my'] });
+      setDeleteConfirmId(null);
+    },
+  });
+
+  const resetForm = () => {
+    setClockType('clock_in');
+    setNotes("");
+    setPhotoUrl(null);
+    setPhotoPreview(null);
+    setLatitude(null);
+    setLongitude(null);
+    setLocationError(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  const getEmployeeName = (employeeId: string): string => {
+    const emp = employees.find(e => e.id === employeeId);
+    return emp ? emp.name : "Unknown";
+  };
+
+  const handleViewPhoto = async (url: string, lat: number | null, lng: number | null, timestamp: string) => {
+    setViewingPhoto({ url, latitude: lat, longitude: lng, timestamp });
+    setConvertedPhotoUrl(null);
+    setIsConvertingPhoto(true);
+    
+    try {
+      const response = await fetch(url);
+      const blob = await response.blob();
+      
+      if (blob.type === 'image/heic' || blob.type === 'image/heif' || url.toLowerCase().includes('.heic')) {
+        const convertedBlob = await heic2any({
+          blob,
+          toType: 'image/jpeg',
+          quality: 0.85
+        });
+        const resultBlob = Array.isArray(convertedBlob) ? convertedBlob[0] : convertedBlob;
+        const objectUrl = URL.createObjectURL(resultBlob);
+        setConvertedPhotoUrl(objectUrl);
+      } else {
+        const objectUrl = URL.createObjectURL(blob);
+        setConvertedPhotoUrl(objectUrl);
+      }
+    } catch (error) {
+      console.error('Error loading/converting image:', error);
+      setConvertedPhotoUrl(url);
+    } finally {
+      setIsConvertingPhoto(false);
+    }
+  };
+
+  const handleClosePhoto = () => {
+    if (convertedPhotoUrl && convertedPhotoUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(convertedPhotoUrl);
+    }
+    setViewingPhoto(null);
+    setConvertedPhotoUrl(null);
+  };
+
+  const convertToJpeg = (file: File): Promise<File> => {
+    return new Promise((resolve, reject) => {
+      const img = new window.Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const maxSize = 1920;
+        let width = img.width;
+        let height = img.height;
+        
+        if (width > maxSize || height > maxSize) {
+          if (width > height) {
+            height = (height / width) * maxSize;
+            width = maxSize;
+          } else {
+            width = (width / height) * maxSize;
+            height = maxSize;
+          }
+        }
+        
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Failed to get canvas context'));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        
+        canvas.toBlob((blob) => {
+          if (!blob) {
+            reject(new Error('Failed to convert image'));
+            return;
+          }
+          const jpegFile = new File([blob], file.name.replace(/\.[^.]+$/, '.jpg'), {
+            type: 'image/jpeg',
+            lastModified: file.lastModified,
+          });
+          resolve(jpegFile);
+        }, 'image/jpeg', 0.85);
+      };
+      img.onerror = () => reject(new Error('Failed to load image'));
+      img.src = URL.createObjectURL(file);
+    });
+  };
+
+  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    setIsCapturingLocation(true);
+    setLocationError(null);
+    
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setLatitude(position.coords.latitude);
+          setLongitude(position.coords.longitude);
+          setIsCapturingLocation(false);
+        },
+        (error) => {
+          console.log('Could not get location:', error.message);
+          setLocationError('Location not available');
+          setIsCapturingLocation(false);
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    } else {
+      setLocationError('Location not supported');
+      setIsCapturingLocation(false);
+    }
+    
+    try {
+      const jpegFile = await convertToJpeg(file);
+      
+      const reader = new FileReader();
+      reader.onload = (loadEvent) => {
+        setPhotoPreview(loadEvent.target?.result as string);
+      };
+      reader.readAsDataURL(jpegFile);
+      
+      await uploadFile(jpegFile);
+    } catch (error) {
+      console.error('Error converting image:', error);
+      const reader = new FileReader();
+      reader.onload = (loadEvent) => {
+        setPhotoPreview(loadEvent.target?.result as string);
+      };
+      reader.readAsDataURL(file);
+      await uploadFile(file);
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!photoUrl) {
+      alert("Please take or upload a photo");
+      return;
+    }
+    createRecordMutation.mutate({
+      clockType,
+      photoUrl,
+      latitude: latitude || undefined,
+      longitude: longitude || undefined,
+      notes: notes || undefined,
+    });
+  };
+
+  const groupRecordsByDate = (records: AttendanceRecord[]) => {
+    const groups: { [key: string]: AttendanceRecord[] } = {};
+    records.forEach(record => {
+      const dateKey = formatDate(record.timestamp);
+      if (!groups[dateKey]) {
+        groups[dateKey] = [];
+      }
+      groups[dateKey].push(record);
+    });
+    return groups;
+  };
+
+  if (isLoading) {
+    return <div className="text-center py-8">Loading...</div>;
+  }
+
+  const groupedRecords = groupRecordsByDate(records);
+
+  return (
+    <div className="space-y-6 px-4">
+      <div className="flex items-center gap-3">
+        <Clock className="h-8 w-8 text-blue-600" />
+        <h1 className="text-2xl font-bold text-gray-900">Attendance</h1>
+      </div>
+
+      {/* Clock In/Out Form */}
+      <div className="bg-white rounded-lg shadow p-6">
+        <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+          {clockType === 'clock_in' ? <LogIn className="h-5 w-5 text-green-600" /> : <LogOut className="h-5 w-5 text-red-600" />}
+          Record Attendance
+        </h2>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="flex gap-4">
+            <button
+              type="button"
+              onClick={() => setClockType('clock_in')}
+              className={`flex-1 py-3 px-4 rounded-lg font-medium flex items-center justify-center gap-2 ${
+                clockType === 'clock_in'
+                  ? 'bg-green-600 text-white'
+                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+              }`}
+            >
+              <LogIn className="h-5 w-5" />
+              Clock In
+            </button>
+            <button
+              type="button"
+              onClick={() => setClockType('clock_out')}
+              className={`flex-1 py-3 px-4 rounded-lg font-medium flex items-center justify-center gap-2 ${
+                clockType === 'clock_out'
+                  ? 'bg-red-600 text-white'
+                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+              }`}
+            >
+              <LogOut className="h-5 w-5" />
+              Clock Out
+            </button>
+          </div>
+
+          <div className="space-y-2">
+            <label className="block text-sm font-medium text-gray-700">
+              Photo (required)
+            </label>
+            <div className="flex items-center gap-4">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={handlePhotoChange}
+                className="hidden"
+                id="attendance-photo"
+              />
+              <label
+                htmlFor="attendance-photo"
+                className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 rounded-lg cursor-pointer hover:bg-blue-100"
+              >
+                <Camera className="h-5 w-5" />
+                {photoPreview ? 'Change Photo' : 'Take Photo'}
+              </label>
+              {isUploading && (
+                <span className="flex items-center gap-1 text-sm text-gray-500">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Uploading...
+                </span>
+              )}
+              {isCapturingLocation && (
+                <span className="flex items-center gap-1 text-sm text-gray-500">
+                  <MapPin className="h-4 w-4 animate-pulse" />
+                  Getting location...
+                </span>
+              )}
+              {latitude && longitude && (
+                <span className="flex items-center gap-1 text-sm text-green-600">
+                  <MapPin className="h-4 w-4" />
+                  Location captured
+                </span>
+              )}
+              {locationError && (
+                <span className="text-sm text-amber-600">{locationError}</span>
+              )}
+            </div>
+            {photoPreview && (
+              <div className="mt-2">
+                <img
+                  src={photoPreview}
+                  alt="Preview"
+                  className="h-32 w-32 object-cover rounded-lg border"
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <label htmlFor="notes" className="block text-sm font-medium text-gray-700">
+              Notes (optional)
+            </label>
+            <input
+              type="text"
+              id="notes"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Add any notes..."
+              className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={!photoUrl || createRecordMutation.isPending || isUploading}
+            className={`w-full py-3 px-4 rounded-lg font-medium flex items-center justify-center gap-2 ${
+              clockType === 'clock_in'
+                ? 'bg-green-600 hover:bg-green-700 text-white disabled:bg-green-300'
+                : 'bg-red-600 hover:bg-red-700 text-white disabled:bg-red-300'
+            }`}
+          >
+            {createRecordMutation.isPending ? (
+              <>
+                <Loader2 className="h-5 w-5 animate-spin" />
+                Recording...
+              </>
+            ) : (
+              <>
+                {clockType === 'clock_in' ? <LogIn className="h-5 w-5" /> : <LogOut className="h-5 w-5" />}
+                Record {clockType === 'clock_in' ? 'Clock In' : 'Clock Out'}
+              </>
+            )}
+          </button>
+        </form>
+      </div>
+
+      {/* Attendance Records */}
+      <div className="bg-white rounded-lg shadow p-6">
+        <h2 className="text-lg font-semibold mb-4">
+          {isAdmin ? 'All Attendance Records' : 'My Attendance Records'}
+        </h2>
+        
+        {Object.keys(groupedRecords).length === 0 ? (
+          <p className="text-gray-500 text-center py-8">No attendance records yet</p>
+        ) : (
+          <div className="space-y-6">
+            {Object.entries(groupedRecords).map(([date, dateRecords]) => (
+              <div key={date} className="border rounded-lg overflow-hidden">
+                <div className="bg-gray-50 px-4 py-2 font-medium text-gray-700">
+                  {date}
+                </div>
+                <div className="divide-y">
+                  {dateRecords.map((record) => (
+                    <div key={record.id} className="px-4 py-3 flex items-center justify-between">
+                      <div className="flex items-center gap-4">
+                        <button
+                          onClick={() => handleViewPhoto(record.photoUrl, record.latitude, record.longitude, record.timestamp)}
+                          className="h-12 w-12 rounded-lg bg-gray-100 flex items-center justify-center hover:bg-gray-200 overflow-hidden"
+                        >
+                          <Camera className="h-5 w-5 text-gray-400" />
+                        </button>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            {record.clockType === 'clock_in' ? (
+                              <span className="flex items-center gap-1 text-green-600 font-medium">
+                                <LogIn className="h-4 w-4" />
+                                Clock In
+                              </span>
+                            ) : (
+                              <span className="flex items-center gap-1 text-red-600 font-medium">
+                                <LogOut className="h-4 w-4" />
+                                Clock Out
+                              </span>
+                            )}
+                            <span className="text-gray-500">at {formatTime(record.timestamp)}</span>
+                          </div>
+                          {isAdmin && (
+                            <div className="text-sm text-gray-500">{getEmployeeName(record.employeeId)}</div>
+                          )}
+                          {record.latitude && record.longitude && (
+                            <div className="text-xs text-gray-400 flex items-center gap-1">
+                              <MapPin className="h-3 w-3" />
+                              {record.latitude.toFixed(6)}, {record.longitude.toFixed(6)}
+                            </div>
+                          )}
+                          {record.notes && (
+                            <div className="text-sm text-gray-600 mt-1">{record.notes}</div>
+                          )}
+                        </div>
+                      </div>
+                      {isAdmin && (
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => {
+                              setEditingRecord(record);
+                              setEditNotes(record.notes || "");
+                            }}
+                            className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded"
+                            title="Edit notes"
+                          >
+                            <Edit className="h-4 w-4" />
+                          </button>
+                          <button
+                            onClick={() => setDeleteConfirmId(record.id)}
+                            className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded"
+                            title="Delete"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Photo Viewer Modal */}
+      {viewingPhoto && (
+        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4" onClick={handleClosePhoto}>
+          <div className="bg-white rounded-lg max-w-2xl max-h-[90vh] overflow-hidden" onClick={e => e.stopPropagation()}>
+            <div className="p-4 border-b flex justify-between items-center">
+              <div>
+                <h3 className="font-semibold">Attendance Photo</h3>
+                <p className="text-sm text-gray-500">{formatDateTime(viewingPhoto.timestamp)}</p>
+                {viewingPhoto.latitude && viewingPhoto.longitude && (
+                  <p className="text-xs text-gray-400 flex items-center gap-1 mt-1">
+                    <MapPin className="h-3 w-3" />
+                    {viewingPhoto.latitude.toFixed(6)}, {viewingPhoto.longitude.toFixed(6)}
+                  </p>
+                )}
+              </div>
+              <button onClick={handleClosePhoto} className="p-2 hover:bg-gray-100 rounded">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="p-4">
+              {isConvertingPhoto ? (
+                <div className="flex items-center justify-center h-64">
+                  <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+                </div>
+              ) : convertedPhotoUrl ? (
+                <img src={convertedPhotoUrl} alt="Attendance photo" className="max-w-full max-h-[60vh] mx-auto" />
+              ) : null}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Notes Modal */}
+      {editingRecord && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setEditingRecord(null)}>
+          <div className="bg-white rounded-lg p-6 max-w-md w-full" onClick={e => e.stopPropagation()}>
+            <h3 className="text-lg font-semibold mb-4">Edit Notes</h3>
+            <input
+              type="text"
+              value={editNotes}
+              onChange={(e) => setEditNotes(e.target.value)}
+              placeholder="Add notes..."
+              className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 mb-4"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => setEditingRecord(null)}
+                className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => updateRecordMutation.mutate({ id: editingRecord.id, notes: editNotes })}
+                disabled={updateRecordMutation.isPending}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-blue-300"
+              >
+                {updateRecordMutation.isPending ? 'Saving...' : 'Save'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deleteConfirmId && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setDeleteConfirmId(null)}>
+          <div className="bg-white rounded-lg p-6 max-w-md w-full" onClick={e => e.stopPropagation()}>
+            <h3 className="text-lg font-semibold mb-2">Delete Attendance Record?</h3>
+            <p className="text-gray-600 mb-4">This action cannot be undone.</p>
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => setDeleteConfirmId(null)}
+                className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => deleteRecordMutation.mutate(deleteConfirmId)}
+                disabled={deleteRecordMutation.isPending}
+                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:bg-red-300"
+              >
+                {deleteRecordMutation.isPending ? 'Deleting...' : 'Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
