@@ -51,6 +51,7 @@ export default function Penalties() {
     }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/penalties"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/penalties/my"] });
       setPenaltyDate("");
       setOriginalLeaveEndDate("");
       setActualReturnDate("");
@@ -69,6 +70,7 @@ export default function Penalties() {
     }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/penalties"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/penalties/my"] });
       setDeleteConfirmId(null);
     },
   });
