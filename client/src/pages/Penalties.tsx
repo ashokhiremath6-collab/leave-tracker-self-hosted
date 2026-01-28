@@ -56,6 +56,11 @@ export default function Penalties() {
       queryClient.invalidateQueries({ queryKey: ["/api/penalties"] });
       setFormData({ penaltyDate: "", originalLeaveEndDate: "", actualReturnDate: "", notes: "" });
       setSelectedEmployeeId("");
+      alert("Penalty recorded successfully!");
+    },
+    onError: (error: Error) => {
+      console.error("Failed to create penalty:", error);
+      alert(`Failed to record penalty: ${error.message}`);
     },
   });
 
