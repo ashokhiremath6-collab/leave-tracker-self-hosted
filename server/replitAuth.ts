@@ -12,7 +12,7 @@ if (!process.env.REPLIT_DOMAINS) {
 }
 
 // Centralized super admin whitelist
-const SUPER_ADMIN_EMAILS = ["ashokhiremath6@gmail.com"];
+const SUPER_ADMIN_EMAILS = ["ashokhiremath6@gmail.com", "saanyamehra2@gmail.com"];
 
 export function isSuperAdminEmail(email: string): boolean {
   return SUPER_ADMIN_EMAILS.includes(email.toLowerCase());
