@@ -197,6 +197,26 @@ export const auditLogs = pgTable("audit_logs", {
   index("idx_audit_logs_created_at").on(table.createdAt),
 ]);
 
+// Penalties table for late intimation and overstay penalties
+export const penalties = pgTable("penalties", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => organizations.id),
+  employeeId: varchar("employee_id").notNull().references(() => employees.id),
+  penaltyType: varchar("penalty_type").notNull(), // 'late_intimation' or 'overstay'
+  penaltyDate: varchar("penalty_date").notNull(), // Date when penalty was recorded (DD/MM/YYYY)
+  originalLeaveEndDate: varchar("original_leave_end_date"), // For overstay: original return date
+  actualReturnDate: varchar("actual_return_date"), // For overstay: actual return date
+  overstayDays: integer("overstay_days"), // For overstay: number of days overstayed
+  penaltyDays: real("penalty_days").notNull(), // 3 for late intimation, 1.5x for overstay
+  notes: varchar("notes"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("idx_penalties_tenant_id").on(table.tenantId),
+  index("idx_penalties_employee_id").on(table.employeeId),
+  index("idx_penalties_penalty_type").on(table.penaltyType),
+  index("idx_penalties_penalty_date").on(table.penaltyDate),
+]);
+
 // Validation schemas
 export const insertOrganizationSchema = createInsertSchema(organizations).omit({
   id: true,
@@ -321,6 +341,16 @@ export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({
   entityType: z.enum(["employee", "leave", "overtime", "loan", "dog_walk", "user", "organization"]),
 });
 
+export const insertPenaltySchema = createInsertSchema(penalties).omit({
+  id: true,
+  tenantId: true, // Will be injected by middleware
+  createdAt: true,
+}).extend({
+  penaltyType: z.enum(["late_intimation", "overstay"]),
+  penaltyDate: z.string().min(1, "Penalty date is required"),
+  penaltyDays: z.number().positive("Penalty days must be positive"),
+});
+
 export const insertDogWalkSchema = createInsertSchema(dogWalks).omit({
   id: true,
   tenantId: true, // Will be injected by middleware
@@ -351,6 +381,7 @@ export type LoanTransaction = typeof loanTransactions.$inferSelect;
 export type LateAttendance = typeof lateAttendance.$inferSelect;
 export type DogWalk = typeof dogWalks.$inferSelect;
 export type AuditLog = typeof auditLogs.$inferSelect;
+export type Penalty = typeof penalties.$inferSelect;
 export type InsertOrganization = z.infer<typeof insertOrganizationSchema>;
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type InsertEmployee = z.infer<typeof insertEmployeeSchema>;
@@ -361,6 +392,7 @@ export type InsertLoanTransaction = z.infer<typeof insertLoanTransactionSchema>;
 export type InsertLateAttendance = z.infer<typeof insertLateAttendanceSchema>;
 export type InsertDogWalk = z.infer<typeof insertDogWalkSchema>;
 export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
+export type InsertPenalty = z.infer<typeof insertPenaltySchema>;
 
 // API Response types
 export type LeaveBalance = {
