@@ -137,10 +137,11 @@ export default function Penalties() {
     return emp ? emp.name : "Unknown";
   };
 
-  const lateIntimationPenalties = penalties.filter(p => p.penaltyType === 'late_intimation');
+  const lateIntimationOnlyPenalties = penalties.filter(p => p.penaltyType === 'late_intimation');
   const overstayPenalties = penalties.filter(p => p.penaltyType === 'overstay');
-  const totalLateIntimationDays = lateIntimationPenalties.reduce((sum, p) => sum + p.penaltyDays, 0);
-  const totalOverstayDays = overstayPenalties.reduce((sum, p) => sum + p.penaltyDays, 0);
+  const totalLateIntimationCount = lateIntimationOnlyPenalties.length + overstayPenalties.length;
+  const totalLateIntimationDays = lateIntimationOnlyPenalties.reduce((sum, p) => sum + p.penaltyDays, 0) + (overstayPenalties.length * 3);
+  const totalOverstayDays = overstayPenalties.reduce((sum, p) => sum + ((p.overstayDays || 0) * 1.5), 0);
 
   return (
     <div className="space-y-6">
@@ -151,12 +152,12 @@ export default function Penalties() {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-white p-4 rounded-lg shadow border-l-4 border-red-500">
-          <div className="text-sm text-gray-500">Late Intimation Penalties</div>
-          <div className="text-2xl font-bold text-red-600">{lateIntimationPenalties.length}</div>
+          <div className="text-sm text-gray-500">Late Intimation</div>
+          <div className="text-2xl font-bold text-red-600">{totalLateIntimationCount}</div>
           <div className="text-sm text-gray-500">{totalLateIntimationDays} penalty days</div>
         </div>
         <div className="bg-white p-4 rounded-lg shadow border-l-4 border-orange-500">
-          <div className="text-sm text-gray-500">Overstay Penalties</div>
+          <div className="text-sm text-gray-500">Late Arrival (Overstay)</div>
           <div className="text-2xl font-bold text-orange-600">{overstayPenalties.length}</div>
           <div className="text-sm text-gray-500">{totalOverstayDays.toFixed(1)} penalty days</div>
         </div>
