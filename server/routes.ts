@@ -691,8 +691,10 @@ router.get('/api/penalties/employee/:employeeId', isAdmin, async (req, res) => {
 });
 
 router.post('/api/penalties', isAdmin, async (req, res) => {
+  console.log('[Penalties POST] Received request:', JSON.stringify(req.body));
   try {
     const validated = insertPenaltySchema.parse(req.body);
+    console.log('[Penalties POST] Validated:', JSON.stringify(validated));
     const penalty = await storage.createPenalty({
       ...validated,
       tenantId: req.tenantId,
