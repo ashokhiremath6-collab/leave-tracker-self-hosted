@@ -327,12 +327,12 @@ export default function Attendance() {
     setIsCapturingLocation(true);
     setLocationError(null);
     
-    // Try to get location with a short timeout - don't block the form
+    // Try to get location - don't block the form if it fails
     if (navigator.geolocation) {
       const timeoutId = setTimeout(() => {
-        setLocationError('Location timeout');
+        setLocationError('Location unavailable');
         setIsCapturingLocation(false);
-      }, 5000); // 5 second timeout
+      }, 15000); // 15 second timeout
       
       navigator.geolocation.getCurrentPosition(
         (position) => {
@@ -344,10 +344,10 @@ export default function Attendance() {
         (error) => {
           clearTimeout(timeoutId);
           console.log('Could not get location:', error.message);
-          setLocationError('Location not available');
+          setLocationError('Location unavailable');
           setIsCapturingLocation(false);
         },
-        { enableHighAccuracy: true, timeout: 5000, maximumAge: 60000 }
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 300000 }
       );
     } else {
       setLocationError('Location not supported');
@@ -363,15 +363,23 @@ export default function Attendance() {
       };
       reader.readAsDataURL(jpegFile);
       
+      console.log('Uploading file:', jpegFile.name, jpegFile.size);
       await uploadFile(jpegFile);
+      console.log('Upload completed, photoUrl should be set');
     } catch (error) {
-      console.error('Error converting image:', error);
+      console.error('Error converting/uploading image:', error);
+      alert('Error uploading photo: ' + (error instanceof Error ? error.message : 'Unknown error'));
       const reader = new FileReader();
       reader.onload = (loadEvent) => {
         setPhotoPreview(loadEvent.target?.result as string);
       };
       reader.readAsDataURL(file);
-      await uploadFile(file);
+      try {
+        await uploadFile(file);
+      } catch (uploadError) {
+        console.error('Fallback upload also failed:', uploadError);
+        alert('Failed to upload photo. Please try again.');
+      }
     }
   };
 
@@ -626,60 +634,64 @@ export default function Attendance() {
         </form>
       </div>
 
-      {/* Pending Approvals Section (Admin only) */}
-      {isAdmin && pendingRecords.length > 0 && (
-        <div className="bg-yellow-50 border border-yellow-200 rounded-lg shadow p-6">
-          <h2 className="text-lg font-semibold mb-4 text-yellow-800 flex items-center gap-2">
+      {/* Pending Approvals Section (Admin only - always show) */}
+      {isAdmin && (
+        <div className={`border rounded-lg shadow p-6 ${pendingRecords.length > 0 ? 'bg-yellow-50 border-yellow-200' : 'bg-gray-50 border-gray-200'}`}>
+          <h2 className={`text-lg font-semibold mb-4 flex items-center gap-2 ${pendingRecords.length > 0 ? 'text-yellow-800' : 'text-gray-600'}`}>
             <AlertCircle className="h-5 w-5" />
             Pending Approvals ({pendingRecords.length})
           </h2>
-          <div className="space-y-3">
-            {pendingRecords.map((record) => (
-              <div key={record.id} className="bg-white border rounded-lg p-4 flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                  <button
-                    onClick={() => handleViewPhoto(record.photoUrl, record.latitude, record.longitude, record.timestamp)}
-                    className="h-12 w-12 rounded-lg bg-gray-100 flex items-center justify-center hover:bg-gray-200 overflow-hidden"
-                  >
-                    <Camera className="h-5 w-5 text-gray-400" />
-                  </button>
-                  <div>
-                    <div className="font-medium">{getEmployeeName(record.employeeId)}</div>
-                    <div className="flex items-center gap-2 text-sm">
-                      {record.clockType === 'clock_in' ? (
-                        <span className="text-green-600">Clock In</span>
-                      ) : (
-                        <span className="text-red-600">Clock Out</span>
+          {pendingRecords.length === 0 ? (
+            <p className="text-gray-500 text-center py-4">No attendance records pending approval</p>
+          ) : (
+            <div className="space-y-3">
+              {pendingRecords.map((record) => (
+                <div key={record.id} className="bg-white border rounded-lg p-4 flex items-center justify-between">
+                  <div className="flex items-center gap-4">
+                    <button
+                      onClick={() => handleViewPhoto(record.photoUrl, record.latitude, record.longitude, record.timestamp)}
+                      className="h-12 w-12 rounded-lg bg-gray-100 flex items-center justify-center hover:bg-gray-200 overflow-hidden"
+                    >
+                      <Camera className="h-5 w-5 text-gray-400" />
+                    </button>
+                    <div>
+                      <div className="font-medium">{getEmployeeName(record.employeeId)}</div>
+                      <div className="flex items-center gap-2 text-sm">
+                        {record.clockType === 'clock_in' ? (
+                          <span className="text-green-600">Clock In</span>
+                        ) : (
+                          <span className="text-red-600">Clock Out</span>
+                        )}
+                        <span className="text-gray-500">at {formatTime(record.timestamp)}</span>
+                      </div>
+                      <div className="text-xs text-gray-400">{formatDate(record.timestamp)}</div>
+                      {!record.dolphinDetected && (
+                        <div className="text-xs text-orange-600 mt-1">Location not within Dolphin building area</div>
                       )}
-                      <span className="text-gray-500">at {formatTime(record.timestamp)}</span>
                     </div>
-                    <div className="text-xs text-gray-400">{formatDate(record.timestamp)}</div>
-                    {!record.dolphinDetected && (
-                      <div className="text-xs text-orange-600 mt-1">Location not within Dolphin building area</div>
-                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => approveRecordMutation.mutate(record.id)}
+                      disabled={approveRecordMutation.isPending}
+                      className="px-3 py-1.5 bg-green-600 text-white rounded-lg hover:bg-green-700 flex items-center gap-1 disabled:opacity-50"
+                    >
+                      <Check className="h-4 w-4" />
+                      Approve
+                    </button>
+                    <button
+                      onClick={() => rejectRecordMutation.mutate(record.id)}
+                      disabled={rejectRecordMutation.isPending}
+                      className="px-3 py-1.5 bg-red-600 text-white rounded-lg hover:bg-red-700 flex items-center gap-1 disabled:opacity-50"
+                    >
+                      <XCircle className="h-4 w-4" />
+                      Reject
+                    </button>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => approveRecordMutation.mutate(record.id)}
-                    disabled={approveRecordMutation.isPending}
-                    className="px-3 py-1.5 bg-green-600 text-white rounded-lg hover:bg-green-700 flex items-center gap-1 disabled:opacity-50"
-                  >
-                    <Check className="h-4 w-4" />
-                    Approve
-                  </button>
-                  <button
-                    onClick={() => rejectRecordMutation.mutate(record.id)}
-                    disabled={rejectRecordMutation.isPending}
-                    className="px-3 py-1.5 bg-red-600 text-white rounded-lg hover:bg-red-700 flex items-center gap-1 disabled:opacity-50"
-                  >
-                    <XCircle className="h-4 w-4" />
-                    Reject
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
