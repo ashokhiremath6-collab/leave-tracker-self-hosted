@@ -88,7 +88,10 @@ export default function Penalties() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     
+    console.log("Form submitted", { selectedEmployeeId, formData, penaltyType });
+    
     if (!selectedEmployeeId || !formData.penaltyDate) {
+      alert("Please select an employee and penalty date");
       return;
     }
 
