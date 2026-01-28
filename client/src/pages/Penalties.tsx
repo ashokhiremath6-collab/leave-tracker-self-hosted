@@ -299,7 +299,9 @@ export default function Penalties() {
                 <tr>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Employee</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date Due</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Revised Date</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Days Overstay</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Breakdown</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Notes</th>
@@ -316,18 +318,24 @@ export default function Penalties() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className={penalty.penaltyType === 'late_intimation' ? 'px-2 py-1 text-xs font-medium rounded-full bg-red-100 text-red-800' : 'px-2 py-1 text-xs font-medium rounded-full bg-orange-100 text-orange-800'}>
-                        {penalty.penaltyType === 'late_intimation' ? 'Late Intimation' : 'Overstay'}
+                        {penalty.penaltyType === 'late_intimation' ? 'Late Intimation' : 'Non-intimation & Overstay'}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {penalty.penaltyDate}
+                      {penalty.originalLeaveEndDate || '-'}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {penalty.actualReturnDate || '-'}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {penalty.overstayDays || '-'}
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-600">
                       {penalty.penaltyType === 'late_intimation' ? (
                         <span>3 days (late intimation)</span>
                       ) : (
                         <span>
-                          {penalty.overstayDays} days × 1.5 = {(penalty.overstayDays || 0) * 1.5} + 3 (non-intimation)
+                          {penalty.overstayDays} × 1.5 = {(penalty.overstayDays || 0) * 1.5} + 3
                         </span>
                       )}
                     </td>
