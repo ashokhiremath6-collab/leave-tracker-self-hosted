@@ -19,6 +19,7 @@ import OrganizationManagement from "./pages/OrganizationManagement";
 import Overtime from "./pages/Overtime";
 import LoansAndAdvances from "./pages/LoansAndAdvances";
 import LateAttendance from "./pages/LateAttendance";
+import Penalties from "./pages/Penalties";
 import DogWalking from "./pages/DogWalking";
 import AuditLog from "./pages/AuditLog";
 
@@ -77,6 +78,9 @@ function AdminNavigation() {
               </Link>
               <Link href={tenantPath("/late-attendance")} className="text-gray-600 hover:text-gray-900 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap" data-testid="nav-late-attendance">
                 Late Attendance
+              </Link>
+              <Link href={tenantPath("/penalties")} className="text-gray-600 hover:text-gray-900 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap" data-testid="nav-penalties">
+                Penalties
               </Link>
               <Link href={tenantPath("/dog-walking")} className="text-gray-600 hover:text-gray-900 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap" data-testid="nav-dog-walking">
                 Dog Walking
@@ -183,6 +187,15 @@ function AdminNavigation() {
               role="menuitem"
             >
               Late Attendance
+            </Link>
+            <Link 
+              href={tenantPath("/penalties")} 
+              className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
+              data-testid="mobile-nav-penalties"
+              onClick={closeMobileMenu}
+              role="menuitem"
+            >
+              Penalties
             </Link>
             <Link 
               href={tenantPath("/dog-walking")} 
@@ -398,6 +411,7 @@ function AdminApp() {
           <Route path="/t/:slug/overtime" component={Overtime} />
           <Route path="/t/:slug/loans" component={LoansAndAdvances} />
           <Route path="/t/:slug/late-attendance" component={LateAttendance} />
+          <Route path="/t/:slug/penalties" component={Penalties} />
           <Route path="/t/:slug/dog-walking" component={DogWalking} />
           <Route path="/t/:slug/user-management" component={UserManagement} />
           <Route path="/t/:slug/audit-log" component={AuditLog} />
@@ -417,6 +431,7 @@ function EmployeeApp() {
           <Route path="/t/:slug/" component={EmployeeDashboard} />
           <Route path="/t/:slug/loans" component={LoansAndAdvances} />
           <Route path="/t/:slug/late-attendance" component={LateAttendance} />
+          <Route path="/t/:slug/penalties" component={Penalties} />
           <Route path="/t/:slug/dog-walking" component={DogWalking} />
           <Route>
             <EmployeeDashboard />
