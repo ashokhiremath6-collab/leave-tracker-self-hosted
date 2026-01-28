@@ -467,8 +467,8 @@ export default function Attendance() {
       alert("Please take or upload a photo");
       return;
     }
-    if (isAdmin && !recordForEmployeeId) {
-      alert("Please select an employee to record attendance for");
+    if (isAdmin && selectedEmployeeId === "all") {
+      alert("Please select an employee from the filter dropdown to record attendance for");
       return;
     }
     console.log('Submitting attendance with coordinates:', { latitude, longitude });
@@ -478,7 +478,7 @@ export default function Attendance() {
       latitude: latitude || undefined,
       longitude: longitude || undefined,
       notes: notes || undefined,
-      employeeId: isAdmin ? recordForEmployeeId : undefined,
+      employeeId: isAdmin ? selectedEmployeeId : undefined,
     });
   };
 
@@ -632,151 +632,6 @@ export default function Attendance() {
           <p className="text-xs mt-4 opacity-75">Select an employee to see detailed breakdown</p>
         </div>
       )}
-
-      {/* Clock In/Out Form */}
-      <div className="bg-white rounded-lg shadow p-6">
-        <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-          {clockType === 'clock_in' ? <LogIn className="h-5 w-5 text-green-600" /> : <LogOut className="h-5 w-5 text-red-600" />}
-          Record Attendance
-        </h2>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="flex gap-4">
-            <button
-              type="button"
-              onClick={() => setClockType('clock_in')}
-              className={`flex-1 py-3 px-4 rounded-lg font-medium flex items-center justify-center gap-2 ${
-                clockType === 'clock_in'
-                  ? 'bg-green-600 text-white'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
-            >
-              <LogIn className="h-5 w-5" />
-              Clock In
-            </button>
-            <button
-              type="button"
-              onClick={() => setClockType('clock_out')}
-              className={`flex-1 py-3 px-4 rounded-lg font-medium flex items-center justify-center gap-2 ${
-                clockType === 'clock_out'
-                  ? 'bg-red-600 text-white'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
-            >
-              <LogOut className="h-5 w-5" />
-              Clock Out
-            </button>
-          </div>
-
-          {/* Employee Selector (Admin only) */}
-          {isAdmin && (
-            <div className="space-y-2">
-              <label htmlFor="record-for-employee" className="block text-sm font-medium text-gray-700">
-                Record for Employee <span className="text-red-500">*</span>
-              </label>
-              <select
-                id="record-for-employee"
-                value={recordForEmployeeId}
-                onChange={(e) => setRecordForEmployeeId(e.target.value)}
-                className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                required
-              >
-                <option value="">Select an employee...</option>
-                {employees.map((emp) => (
-                  <option key={emp.id} value={emp.id}>{emp.name}</option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          <div className="space-y-2">
-            <label className="block text-sm font-medium text-gray-700">
-              Photo (required)
-            </label>
-            <div className="flex items-center gap-4">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={handlePhotoChange}
-                className="hidden"
-                id="attendance-photo"
-              />
-              <label
-                htmlFor="attendance-photo"
-                className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 rounded-lg cursor-pointer hover:bg-blue-100"
-              >
-                <Camera className="h-5 w-5" />
-                {photoPreview ? 'Change Photo' : 'Take Photo'}
-              </label>
-              {isUploading && (
-                <span className="flex items-center gap-1 text-sm text-gray-500">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Uploading...
-                </span>
-              )}
-              {latitude && longitude ? (
-                <span className="flex items-center gap-1 text-sm text-green-600">
-                  <MapPin className="h-4 w-4" />
-                  Location captured
-                </span>
-              ) : isCapturingLocation ? (
-                <span className="flex items-center gap-1 text-sm text-gray-400">
-                  <MapPin className="h-4 w-4" />
-                  (getting location...)
-                </span>
-              ) : locationError ? (
-                <span className="text-sm text-gray-400">No location</span>
-              ) : null}
-            </div>
-            {photoPreview && (
-              <div className="mt-2">
-                <img
-                  src={photoPreview}
-                  alt="Preview"
-                  className="h-32 w-32 object-cover rounded-lg border"
-                />
-              </div>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <label htmlFor="notes" className="block text-sm font-medium text-gray-700">
-              Notes (optional)
-            </label>
-            <input
-              type="text"
-              id="notes"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Add any notes..."
-              className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={!photoUrl || createRecordMutation.isPending || isUploading}
-            className={`w-full py-3 px-4 rounded-lg font-medium flex items-center justify-center gap-2 ${
-              clockType === 'clock_in'
-                ? 'bg-green-600 hover:bg-green-700 text-white disabled:bg-green-300'
-                : 'bg-red-600 hover:bg-red-700 text-white disabled:bg-red-300'
-            }`}
-          >
-            {createRecordMutation.isPending ? (
-              <>
-                <Loader2 className="h-5 w-5 animate-spin" />
-                Recording...
-              </>
-            ) : (
-              <>
-                {clockType === 'clock_in' ? <LogIn className="h-5 w-5" /> : <LogOut className="h-5 w-5" />}
-                Record {clockType === 'clock_in' ? 'Clock In' : 'Clock Out'}
-              </>
-            )}
-          </button>
-        </form>
-      </div>
 
       {/* Pending Approvals Section (Admin only - always show) */}
       {isAdmin && (
@@ -941,6 +796,142 @@ export default function Attendance() {
             ))}
           </div>
         )}
+      </div>
+
+      {/* Clock In/Out Form - Moved to bottom */}
+      <div className="bg-white rounded-lg shadow p-6">
+        <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+          {clockType === 'clock_in' ? <LogIn className="h-5 w-5 text-green-600" /> : <LogOut className="h-5 w-5 text-red-600" />}
+          Record Attendance
+        </h2>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="flex gap-4">
+            <button
+              type="button"
+              onClick={() => setClockType('clock_in')}
+              className={`flex-1 py-3 px-4 rounded-lg font-medium flex items-center justify-center gap-2 ${
+                clockType === 'clock_in'
+                  ? 'bg-green-600 text-white'
+                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+              }`}
+            >
+              <LogIn className="h-5 w-5" />
+              Clock In
+            </button>
+            <button
+              type="button"
+              onClick={() => setClockType('clock_out')}
+              className={`flex-1 py-3 px-4 rounded-lg font-medium flex items-center justify-center gap-2 ${
+                clockType === 'clock_out'
+                  ? 'bg-red-600 text-white'
+                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+              }`}
+            >
+              <LogOut className="h-5 w-5" />
+              Clock Out
+            </button>
+          </div>
+
+          {/* Admin message - use filter dropdown above */}
+          {isAdmin && selectedEmployeeId === "all" && (
+            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 text-sm text-yellow-800">
+              Select an employee from the "Filter by Employee" dropdown above to record attendance for them.
+            </div>
+          )}
+          {isAdmin && selectedEmployeeId !== "all" && (
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm text-blue-800">
+              Recording attendance for: <span className="font-semibold">{employees.find(e => e.id === selectedEmployeeId)?.name}</span>
+            </div>
+          )}
+
+          <div className="space-y-2">
+            <label className="block text-sm font-medium text-gray-700">
+              Photo (required)
+            </label>
+            <div className="flex items-center gap-4">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={handlePhotoChange}
+                className="hidden"
+                id="attendance-photo"
+              />
+              <label
+                htmlFor="attendance-photo"
+                className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 rounded-lg cursor-pointer hover:bg-blue-100"
+              >
+                <Camera className="h-5 w-5" />
+                {photoPreview ? 'Change Photo' : 'Take Photo'}
+              </label>
+              {isUploading && (
+                <span className="flex items-center gap-1 text-sm text-gray-500">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Uploading...
+                </span>
+              )}
+              {latitude && longitude ? (
+                <span className="flex items-center gap-1 text-sm text-green-600">
+                  <MapPin className="h-4 w-4" />
+                  Location captured
+                </span>
+              ) : isCapturingLocation ? (
+                <span className="flex items-center gap-1 text-sm text-gray-400">
+                  <MapPin className="h-4 w-4" />
+                  (getting location...)
+                </span>
+              ) : locationError ? (
+                <span className="text-sm text-gray-400">No location</span>
+              ) : null}
+            </div>
+            {photoPreview && (
+              <div className="mt-2">
+                <img
+                  src={photoPreview}
+                  alt="Preview"
+                  className="h-32 w-32 object-cover rounded-lg border"
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <label htmlFor="notes" className="block text-sm font-medium text-gray-700">
+              Notes (optional)
+            </label>
+            <input
+              type="text"
+              id="notes"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Add any notes..."
+              className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={!photoUrl || createRecordMutation.isPending || isUploading || (isAdmin && selectedEmployeeId === "all")}
+            className={`w-full py-3 px-4 rounded-lg font-medium flex items-center justify-center gap-2 ${
+              clockType === 'clock_in'
+                ? 'bg-green-600 hover:bg-green-700 text-white disabled:bg-green-300'
+                : 'bg-red-600 hover:bg-red-700 text-white disabled:bg-red-300'
+            }`}
+          >
+            {createRecordMutation.isPending ? (
+              <>
+                <Loader2 className="h-5 w-5 animate-spin" />
+                Recording...
+              </>
+            ) : (
+              <>
+                {clockType === 'clock_in' ? <LogIn className="h-5 w-5" /> : <LogOut className="h-5 w-5" />}
+                Record {clockType === 'clock_in' ? 'Clock In' : 'Clock Out'}
+              </>
+            )}
+          </button>
+        </form>
       </div>
 
       {/* Photo Viewer Modal */}
