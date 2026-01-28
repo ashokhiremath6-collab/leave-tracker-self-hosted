@@ -7,6 +7,7 @@ import { useUpload } from "../hooks/use-upload";
 import { Link } from "wouter";
 import { useTenant } from "../contexts/TenantContext";
 import heic2any from "heic2any";
+import exifr from "exifr";
 
 interface AttendanceRecord {
   id: string;
@@ -327,32 +328,37 @@ export default function Attendance() {
     setIsCapturingLocation(true);
     setLocationError(null);
     
-    // Try to get location - don't block the form if it fails
-    if (navigator.geolocation) {
-      const timeoutId = setTimeout(() => {
-        setLocationError('Location unavailable');
-        setIsCapturingLocation(false);
-      }, 15000); // 15 second timeout
-      
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          clearTimeout(timeoutId);
-          setLatitude(position.coords.latitude);
-          setLongitude(position.coords.longitude);
-          setIsCapturingLocation(false);
-        },
-        (error) => {
-          clearTimeout(timeoutId);
-          console.log('Could not get location:', error.message);
-          setLocationError('Location unavailable');
-          setIsCapturingLocation(false);
-        },
-        { enableHighAccuracy: true, timeout: 10000 }
-      );
-    } else {
-      setLocationError('Location not supported');
-      setIsCapturingLocation(false);
+    // Extract GPS coordinates from photo EXIF data (instant, no waiting for GPS fix)
+    try {
+      const gps = await exifr.gps(file);
+      if (gps && gps.latitude && gps.longitude) {
+        console.log('GPS from photo EXIF:', gps);
+        setLatitude(gps.latitude);
+        setLongitude(gps.longitude);
+        setLocationError(null);
+      } else {
+        console.log('No GPS data in photo EXIF, trying browser location');
+        // Fallback to browser geolocation if no EXIF GPS
+        if (navigator.geolocation) {
+          navigator.geolocation.getCurrentPosition(
+            (position) => {
+              setLatitude(position.coords.latitude);
+              setLongitude(position.coords.longitude);
+            },
+            () => {
+              setLocationError('No GPS in photo');
+            },
+            { enableHighAccuracy: false, timeout: 3000 }
+          );
+        } else {
+          setLocationError('No GPS in photo');
+        }
+      }
+    } catch (exifError) {
+      console.log('Could not read EXIF GPS:', exifError);
+      setLocationError('No GPS in photo');
     }
+    setIsCapturingLocation(false);
     
     try {
       const jpegFile = await convertToJpeg(file);
