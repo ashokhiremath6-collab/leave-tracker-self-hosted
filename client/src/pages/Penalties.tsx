@@ -124,7 +124,7 @@ export default function Penalties() {
         originalLeaveEndDate: formattedOriginal,
         actualReturnDate: formattedActual,
         overstayDays: overstayDays,
-        penaltyDays: overstayDays * 1.5,
+        penaltyDays: (overstayDays * 1.5) + 3,
         notes: notes || undefined,
       });
     }
@@ -249,7 +249,9 @@ export default function Penalties() {
                     const diffTime = actDate.getTime() - origDate.getTime();
                     const days = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
                     if (days <= 0) return "Invalid dates - actual return must be after original end date";
-                    return days + " days overstay x 1.5 = " + (days * 1.5).toFixed(1) + " penalty days";
+                    const overstayPenalty = days * 1.5;
+                    const total = overstayPenalty + 3;
+                    return days + " days overstay x 1.5 = " + overstayPenalty.toFixed(1) + " + 3 (non-intimation) = " + total.toFixed(1) + " penalty days";
                   })()}
                 </p>
               </div>
