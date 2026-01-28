@@ -613,7 +613,7 @@ export default function Attendance() {
                     </div>
                     <div className="text-xs text-gray-400">{formatDate(record.timestamp)}</div>
                     {!record.dolphinDetected && (
-                      <div className="text-xs text-orange-600 mt-1">Dolphin sign not detected in photo</div>
+                      <div className="text-xs text-orange-600 mt-1">Location not within Dolphin building area</div>
                     )}
                   </div>
                 </div>
@@ -687,12 +687,12 @@ export default function Attendance() {
                             {record.approvalStatus === 'approved' ? (
                               <span className="flex items-center gap-1 text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full">
                                 <Check className="h-3 w-3" />
-                                {record.dolphinDetected ? 'Auto-Approved' : 'Approved'}
+                                {record.dolphinDetected ? 'Location Verified' : 'Approved'}
                               </span>
                             ) : record.approvalStatus === 'pending' ? (
                               <span className="flex items-center gap-1 text-xs bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded-full">
                                 <AlertCircle className="h-3 w-3" />
-                                Pending
+                                Pending Approval
                               </span>
                             ) : (
                               <span className="flex items-center gap-1 text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full">

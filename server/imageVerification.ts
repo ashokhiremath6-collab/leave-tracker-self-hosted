@@ -1,61 +1,56 @@
-import OpenAI from "openai";
+// Dolphin Apartment GPS coordinates
+const DOLPHIN_LOCATION = {
+  latitude: 18.9034391,
+  longitude: 72.8173787,
+};
 
-const openai = new OpenAI({
-  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
-  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
-});
+// Maximum allowed distance in meters from Dolphin building for valid attendance
+const MAX_DISTANCE_METERS = 150;
 
-export async function verifyDolphinSign(imageUrl: string): Promise<{ detected: boolean; confidence: string }> {
-  try {
-    const response = await openai.chat.completions.create({
-      model: "gpt-4o",
-      messages: [
-        {
-          role: "user",
-          content: [
-            {
-              type: "text",
-              text: `Analyze this image and determine if you can see a sign or text that says "Dolphin" anywhere in the background or visible area of the image. 
-              
-This is for attendance verification - the employee should be at a location marked with a "Dolphin" sign.
-
-Respond in JSON format only:
-{
-  "dolphinDetected": true/false,
-  "confidence": "high"/"medium"/"low",
-  "description": "Brief description of what you see"
+// Calculate distance between two GPS coordinates using the Haversine formula
+function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371000; // Earth's radius in meters
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = 
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c; // Distance in meters
 }
 
-Be strict - only return true if you can clearly see "Dolphin" text/sign in the image.`
-            },
-            {
-              type: "image_url",
-              image_url: { url: imageUrl }
-            }
-          ]
-        }
-      ],
-      max_tokens: 300,
-    });
+export interface LocationVerificationResult {
+  isValid: boolean;
+  distanceMeters: number;
+  maxAllowedMeters: number;
+}
 
-    const content = response.choices[0]?.message?.content || "";
-    
-    try {
-      const jsonMatch = content.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        const result = JSON.parse(jsonMatch[0]);
-        return {
-          detected: result.dolphinDetected === true,
-          confidence: result.confidence || "low"
-        };
-      }
-    } catch (parseError) {
-      console.error("Failed to parse AI response:", parseError);
-    }
-
-    return { detected: false, confidence: "low" };
-  } catch (error) {
-    console.error("Error verifying image:", error);
-    return { detected: false, confidence: "low" };
+export function verifyLocation(latitude: number | null, longitude: number | null): LocationVerificationResult {
+  if (latitude === null || longitude === null) {
+    return {
+      isValid: false,
+      distanceMeters: -1,
+      maxAllowedMeters: MAX_DISTANCE_METERS,
+    };
   }
+
+  const distance = calculateDistance(
+    latitude,
+    longitude,
+    DOLPHIN_LOCATION.latitude,
+    DOLPHIN_LOCATION.longitude
+  );
+
+  return {
+    isValid: distance <= MAX_DISTANCE_METERS,
+    distanceMeters: Math.round(distance),
+    maxAllowedMeters: MAX_DISTANCE_METERS,
+  };
+}
+
+// Legacy function for backwards compatibility
+export async function verifyDolphinSign(imageUrl: string): Promise<{ detected: boolean; confidence: string }> {
+  // This function is deprecated - now using GPS location verification
+  return { detected: false, confidence: "low" };
 }

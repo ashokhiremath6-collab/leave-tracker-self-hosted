@@ -3,7 +3,7 @@ import { storage } from './storage';
 import { insertEmployeeSchema, insertLeaveRequestSchema, insertOvertimeEntrySchema, insertOrganizationSchema, insertLoanAccountSchema, insertLoanTransactionSchema, insertLateAttendanceSchema, insertDogWalkSchema, insertPenaltySchema, insertAttendanceRecordSchema, User, InsertAuditLog } from '@shared/schema';
 import { tenantMiddleware, authMiddleware } from './middleware';
 import { isAuthenticated, isAdmin, isSuperAdmin } from './replitAuth';
-import { verifyDolphinSign } from './imageVerification';
+import { verifyLocation } from './imageVerification';
 
 const router = Router({ mergeParams: true });
 
@@ -1175,25 +1175,17 @@ router.post('/api/attendance', isAuthenticated, async (req, res) => {
       employeeId: req.user.employeeId,
     });
     
-    // Verify photo for "Dolphin" sign
-    let dolphinDetected = false;
-    let approvalStatus = 'pending';
+    // Verify location against Dolphin building coordinates
+    const locationResult = verifyLocation(validatedData.latitude || null, validatedData.longitude || null);
+    const locationValid = locationResult.isValid;
+    let approvalStatus = locationValid ? 'approved' : 'pending';
     
-    try {
-      const verification = await verifyDolphinSign(validatedData.photoUrl);
-      dolphinDetected = verification.detected;
-      // Auto-approve if Dolphin sign is detected with high/medium confidence
-      if (dolphinDetected && (verification.confidence === 'high' || verification.confidence === 'medium')) {
-        approvalStatus = 'approved';
-      }
-    } catch (verifyError) {
-      console.error('Photo verification failed, defaulting to pending:', verifyError);
-    }
+    console.log(`Attendance location verification: lat=${validatedData.latitude}, lng=${validatedData.longitude}, distance=${locationResult.distanceMeters}m, valid=${locationValid}`);
     
     const record = await storage.createAttendanceRecord({
       ...validatedData,
       tenantId: req.tenantId,
-      dolphinDetected,
+      dolphinDetected: locationValid, // Reusing this field to indicate location validity
       approvalStatus,
     });
     res.status(201).json(record);
