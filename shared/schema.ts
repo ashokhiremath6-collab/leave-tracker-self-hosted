@@ -217,6 +217,25 @@ export const penalties = pgTable("penalties", {
   index("idx_penalties_penalty_date").on(table.penaltyDate),
 ]);
 
+// Attendance records table for clock-in/clock-out with photo proof
+export const attendanceRecords = pgTable("attendance_records", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => organizations.id),
+  employeeId: varchar("employee_id").notNull().references(() => employees.id),
+  clockType: varchar("clock_type").notNull(), // 'clock_in' or 'clock_out'
+  photoUrl: varchar("photo_url").notNull(),
+  latitude: real("latitude"),
+  longitude: real("longitude"),
+  timestamp: timestamp("timestamp").defaultNow().notNull(),
+  notes: varchar("notes"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("idx_attendance_records_tenant_id").on(table.tenantId),
+  index("idx_attendance_records_employee_id").on(table.employeeId),
+  index("idx_attendance_records_timestamp").on(table.timestamp),
+  index("idx_attendance_records_clock_type").on(table.clockType),
+]);
+
 // Validation schemas
 export const insertOrganizationSchema = createInsertSchema(organizations).omit({
   id: true,
@@ -370,6 +389,19 @@ export const insertDogWalkSchema = createInsertSchema(dogWalks).omit({
   photoLongitude: z.number().optional(), // GPS longitude
 });
 
+export const insertAttendanceRecordSchema = createInsertSchema(attendanceRecords).omit({
+  id: true,
+  tenantId: true, // Will be injected by middleware
+  createdAt: true,
+  timestamp: true, // Will be set by server
+}).extend({
+  clockType: z.enum(["clock_in", "clock_out"]),
+  photoUrl: z.string().min(1, "Photo is required"),
+  latitude: z.number().optional(),
+  longitude: z.number().optional(),
+  notes: z.string().optional(),
+});
+
 // Types
 export type Organization = typeof organizations.$inferSelect;
 export type User = typeof users.$inferSelect;
@@ -382,6 +414,7 @@ export type LateAttendance = typeof lateAttendance.$inferSelect;
 export type DogWalk = typeof dogWalks.$inferSelect;
 export type AuditLog = typeof auditLogs.$inferSelect;
 export type Penalty = typeof penalties.$inferSelect;
+export type AttendanceRecord = typeof attendanceRecords.$inferSelect;
 export type InsertOrganization = z.infer<typeof insertOrganizationSchema>;
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type InsertEmployee = z.infer<typeof insertEmployeeSchema>;
@@ -393,6 +426,7 @@ export type InsertLateAttendance = z.infer<typeof insertLateAttendanceSchema>;
 export type InsertDogWalk = z.infer<typeof insertDogWalkSchema>;
 export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
 export type InsertPenalty = z.infer<typeof insertPenaltySchema>;
+export type InsertAttendanceRecord = z.infer<typeof insertAttendanceRecordSchema>;
 
 // API Response types
 export type LeaveBalance = {
@@ -534,5 +568,16 @@ export const auditLogsRelations = relations(auditLogs, ({ one }) => ({
   organization: one(organizations, {
     fields: [auditLogs.tenantId],
     references: [organizations.id],
+  }),
+}));
+
+export const attendanceRecordsRelations = relations(attendanceRecords, ({ one }) => ({
+  organization: one(organizations, {
+    fields: [attendanceRecords.tenantId],
+    references: [organizations.id],
+  }),
+  employee: one(employees, {
+    fields: [attendanceRecords.employeeId],
+    references: [employees.id],
   }),
 }));
