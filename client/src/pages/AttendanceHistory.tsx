@@ -367,7 +367,7 @@ export default function AttendanceHistory() {
                 <span className="ml-2">- {employees.find(e => e.id === selectedEmployeeId)?.name}</span>
               )}
             </h3>
-            <div className="grid grid-cols-4 gap-4">
+            <div className="grid grid-cols-3 gap-4">
               <div className="bg-white rounded-lg p-4 text-center shadow-sm">
                 <div className="text-2xl font-bold text-gray-900">{monthlySummary.daysPresent}</div>
                 <div className="text-sm text-gray-500">Days Present</div>
@@ -379,10 +379,6 @@ export default function AttendanceHistory() {
               <div className="bg-white rounded-lg p-4 text-center shadow-sm">
                 <div className="text-2xl font-bold text-gray-900">{monthlySummary.clockOuts}</div>
                 <div className="text-sm text-gray-500">Clock Outs</div>
-              </div>
-              <div className="bg-white rounded-lg p-4 text-center shadow-sm">
-                <div className="text-2xl font-bold text-blue-600">{monthlySummary.totalHoursWorked}</div>
-                <div className="text-sm text-gray-500">Total Hours</div>
               </div>
             </div>
           </div>
@@ -402,7 +398,6 @@ export default function AttendanceHistory() {
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Clock In</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Clock Out</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Hours Worked</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
                     </tr>
                   </thead>
@@ -420,13 +415,6 @@ export default function AttendanceHistory() {
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
                           {day.clockOut ? (
                             <span className="text-red-600 font-medium">{day.clockOut}</span>
-                          ) : (
-                            <span className="text-gray-400">-</span>
-                          )}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
-                          {day.hoursWorked ? (
-                            <span className="font-medium">{day.hoursWorked}</span>
                           ) : (
                             <span className="text-gray-400">-</span>
                           )}
