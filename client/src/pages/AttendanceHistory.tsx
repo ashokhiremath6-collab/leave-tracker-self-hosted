@@ -168,33 +168,68 @@ export default function AttendanceHistory() {
       });
   }, [filteredRecords]);
 
+  // Generate all dates for the selected month with attendance status
+  const monthlyCalendar = useMemo(() => {
+    const daysInMonth = new Date(selectedYear, selectedMonth + 1, 0).getDate();
+    const presentDatesSet = new Set(filteredRecords.map(r => {
+      const date = new Date(r.timestamp);
+      return date.getDate();
+    }));
+    
+    const days: { date: number; dayName: string; fullDate: string; status: 'present' | 'absent' | 'holiday'; isSunday: boolean }[] = [];
+    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    
+    for (let day = 1; day <= daysInMonth; day++) {
+      const date = new Date(selectedYear, selectedMonth, day);
+      const dayOfWeek = date.getDay();
+      const isSunday = dayOfWeek === 0;
+      const isPresent = presentDatesSet.has(day);
+      
+      let status: 'present' | 'absent' | 'holiday';
+      if (isSunday) {
+        status = 'holiday';
+      } else if (isPresent) {
+        status = 'present';
+      } else {
+        status = 'absent';
+      }
+      
+      days.push({
+        date: day,
+        dayName: dayNames[dayOfWeek],
+        fullDate: `${String(day).padStart(2, '0')}-${months[selectedMonth]}-${selectedYear}`,
+        status,
+        isSunday,
+      });
+    }
+    
+    return days;
+  }, [selectedYear, selectedMonth, filteredRecords]);
+
   const monthlySummary = useMemo(() => {
     const clockIns = filteredRecords.filter(r => r.clockType === 'clock_in').length;
     const clockOuts = filteredRecords.filter(r => r.clockType === 'clock_out').length;
     const uniqueDays = new Set(filteredRecords.map(r => formatDate(r.timestamp))).size;
     
-    // Calculate total hours worked
-    let totalMinutes = 0;
-    dailyAttendance.forEach(day => {
-      if (day.clockInRecord && day.clockOutRecord) {
-        const inTime = new Date(day.clockInRecord.timestamp);
-        const outTime = new Date(day.clockOutRecord.timestamp);
-        const diffMs = outTime.getTime() - inTime.getTime();
-        if (diffMs > 0) {
-          totalMinutes += diffMs / (1000 * 60);
-        }
-      }
-    });
-    const totalHours = Math.floor(totalMinutes / 60);
-    const remainingMins = Math.floor(totalMinutes % 60);
+    // Calculate working days, holidays, present, absent
+    const totalDays = monthlyCalendar.length;
+    const weeklyHolidays = monthlyCalendar.filter(d => d.isSunday).length;
+    const workingDays = totalDays - weeklyHolidays;
+    const daysPresent = monthlyCalendar.filter(d => d.status === 'present').length;
+    const daysAbsent = monthlyCalendar.filter(d => d.status === 'absent').length;
     
     return { 
       clockIns, 
       clockOuts, 
       daysPresent: uniqueDays,
-      totalHoursWorked: totalMinutes > 0 ? `${totalHours}h ${remainingMins}m` : '-'
+      totalDays,
+      workingDays,
+      weeklyHolidays,
+      presentDays: daysPresent,
+      absentDays: daysAbsent,
     };
-  }, [filteredRecords, dailyAttendance]);
+  }, [filteredRecords, monthlyCalendar]);
 
   const availableMonths = useMemo(() => {
     const monthsSet = new Set<string>();
@@ -360,86 +395,75 @@ export default function AttendanceHistory() {
 
       {!isCurrentMonthSelected && (
         <>
+          {/* Employee Summary */}
           <div className="bg-gray-100 rounded-lg p-6">
             <h3 className="text-sm font-medium text-gray-600 mb-3">
-              {getMonthName(selectedMonth)} Summary
+              {getMonthName(selectedMonth)} {selectedYear} Summary
               {isAdmin && selectedEmployeeId !== "all" && (
                 <span className="ml-2">- {employees.find(e => e.id === selectedEmployeeId)?.name}</span>
               )}
             </h3>
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div className="bg-white rounded-lg p-4 text-center shadow-sm">
-                <div className="text-2xl font-bold text-gray-900">{monthlySummary.daysPresent}</div>
-                <div className="text-sm text-gray-500">Days Present</div>
+                <div className="text-2xl font-bold text-gray-900">{monthlySummary.workingDays}</div>
+                <div className="text-sm text-gray-500">Working Days</div>
               </div>
               <div className="bg-white rounded-lg p-4 text-center shadow-sm">
-                <div className="text-2xl font-bold text-gray-900">{monthlySummary.clockIns}</div>
-                <div className="text-sm text-gray-500">Clock Ins</div>
+                <div className="text-2xl font-bold text-green-600">{monthlySummary.presentDays}</div>
+                <div className="text-sm text-gray-500">Days Attended</div>
               </div>
               <div className="bg-white rounded-lg p-4 text-center shadow-sm">
-                <div className="text-2xl font-bold text-gray-900">{monthlySummary.clockOuts}</div>
-                <div className="text-sm text-gray-500">Clock Outs</div>
+                <div className="text-2xl font-bold text-red-600">{monthlySummary.absentDays}</div>
+                <div className="text-sm text-gray-500">Days Absent</div>
+              </div>
+              <div className="bg-white rounded-lg p-4 text-center shadow-sm">
+                <div className="text-2xl font-bold text-blue-600">{monthlySummary.weeklyHolidays}</div>
+                <div className="text-sm text-gray-500">Weekly Holidays</div>
               </div>
             </div>
           </div>
 
-          {/* Daily Attendance Table */}
+          {/* Monthly Calendar Table */}
           <div className="bg-white rounded-lg shadow overflow-hidden">
             <div className="px-6 py-4 border-b">
-              <h3 className="text-lg font-semibold text-gray-900">Daily Attendance</h3>
+              <h3 className="text-lg font-semibold text-gray-900">
+                {getMonthName(selectedMonth)} {selectedYear} - Daily Breakdown
+              </h3>
             </div>
-            {dailyAttendance.length === 0 ? (
-              <p className="text-gray-500 text-center py-8">No attendance records for this month</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-50">
-                    <tr>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Clock In</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Clock Out</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Day</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                  {monthlyCalendar.map((day, index) => (
+                    <tr key={index} className={`hover:bg-gray-50 ${day.isSunday ? 'bg-blue-50' : ''}`}>
+                      <td className="px-6 py-3 whitespace-nowrap text-sm font-medium text-gray-900">{day.fullDate}</td>
+                      <td className="px-6 py-3 whitespace-nowrap text-sm text-gray-700">{day.dayName}</td>
+                      <td className="px-6 py-3 whitespace-nowrap text-sm">
+                        {day.status === 'present' ? (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                            Present
+                          </span>
+                        ) : day.status === 'holiday' ? (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                            Holiday
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                            Absent
+                          </span>
+                        )}
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody className="bg-white divide-y divide-gray-200">
-                    {dailyAttendance.map((day, index) => (
-                      <tr key={index} className="hover:bg-gray-50">
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{day.date}</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
-                          {day.clockIn ? (
-                            <span className="text-green-600 font-medium">{day.clockIn}</span>
-                          ) : (
-                            <span className="text-gray-400">-</span>
-                          )}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
-                          {day.clockOut ? (
-                            <span className="text-red-600 font-medium">{day.clockOut}</span>
-                          ) : (
-                            <span className="text-gray-400">-</span>
-                          )}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm">
-                          {day.clockIn && day.clockOut ? (
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                              Complete
-                            </span>
-                          ) : day.clockIn ? (
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
-                              Missing Clock Out
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                              Missing Clock In
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <div className="bg-white rounded-lg shadow p-6">
