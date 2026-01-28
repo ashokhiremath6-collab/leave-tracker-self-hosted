@@ -85,8 +85,8 @@ export default function Penalties() {
     return diffDays > 0 ? diffDays : 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = (e?: React.FormEvent | React.MouseEvent) => {
+    if (e) e.preventDefault();
     
     console.log("Form submitted", { selectedEmployeeId, formData, penaltyType });
     
@@ -305,13 +305,14 @@ export default function Penalties() {
           </div>
 
           <button
-            type="submit"
+            type="button"
+            onClick={handleSubmit}
             disabled={createPenalty.isPending}
             className="px-6 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 disabled:opacity-50"
           >
             {createPenalty.isPending ? "Recording..." : "Record Penalty"}
           </button>
-          </form>
+        </form>
         </div>
       )}
 
