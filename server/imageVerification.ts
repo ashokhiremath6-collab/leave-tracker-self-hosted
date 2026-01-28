@@ -1,7 +1,7 @@
-// Dolphin Apartment GPS coordinates
+// Dolphin Apartment GPS coordinates (from verified photo taken at location)
 const DOLPHIN_LOCATION = {
-  latitude: 18.9034391,
-  longitude: 72.8173787,
+  latitude: 18.903319,
+  longitude: 72.817428,
 };
 
 // Maximum allowed distance in meters from Dolphin building for valid attendance
