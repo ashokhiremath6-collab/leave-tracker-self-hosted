@@ -330,33 +330,38 @@ export default function Attendance() {
     
     // Extract GPS coordinates from photo EXIF data (instant, no waiting for GPS fix)
     try {
+      console.log('Extracting EXIF GPS from file:', file.name, file.type, file.size);
       const gps = await exifr.gps(file);
+      console.log('EXIF GPS result:', gps);
       if (gps && gps.latitude && gps.longitude) {
-        console.log('GPS from photo EXIF:', gps);
+        console.log('GPS from photo EXIF:', gps.latitude, gps.longitude);
         setLatitude(gps.latitude);
         setLongitude(gps.longitude);
-        setLocationError(null);
+        setLocationError(`GPS: ${gps.latitude.toFixed(6)}, ${gps.longitude.toFixed(6)}`);
       } else {
         console.log('No GPS data in photo EXIF, trying browser location');
         // Fallback to browser geolocation if no EXIF GPS
         if (navigator.geolocation) {
           navigator.geolocation.getCurrentPosition(
             (position) => {
+              console.log('Browser GPS:', position.coords.latitude, position.coords.longitude);
               setLatitude(position.coords.latitude);
               setLongitude(position.coords.longitude);
+              setLocationError(`Browser GPS: ${position.coords.latitude.toFixed(6)}, ${position.coords.longitude.toFixed(6)}`);
             },
-            () => {
-              setLocationError('No GPS in photo');
+            (err) => {
+              console.log('Browser geolocation failed:', err);
+              setLocationError('No GPS in photo or browser');
             },
             { enableHighAccuracy: false, timeout: 3000 }
           );
         } else {
-          setLocationError('No GPS in photo');
+          setLocationError('No GPS available');
         }
       }
     } catch (exifError) {
       console.log('Could not read EXIF GPS:', exifError);
-      setLocationError('No GPS in photo');
+      setLocationError('EXIF read failed');
     }
     setIsCapturingLocation(false);
     
