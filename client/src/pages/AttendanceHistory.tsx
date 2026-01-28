@@ -77,6 +77,7 @@ export default function AttendanceHistory() {
   const [viewingPhoto, setViewingPhoto] = useState<{ url: string; latitude: number | null; longitude: number | null; timestamp: string } | null>(null);
   const [convertedPhotoUrl, setConvertedPhotoUrl] = useState<string | null>(null);
   const [isConvertingPhoto, setIsConvertingPhoto] = useState(false);
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>("all");
 
   const { data: myRecords = [], isLoading: myRecordsLoading } = useQuery<AttendanceRecord[]>({
     queryKey: ['/api/attendance/my'],
@@ -96,12 +97,20 @@ export default function AttendanceHistory() {
   const records = isAdmin ? allRecords : myRecords;
   const isLoading = isAdmin ? allRecordsLoading : myRecordsLoading;
 
+  // Filter by selected employee (admin only)
+  const employeeFilteredRecords = useMemo(() => {
+    if (!isAdmin || selectedEmployeeId === "all") {
+      return records;
+    }
+    return records.filter(record => record.employeeId === selectedEmployeeId);
+  }, [records, isAdmin, selectedEmployeeId]);
+
   const filteredRecords = useMemo(() => {
-    return records.filter(record => {
+    return employeeFilteredRecords.filter(record => {
       const { month, year } = getMonthYear(record.timestamp);
       return month === selectedMonth && year === selectedYear;
     });
-  }, [records, selectedMonth, selectedYear]);
+  }, [employeeFilteredRecords, selectedMonth, selectedYear]);
 
   const monthlySummary = useMemo(() => {
     const clockIns = filteredRecords.filter(r => r.clockType === 'clock_in').length;
@@ -222,6 +231,26 @@ export default function AttendanceHistory() {
         </div>
       </div>
 
+      {/* Employee Filter (Admin only) */}
+      {isAdmin && (
+        <div className="bg-white rounded-lg shadow p-4">
+          <label htmlFor="employee-filter" className="block text-sm font-medium text-gray-700 mb-2">
+            Filter by Employee
+          </label>
+          <select
+            id="employee-filter"
+            value={selectedEmployeeId}
+            onChange={(e) => setSelectedEmployeeId(e.target.value)}
+            className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+          >
+            <option value="all">All Employees</option>
+            {employees.map((emp) => (
+              <option key={emp.id} value={emp.id}>{emp.name}</option>
+            ))}
+          </select>
+        </div>
+      )}
+
       <div className="bg-white rounded-lg shadow p-4">
         <div className="flex items-center justify-between">
           <button
@@ -255,7 +284,12 @@ export default function AttendanceHistory() {
       {!isCurrentMonthSelected && (
         <>
           <div className="bg-gray-100 rounded-lg p-6">
-            <h3 className="text-sm font-medium text-gray-600 mb-3">{getMonthName(selectedMonth)} Summary</h3>
+            <h3 className="text-sm font-medium text-gray-600 mb-3">
+              {getMonthName(selectedMonth)} Summary
+              {isAdmin && selectedEmployeeId !== "all" && (
+                <span className="ml-2">- {employees.find(e => e.id === selectedEmployeeId)?.name}</span>
+              )}
+            </h3>
             <div className="grid grid-cols-3 gap-4">
               <div className="bg-white rounded-lg p-4 text-center shadow-sm">
                 <div className="text-2xl font-bold text-gray-900">{monthlySummary.daysPresent}</div>
@@ -274,7 +308,11 @@ export default function AttendanceHistory() {
 
           <div className="bg-white rounded-lg shadow p-6">
             <h2 className="text-lg font-semibold mb-4">
-              {isAdmin ? 'All Records' : 'My Records'} - {getMonthName(selectedMonth)} {selectedYear}
+              {isAdmin 
+                ? selectedEmployeeId === "all"
+                  ? `All Records - ${getMonthName(selectedMonth)} ${selectedYear}`
+                  : `${employees.find(e => e.id === selectedEmployeeId)?.name || 'Employee'} - ${getMonthName(selectedMonth)} ${selectedYear}`
+                : `My Records - ${getMonthName(selectedMonth)} ${selectedYear}`}
             </h2>
             
             {Object.keys(groupedRecords).length === 0 ? (

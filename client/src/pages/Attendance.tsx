@@ -88,6 +88,7 @@ export default function Attendance() {
   const [isConvertingPhoto, setIsConvertingPhoto] = useState(false);
   const [editingRecord, setEditingRecord] = useState<AttendanceRecord | null>(null);
   const [editNotes, setEditNotes] = useState("");
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>("all");
   const fileInputRef = useRef<HTMLInputElement>(null);
   
   const { uploadFile, isUploading } = useUpload({
@@ -114,10 +115,18 @@ export default function Attendance() {
   const records = isAdmin ? allRecords : myRecords;
   const isLoading = isAdmin ? allRecordsLoading : myRecordsLoading;
 
+  // Filter by selected employee (admin only)
+  const employeeFilteredRecords = useMemo(() => {
+    if (!isAdmin || selectedEmployeeId === "all") {
+      return records;
+    }
+    return records.filter(record => record.employeeId === selectedEmployeeId);
+  }, [records, isAdmin, selectedEmployeeId]);
+
   // Filter to current month only
   const currentMonthRecords = useMemo(() => {
-    return records.filter(record => isCurrentMonth(record.timestamp));
-  }, [records]);
+    return employeeFilteredRecords.filter(record => isCurrentMonth(record.timestamp));
+  }, [employeeFilteredRecords]);
 
   // Calculate monthly summary
   const monthlySummary = useMemo(() => {
@@ -369,11 +378,38 @@ export default function Attendance() {
         </Link>
       </div>
 
+      {/* Employee Filter (Admin only) */}
+      {isAdmin && (
+        <div className="bg-white rounded-lg shadow p-4">
+          <label htmlFor="employee-filter" className="block text-sm font-medium text-gray-700 mb-2">
+            Filter by Employee
+          </label>
+          <select
+            id="employee-filter"
+            value={selectedEmployeeId}
+            onChange={(e) => setSelectedEmployeeId(e.target.value)}
+            className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+          >
+            <option value="all">All Employees</option>
+            {employees.map((emp) => (
+              <option key={emp.id} value={emp.id}>{emp.name}</option>
+            ))}
+          </select>
+        </div>
+      )}
+
       {/* Monthly Summary */}
       <div className="bg-gradient-to-r from-blue-500 to-blue-600 rounded-lg shadow p-6 text-white">
         <div className="flex items-center gap-2 mb-4">
           <Calendar className="h-5 w-5" />
-          <h2 className="text-lg font-semibold">{getCurrentMonthName()} {getCurrentYear()} Summary</h2>
+          <h2 className="text-lg font-semibold">
+            {getCurrentMonthName()} {getCurrentYear()} Summary
+            {isAdmin && selectedEmployeeId !== "all" && (
+              <span className="ml-2 text-sm opacity-90">
+                - {employees.find(e => e.id === selectedEmployeeId)?.name}
+              </span>
+            )}
+          </h2>
         </div>
         <div className="grid grid-cols-3 gap-4">
           <div className="bg-white/20 rounded-lg p-4 text-center">
@@ -521,7 +557,11 @@ export default function Attendance() {
       {/* Current Month Attendance Records */}
       <div className="bg-white rounded-lg shadow p-6">
         <h2 className="text-lg font-semibold mb-4">
-          {isAdmin ? `All Attendance - ${getCurrentMonthName()}` : `My Attendance - ${getCurrentMonthName()}`}
+          {isAdmin 
+            ? selectedEmployeeId === "all" 
+              ? `All Attendance - ${getCurrentMonthName()}` 
+              : `${employees.find(e => e.id === selectedEmployeeId)?.name || 'Employee'} - ${getCurrentMonthName()}`
+            : `My Attendance - ${getCurrentMonthName()}`}
         </h2>
         
         {Object.keys(groupedRecords).length === 0 ? (
