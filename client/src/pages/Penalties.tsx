@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, FormEvent } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "../lib/queryClient";
 import { useAuth } from "../hooks/useAuth";
@@ -26,7 +26,7 @@ interface Penalty {
 export default function Penalties() {
   const { user } = useAuth();
   const [penaltyType, setPenaltyType] = useState<"late_intimation" | "overstay">("late_intimation");
-  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>("");
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState("");
   const [penaltyDate, setPenaltyDate] = useState("");
   const [originalLeaveEndDate, setOriginalLeaveEndDate] = useState("");
   const [actualReturnDate, setActualReturnDate] = useState("");
@@ -38,12 +38,10 @@ export default function Penalties() {
   const { data: employees = [] } = useQuery<Employee[]>({
     queryKey: ["/api/employees"],
     enabled: isAdmin,
-    staleTime: 60000,
   });
 
   const { data: penalties = [], isLoading: penaltiesLoading } = useQuery<Penalty[]>({
     queryKey: isAdmin ? ["/api/penalties"] : ["/api/penalties/my"],
-    staleTime: 30000,
   });
 
   const createPenalty = useMutation({
@@ -61,12 +59,12 @@ export default function Penalties() {
       alert("Penalty recorded successfully!");
     },
     onError: (error: Error) => {
-      alert(`Failed to record penalty: ${error.message}`);
+      alert("Failed to record penalty: " + error.message);
     },
   });
 
   const deletePenalty = useMutation({
-    mutationFn: (id: string) => apiRequest(`/api/penalties/${id}`, {
+    mutationFn: (id: string) => apiRequest("/api/penalties/" + id, {
       method: "DELETE",
     }),
     onSuccess: () => {
@@ -75,13 +73,9 @@ export default function Penalties() {
     },
   });
 
-  const formatDateForApi = (dateStr: string): string => {
-    if (!dateStr) return "";
-    const [year, month, day] = dateStr.split('-');
-    return `${day}/${month}/${year}`;
-  };
-
-  const handleRecordPenalty = () => {
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    
     if (!selectedEmployeeId) {
       alert("Please select an employee");
       return;
@@ -91,7 +85,8 @@ export default function Penalties() {
       return;
     }
 
-    const formattedPenaltyDate = formatDateForApi(penaltyDate);
+    const parts = penaltyDate.split('-');
+    const formattedPenaltyDate = parts[2] + "/" + parts[1] + "/" + parts[0];
 
     if (penaltyType === "late_intimation") {
       createPenalty.mutate({
@@ -107,8 +102,10 @@ export default function Penalties() {
         return;
       }
 
-      const formattedOriginal = formatDateForApi(originalLeaveEndDate);
-      const formattedActual = formatDateForApi(actualReturnDate);
+      const oParts = originalLeaveEndDate.split('-');
+      const aParts = actualReturnDate.split('-');
+      const formattedOriginal = oParts[2] + "/" + oParts[1] + "/" + oParts[0];
+      const formattedActual = aParts[2] + "/" + aParts[1] + "/" + aParts[0];
 
       const origDate = new Date(originalLeaveEndDate);
       const actDate = new Date(actualReturnDate);
@@ -120,8 +117,6 @@ export default function Penalties() {
         return;
       }
 
-      const penaltyDaysCalc = overstayDays * 1.5;
-
       createPenalty.mutate({
         employeeId: selectedEmployeeId,
         penaltyType: "overstay",
@@ -129,15 +124,15 @@ export default function Penalties() {
         originalLeaveEndDate: formattedOriginal,
         actualReturnDate: formattedActual,
         overstayDays: overstayDays,
-        penaltyDays: penaltyDaysCalc,
+        penaltyDays: overstayDays * 1.5,
         notes: notes || undefined,
       });
     }
   };
 
   const getEmployeeName = (employeeId: string) => {
-    const employee = employees.find(e => e.id === employeeId);
-    return employee?.name || "Unknown";
+    const emp = employees.find(e => e.id === employeeId);
+    return emp ? emp.name : "Unknown";
   };
 
   const lateIntimationPenalties = penalties.filter(p => p.penaltyType === 'late_intimation');
@@ -177,28 +172,20 @@ export default function Penalties() {
             <button
               type="button"
               onClick={() => setPenaltyType("late_intimation")}
-              className={`px-4 py-2 rounded-md font-medium transition-colors ${
-                penaltyType === "late_intimation"
-                  ? "bg-red-600 text-white"
-                  : "bg-gray-200 text-gray-700 hover:bg-gray-300"
-              }`}
+              className={penaltyType === "late_intimation" ? "px-4 py-2 rounded-md font-medium bg-red-600 text-white" : "px-4 py-2 rounded-md font-medium bg-gray-200 text-gray-700 hover:bg-gray-300"}
             >
               Late Intimation (3 days)
             </button>
             <button
               type="button"
               onClick={() => setPenaltyType("overstay")}
-              className={`px-4 py-2 rounded-md font-medium transition-colors ${
-                penaltyType === "overstay"
-                  ? "bg-orange-600 text-white"
-                  : "bg-gray-200 text-gray-700 hover:bg-gray-300"
-              }`}
+              className={penaltyType === "overstay" ? "px-4 py-2 rounded-md font-medium bg-orange-600 text-white" : "px-4 py-2 rounded-md font-medium bg-gray-200 text-gray-700 hover:bg-gray-300"}
             >
               Overstay (1.5x days)
             </button>
           </div>
 
-          <div className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Employee</label>
@@ -206,6 +193,7 @@ export default function Penalties() {
                   value={selectedEmployeeId}
                   onChange={(e) => setSelectedEmployeeId(e.target.value)}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  required
                 >
                   <option value="">Select employee</option>
                   {employees.map((emp) => (
@@ -221,6 +209,7 @@ export default function Penalties() {
                   value={penaltyDate}
                   onChange={(e) => setPenaltyDate(e.target.value)}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  required
                 />
               </div>
             </div>
@@ -234,6 +223,7 @@ export default function Penalties() {
                     value={originalLeaveEndDate}
                     onChange={(e) => setOriginalLeaveEndDate(e.target.value)}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    required
                   />
                 </div>
                 <div>
@@ -243,6 +233,7 @@ export default function Penalties() {
                     value={actualReturnDate}
                     onChange={(e) => setActualReturnDate(e.target.value)}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    required
                   />
                 </div>
               </div>
@@ -256,11 +247,9 @@ export default function Penalties() {
                     const origDate = new Date(originalLeaveEndDate);
                     const actDate = new Date(actualReturnDate);
                     const diffTime = actDate.getTime() - origDate.getTime();
-                    const overstayDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-                    if (overstayDays <= 0) {
-                      return "Invalid dates - actual return must be after original end date";
-                    }
-                    return `${overstayDays} days overstay × 1.5 = ${(overstayDays * 1.5).toFixed(1)} penalty days`;
+                    const days = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                    if (days <= 0) return "Invalid dates - actual return must be after original end date";
+                    return days + " days overstay x 1.5 = " + (days * 1.5).toFixed(1) + " penalty days";
                   })()}
                 </p>
               </div>
@@ -278,17 +267,13 @@ export default function Penalties() {
             </div>
 
             <button
-              type="button"
-              onClick={() => {
-                window.alert("Button clicked! Employee: " + selectedEmployeeId + ", Date: " + penaltyDate);
-                handleRecordPenalty();
-              }}
+              type="submit"
               disabled={createPenalty.isPending}
               className="px-6 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 disabled:opacity-50"
             >
               {createPenalty.isPending ? "Recording..." : "Record Penalty"}
             </button>
-          </div>
+          </form>
         </div>
       )}
 
@@ -327,11 +312,7 @@ export default function Penalties() {
                       {getEmployeeName(penalty.employeeId)}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`px-2 py-1 text-xs font-medium rounded-full ${
-                        penalty.penaltyType === 'late_intimation'
-                          ? 'bg-red-100 text-red-800'
-                          : 'bg-orange-100 text-orange-800'
-                      }`}>
+                      <span className={penalty.penaltyType === 'late_intimation' ? 'px-2 py-1 text-xs font-medium rounded-full bg-red-100 text-red-800' : 'px-2 py-1 text-xs font-medium rounded-full bg-orange-100 text-orange-800'}>
                         {penalty.penaltyType === 'late_intimation' ? 'Late Intimation' : 'Overstay'}
                       </span>
                     </td>
