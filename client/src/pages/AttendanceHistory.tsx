@@ -112,12 +112,89 @@ export default function AttendanceHistory() {
     });
   }, [employeeFilteredRecords, selectedMonth, selectedYear]);
 
+  // Calculate detailed daily attendance with clock in/out times and hours worked
+  const dailyAttendance = useMemo(() => {
+    const dailyMap: { [date: string]: { clockIn: string | null; clockOut: string | null; clockInRecord: AttendanceRecord | null; clockOutRecord: AttendanceRecord | null } } = {};
+    
+    filteredRecords.forEach(record => {
+      const dateKey = formatDate(record.timestamp);
+      if (!dailyMap[dateKey]) {
+        dailyMap[dateKey] = { clockIn: null, clockOut: null, clockInRecord: null, clockOutRecord: null };
+      }
+      
+      if (record.clockType === 'clock_in') {
+        // Use earliest clock in
+        if (!dailyMap[dateKey].clockIn || record.timestamp < dailyMap[dateKey].clockInRecord!.timestamp) {
+          dailyMap[dateKey].clockIn = formatTime(record.timestamp);
+          dailyMap[dateKey].clockInRecord = record;
+        }
+      } else {
+        // Use latest clock out
+        if (!dailyMap[dateKey].clockOut || record.timestamp > dailyMap[dateKey].clockOutRecord!.timestamp) {
+          dailyMap[dateKey].clockOut = formatTime(record.timestamp);
+          dailyMap[dateKey].clockOutRecord = record;
+        }
+      }
+    });
+    
+    // Convert to array and calculate hours worked
+    return Object.entries(dailyMap)
+      .map(([date, data]) => {
+        let hoursWorked = null;
+        if (data.clockInRecord && data.clockOutRecord) {
+          const inTime = new Date(data.clockInRecord.timestamp);
+          const outTime = new Date(data.clockOutRecord.timestamp);
+          const diffMs = outTime.getTime() - inTime.getTime();
+          if (diffMs > 0) {
+            const hours = Math.floor(diffMs / (1000 * 60 * 60));
+            const minutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+            hoursWorked = `${hours}h ${minutes}m`;
+          }
+        }
+        return {
+          date,
+          clockIn: data.clockIn,
+          clockOut: data.clockOut,
+          hoursWorked,
+          clockInRecord: data.clockInRecord,
+          clockOutRecord: data.clockOutRecord,
+        };
+      })
+      .sort((a, b) => {
+        // Sort by date descending (most recent first)
+        const dateA = a.clockInRecord?.timestamp || a.clockOutRecord?.timestamp || '';
+        const dateB = b.clockInRecord?.timestamp || b.clockOutRecord?.timestamp || '';
+        return dateB.localeCompare(dateA);
+      });
+  }, [filteredRecords]);
+
   const monthlySummary = useMemo(() => {
     const clockIns = filteredRecords.filter(r => r.clockType === 'clock_in').length;
     const clockOuts = filteredRecords.filter(r => r.clockType === 'clock_out').length;
     const uniqueDays = new Set(filteredRecords.map(r => formatDate(r.timestamp))).size;
-    return { clockIns, clockOuts, daysPresent: uniqueDays };
-  }, [filteredRecords]);
+    
+    // Calculate total hours worked
+    let totalMinutes = 0;
+    dailyAttendance.forEach(day => {
+      if (day.clockInRecord && day.clockOutRecord) {
+        const inTime = new Date(day.clockInRecord.timestamp);
+        const outTime = new Date(day.clockOutRecord.timestamp);
+        const diffMs = outTime.getTime() - inTime.getTime();
+        if (diffMs > 0) {
+          totalMinutes += diffMs / (1000 * 60);
+        }
+      }
+    });
+    const totalHours = Math.floor(totalMinutes / 60);
+    const remainingMins = Math.floor(totalMinutes % 60);
+    
+    return { 
+      clockIns, 
+      clockOuts, 
+      daysPresent: uniqueDays,
+      totalHoursWorked: totalMinutes > 0 ? `${totalHours}h ${remainingMins}m` : '-'
+    };
+  }, [filteredRecords, dailyAttendance]);
 
   const availableMonths = useMemo(() => {
     const monthsSet = new Set<string>();
@@ -290,7 +367,7 @@ export default function AttendanceHistory() {
                 <span className="ml-2">- {employees.find(e => e.id === selectedEmployeeId)?.name}</span>
               )}
             </h3>
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-4 gap-4">
               <div className="bg-white rounded-lg p-4 text-center shadow-sm">
                 <div className="text-2xl font-bold text-gray-900">{monthlySummary.daysPresent}</div>
                 <div className="text-sm text-gray-500">Days Present</div>
@@ -303,7 +380,78 @@ export default function AttendanceHistory() {
                 <div className="text-2xl font-bold text-gray-900">{monthlySummary.clockOuts}</div>
                 <div className="text-sm text-gray-500">Clock Outs</div>
               </div>
+              <div className="bg-white rounded-lg p-4 text-center shadow-sm">
+                <div className="text-2xl font-bold text-blue-600">{monthlySummary.totalHoursWorked}</div>
+                <div className="text-sm text-gray-500">Total Hours</div>
+              </div>
             </div>
+          </div>
+
+          {/* Daily Attendance Table */}
+          <div className="bg-white rounded-lg shadow overflow-hidden">
+            <div className="px-6 py-4 border-b">
+              <h3 className="text-lg font-semibold text-gray-900">Daily Attendance</h3>
+            </div>
+            {dailyAttendance.length === 0 ? (
+              <p className="text-gray-500 text-center py-8">No attendance records for this month</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-gray-200">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Clock In</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Clock Out</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Hours Worked</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="bg-white divide-y divide-gray-200">
+                    {dailyAttendance.map((day, index) => (
+                      <tr key={index} className="hover:bg-gray-50">
+                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{day.date}</td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
+                          {day.clockIn ? (
+                            <span className="text-green-600 font-medium">{day.clockIn}</span>
+                          ) : (
+                            <span className="text-gray-400">-</span>
+                          )}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
+                          {day.clockOut ? (
+                            <span className="text-red-600 font-medium">{day.clockOut}</span>
+                          ) : (
+                            <span className="text-gray-400">-</span>
+                          )}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
+                          {day.hoursWorked ? (
+                            <span className="font-medium">{day.hoursWorked}</span>
+                          ) : (
+                            <span className="text-gray-400">-</span>
+                          )}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm">
+                          {day.clockIn && day.clockOut ? (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                              Complete
+                            </span>
+                          ) : day.clockIn ? (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                              Missing Clock Out
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                              Missing Clock In
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
 
           <div className="bg-white rounded-lg shadow p-6">
