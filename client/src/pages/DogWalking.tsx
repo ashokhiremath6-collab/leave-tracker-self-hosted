@@ -93,6 +93,8 @@ export default function DogWalking() {
   const [photoTakenAt, setPhotoTakenAt] = useState<string | null>(null);
   const [photoLatitude, setPhotoLatitude] = useState<number | null>(null);
   const [photoLongitude, setPhotoLongitude] = useState<number | null>(null);
+  const [isCapturingLocation, setIsCapturingLocation] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
   const [viewingPhoto, setViewingPhoto] = useState<{ url: string; takenAt: string | null; latitude: number | null; longitude: number | null } | null>(null);
   const [convertedPhotoUrl, setConvertedPhotoUrl] = useState<string | null>(null);
   const [isConvertingPhoto, setIsConvertingPhoto] = useState(false);
@@ -156,6 +158,7 @@ export default function DogWalking() {
       setPhotoTakenAt(null);
       setPhotoLatitude(null);
       setPhotoLongitude(null);
+      setLocationError(null);
     },
   });
   
@@ -290,17 +293,25 @@ export default function DogWalking() {
     }
     
     // Capture location when photo is selected
+    setIsCapturingLocation(true);
+    setLocationError(null);
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (position) => {
           setPhotoLatitude(position.coords.latitude);
           setPhotoLongitude(position.coords.longitude);
+          setIsCapturingLocation(false);
         },
         (error) => {
           console.log('Could not get location:', error.message);
+          setLocationError('Location not available');
+          setIsCapturingLocation(false);
         },
         { enableHighAccuracy: true, timeout: 10000 }
       );
+    } else {
+      setLocationError('Location not supported');
+      setIsCapturingLocation(false);
     }
     
     try {
@@ -452,15 +463,24 @@ export default function DogWalking() {
                   )}
                 </div>
               )}
+              {isCapturingLocation && (
+                <span className="text-xs text-gray-500 animate-pulse">📍 Getting location...</span>
+              )}
+              {!isCapturingLocation && photoLatitude && photoLongitude && (
+                <span className="text-xs text-green-600">📍 Location captured</span>
+              )}
+              {!isCapturingLocation && locationError && (
+                <span className="text-xs text-orange-500">📍 {locationError}</span>
+              )}
             </div>
           </div>
           
           <button
             type="submit"
-            disabled={createWalkMutation.isPending || isUploading}
+            disabled={createWalkMutation.isPending || isUploading || isCapturingLocation}
             className="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 disabled:opacity-50"
           >
-            {createWalkMutation.isPending ? "Recording..." : "Record Walk"}
+            {createWalkMutation.isPending ? "Recording..." : isCapturingLocation ? "Getting Location..." : "Record Walk"}
           </button>
         </form>
       </div>
