@@ -156,6 +156,49 @@ export default function Attendance() {
     );
   }, [employeeFilteredRecords]);
 
+  // Generate monthly calendar for current month
+  const monthlyCalendar = useMemo(() => {
+    const now = new Date();
+    const currentMonth = now.getMonth();
+    const currentYear = now.getFullYear();
+    const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+    
+    const presentDatesSet = new Set(currentMonthRecords.map(r => {
+      const date = new Date(r.timestamp);
+      return date.getDate();
+    }));
+    
+    const days: { date: number; dayName: string; fullDate: string; status: 'present' | 'absent' | 'holiday'; isSunday: boolean }[] = [];
+    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    
+    for (let day = 1; day <= daysInMonth; day++) {
+      const date = new Date(currentYear, currentMonth, day);
+      const dayOfWeek = date.getDay();
+      const isSunday = dayOfWeek === 0;
+      const isPresent = presentDatesSet.has(day);
+      
+      let status: 'present' | 'absent' | 'holiday';
+      if (isSunday) {
+        status = 'holiday';
+      } else if (isPresent) {
+        status = 'present';
+      } else {
+        status = 'absent';
+      }
+      
+      days.push({
+        date: day,
+        dayName: dayNames[dayOfWeek],
+        fullDate: `${String(day).padStart(2, '0')}-${months[currentMonth]}-${currentYear}`,
+        status,
+        isSunday,
+      });
+    }
+    
+    return days;
+  }, [currentMonthRecords]);
+
   // Calculate monthly summary
   const monthlySummary = useMemo(() => {
     const clockIns = currentMonthRecords.filter(r => r.clockType === 'clock_in').length;
@@ -166,8 +209,24 @@ export default function Attendance() {
       currentMonthRecords.map(r => formatDate(r.timestamp))
     ).size;
     
-    return { clockIns, clockOuts, daysPresent: uniqueDays };
-  }, [currentMonthRecords]);
+    // Calculate working days, holidays, present, absent
+    const totalDays = monthlyCalendar.length;
+    const weeklyHolidays = monthlyCalendar.filter(d => d.isSunday).length;
+    const workingDays = totalDays - weeklyHolidays;
+    const daysPresent = monthlyCalendar.filter(d => d.status === 'present').length;
+    const daysAbsent = monthlyCalendar.filter(d => d.status === 'absent').length;
+    
+    return { 
+      clockIns, 
+      clockOuts, 
+      daysPresent: uniqueDays,
+      totalDays,
+      workingDays,
+      weeklyHolidays,
+      presentDays: daysPresent,
+      absentDays: daysAbsent,
+    };
+  }, [currentMonthRecords, monthlyCalendar]);
 
   const createRecordMutation = useMutation({
     mutationFn: async (data: { clockType: string; photoUrl: string; latitude?: number; longitude?: number; notes?: string; employeeId?: string }) => {
@@ -477,35 +536,102 @@ export default function Attendance() {
         </div>
       )}
 
-      {/* Monthly Summary */}
-      <div className="bg-gradient-to-r from-blue-500 to-blue-600 rounded-lg shadow p-6 text-white">
-        <div className="flex items-center gap-2 mb-4">
-          <Calendar className="h-5 w-5" />
-          <h2 className="text-lg font-semibold">
-            {getCurrentMonthName()} {getCurrentYear()} Summary
-            {isAdmin && selectedEmployeeId !== "all" && (
-              <span className="ml-2 text-sm opacity-90">
-                - {employees.find(e => e.id === selectedEmployeeId)?.name}
-              </span>
-            )}
-          </h2>
+      {/* Monthly Summary - Show detailed view when employee is selected */}
+      {isAdmin && selectedEmployeeId !== "all" ? (
+        <>
+          {/* Employee Summary Cards */}
+          <div className="bg-gray-100 rounded-lg p-6">
+            <h3 className="text-sm font-medium text-gray-600 mb-3">
+              {getCurrentMonthName()} {getCurrentYear()} Summary - {employees.find(e => e.id === selectedEmployeeId)?.name}
+            </h3>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="bg-white rounded-lg p-4 text-center shadow-sm">
+                <div className="text-2xl font-bold text-gray-900">{monthlySummary.workingDays}</div>
+                <div className="text-sm text-gray-500">Working Days</div>
+              </div>
+              <div className="bg-white rounded-lg p-4 text-center shadow-sm">
+                <div className="text-2xl font-bold text-green-600">{monthlySummary.presentDays}</div>
+                <div className="text-sm text-gray-500">Days Attended</div>
+              </div>
+              <div className="bg-white rounded-lg p-4 text-center shadow-sm">
+                <div className="text-2xl font-bold text-red-600">{monthlySummary.absentDays}</div>
+                <div className="text-sm text-gray-500">Days Absent</div>
+              </div>
+              <div className="bg-white rounded-lg p-4 text-center shadow-sm">
+                <div className="text-2xl font-bold text-blue-600">{monthlySummary.weeklyHolidays}</div>
+                <div className="text-sm text-gray-500">Weekly Holidays</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Monthly Calendar Table */}
+          <div className="bg-white rounded-lg shadow overflow-hidden">
+            <div className="px-6 py-4 border-b">
+              <h3 className="text-lg font-semibold text-gray-900">
+                {getCurrentMonthName()} {getCurrentYear()} - Daily Breakdown
+              </h3>
+            </div>
+            <div className="overflow-x-auto max-h-96">
+              <table className="min-w-full divide-y divide-gray-200">
+                <thead className="bg-gray-50 sticky top-0">
+                  <tr>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Day</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                  {monthlyCalendar.map((day, index) => (
+                    <tr key={index} className={`hover:bg-gray-50 ${day.isSunday ? 'bg-blue-50' : ''}`}>
+                      <td className="px-6 py-3 whitespace-nowrap text-sm font-medium text-gray-900">{day.fullDate}</td>
+                      <td className="px-6 py-3 whitespace-nowrap text-sm text-gray-700">{day.dayName}</td>
+                      <td className="px-6 py-3 whitespace-nowrap text-sm">
+                        {day.status === 'present' ? (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                            Present
+                          </span>
+                        ) : day.status === 'holiday' ? (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                            Holiday
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                            Absent
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      ) : (
+        <div className="bg-gradient-to-r from-blue-500 to-blue-600 rounded-lg shadow p-6 text-white">
+          <div className="flex items-center gap-2 mb-4">
+            <Calendar className="h-5 w-5" />
+            <h2 className="text-lg font-semibold">
+              {getCurrentMonthName()} {getCurrentYear()} Summary
+            </h2>
+          </div>
+          <div className="grid grid-cols-3 gap-4">
+            <div className="bg-white/20 rounded-lg p-4 text-center">
+              <div className="text-3xl font-bold">{monthlySummary.daysPresent}</div>
+              <div className="text-sm opacity-90">Days Present</div>
+            </div>
+            <div className="bg-white/20 rounded-lg p-4 text-center">
+              <div className="text-3xl font-bold">{monthlySummary.clockIns}</div>
+              <div className="text-sm opacity-90">Clock Ins</div>
+            </div>
+            <div className="bg-white/20 rounded-lg p-4 text-center">
+              <div className="text-3xl font-bold">{monthlySummary.clockOuts}</div>
+              <div className="text-sm opacity-90">Clock Outs</div>
+            </div>
+          </div>
+          <p className="text-xs mt-4 opacity-75">Select an employee to see detailed breakdown</p>
         </div>
-        <div className="grid grid-cols-3 gap-4">
-          <div className="bg-white/20 rounded-lg p-4 text-center">
-            <div className="text-3xl font-bold">{monthlySummary.daysPresent}</div>
-            <div className="text-sm opacity-90">Days Present</div>
-          </div>
-          <div className="bg-white/20 rounded-lg p-4 text-center">
-            <div className="text-3xl font-bold">{monthlySummary.clockIns}</div>
-            <div className="text-sm opacity-90">Clock Ins</div>
-          </div>
-          <div className="bg-white/20 rounded-lg p-4 text-center">
-            <div className="text-3xl font-bold">{monthlySummary.clockOuts}</div>
-            <div className="text-sm opacity-90">Clock Outs</div>
-          </div>
-        </div>
-        <p className="text-xs mt-4 opacity-75">Summary resets at the end of each month</p>
-      </div>
+      )}
 
       {/* Clock In/Out Form */}
       <div className="bg-white rounded-lg shadow p-6">
