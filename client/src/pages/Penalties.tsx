@@ -279,7 +279,10 @@ export default function Penalties() {
 
             <button
               type="button"
-              onClick={handleRecordPenalty}
+              onClick={() => {
+                window.alert("Button clicked! Employee: " + selectedEmployeeId + ", Date: " + penaltyDate);
+                handleRecordPenalty();
+              }}
               disabled={createPenalty.isPending}
               className="px-6 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 disabled:opacity-50"
             >
