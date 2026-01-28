@@ -178,6 +178,25 @@ export const dogWalks = pgTable("dog_walks", {
   index("idx_dog_walks_status").on(table.status),
 ]);
 
+// Audit logs table with tenant isolation
+export const auditLogs = pgTable("audit_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => organizations.id),
+  userId: varchar("user_id").notNull(),
+  userName: varchar("user_name").notNull(),
+  action: varchar("action").notNull(),
+  entityType: varchar("entity_type").notNull(),
+  entityId: varchar("entity_id"),
+  entityName: varchar("entity_name"),
+  details: varchar("details"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("idx_audit_logs_tenant_id").on(table.tenantId),
+  index("idx_audit_logs_user_id").on(table.userId),
+  index("idx_audit_logs_entity_type").on(table.entityType),
+  index("idx_audit_logs_created_at").on(table.createdAt),
+]);
+
 // Validation schemas
 export const insertOrganizationSchema = createInsertSchema(organizations).omit({
   id: true,
@@ -293,6 +312,15 @@ export const insertLateAttendanceSchema = createInsertSchema(lateAttendance).omi
   reason: z.string().optional(),
 });
 
+export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({
+  id: true,
+  tenantId: true, // Will be injected by middleware
+  createdAt: true,
+}).extend({
+  action: z.enum(["create", "update", "delete", "approve", "reject", "deactivate", "activate"]),
+  entityType: z.enum(["employee", "leave", "overtime", "loan", "dog_walk", "user", "organization"]),
+});
+
 export const insertDogWalkSchema = createInsertSchema(dogWalks).omit({
   id: true,
   tenantId: true, // Will be injected by middleware
@@ -322,6 +350,7 @@ export type LoanAccount = typeof loanAccounts.$inferSelect;
 export type LoanTransaction = typeof loanTransactions.$inferSelect;
 export type LateAttendance = typeof lateAttendance.$inferSelect;
 export type DogWalk = typeof dogWalks.$inferSelect;
+export type AuditLog = typeof auditLogs.$inferSelect;
 export type InsertOrganization = z.infer<typeof insertOrganizationSchema>;
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type InsertEmployee = z.infer<typeof insertEmployeeSchema>;
@@ -331,6 +360,7 @@ export type InsertLoanAccount = z.infer<typeof insertLoanAccountSchema>;
 export type InsertLoanTransaction = z.infer<typeof insertLoanTransactionSchema>;
 export type InsertLateAttendance = z.infer<typeof insertLateAttendanceSchema>;
 export type InsertDogWalk = z.infer<typeof insertDogWalkSchema>;
+export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
 
 // API Response types
 export type LeaveBalance = {
@@ -368,6 +398,7 @@ export const organizationsRelations = relations(organizations, ({ many }) => ({
   loanTransactions: many(loanTransactions),
   lateAttendance: many(lateAttendance),
   dogWalks: many(dogWalks),
+  auditLogs: many(auditLogs),
 }));
 
 export const usersRelations = relations(users, ({ one }) => ({
@@ -463,6 +494,13 @@ export const lateAttendanceRelations = relations(lateAttendance, ({ one }) => ({
 export const dogWalksRelations = relations(dogWalks, ({ one }) => ({
   organization: one(organizations, {
     fields: [dogWalks.tenantId],
+    references: [organizations.id],
+  }),
+}));
+
+export const auditLogsRelations = relations(auditLogs, ({ one }) => ({
+  organization: one(organizations, {
+    fields: [auditLogs.tenantId],
     references: [organizations.id],
   }),
 }));

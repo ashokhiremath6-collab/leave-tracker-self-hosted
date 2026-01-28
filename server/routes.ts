@@ -1,10 +1,38 @@
 import { Router } from 'express';
 import { storage } from './storage';
-import { insertEmployeeSchema, insertLeaveRequestSchema, insertOvertimeEntrySchema, insertOrganizationSchema, insertLoanAccountSchema, insertLoanTransactionSchema, insertLateAttendanceSchema, insertDogWalkSchema, User } from '@shared/schema';
+import { insertEmployeeSchema, insertLeaveRequestSchema, insertOvertimeEntrySchema, insertOrganizationSchema, insertLoanAccountSchema, insertLoanTransactionSchema, insertLateAttendanceSchema, insertDogWalkSchema, User, InsertAuditLog } from '@shared/schema';
 import { tenantMiddleware, authMiddleware } from './middleware';
 import { isAuthenticated, isAdmin, isSuperAdmin } from './replitAuth';
 
 const router = Router({ mergeParams: true });
+
+// Helper function to create audit log entries
+async function logAction(
+  req: any,
+  action: InsertAuditLog['action'],
+  entityType: InsertAuditLog['entityType'],
+  entityId?: string,
+  entityName?: string,
+  details?: string
+) {
+  try {
+    const user = req.dbUser as User;
+    if (!user) return;
+    
+    await storage.createAuditLog({
+      tenantId: req.tenantId,
+      userId: user.id,
+      userName: user.name,
+      action,
+      entityType,
+      entityId,
+      entityName,
+      details,
+    });
+  } catch (error) {
+    console.error('Failed to create audit log:', error);
+  }
+}
 
 // Apply tenant middleware to all routes
 router.use(tenantMiddleware);
@@ -199,6 +227,7 @@ router.post('/api/employees', isAdmin, async (req, res) => {
   try {
     const validatedData = insertEmployeeSchema.parse(req.body);
     const employee = await storage.createEmployee({ ...validatedData, tenantId: req.tenantId });
+    await logAction(req, 'create', 'employee', employee.id, employee.name, `Created employee with email ${employee.email}`);
     res.status(201).json(employee);
   } catch (error) {
     res.status(400).json({ error: 'Invalid employee data', details: error });
@@ -212,6 +241,7 @@ router.put('/api/employees/:id', isAdmin, async (req, res) => {
     if (!employee) {
       return res.status(404).json({ error: 'Employee not found' });
     }
+    await logAction(req, 'update', 'employee', employee.id, employee.name, `Updated employee details`);
     res.json(employee);
   } catch (error) {
     res.status(400).json({ error: 'Invalid employee data', details: error });
@@ -227,6 +257,8 @@ router.patch('/api/employees/:id/toggle-active', isAdmin, async (req, res) => {
       console.log('[BACKEND] Employee not found');
       return res.status(404).json({ error: 'Employee not found' });
     }
+    const action = employee.active ? 'activate' : 'deactivate';
+    await logAction(req, action, 'employee', employee.id, employee.name, `${employee.active ? 'Activated' : 'Deactivated'} employee`);
     console.log('[BACKEND] Sending success response, active status:', employee.active);
     res.json(employee);
   } catch (error) {
@@ -237,10 +269,12 @@ router.patch('/api/employees/:id/toggle-active', isAdmin, async (req, res) => {
 
 router.delete('/api/employees/:id', isAdmin, async (req, res) => {
   try {
+    const employee = await storage.getEmployee(req.params.id, req.tenantId);
     const success = await storage.deleteEmployee(req.params.id, req.tenantId);
     if (!success) {
       return res.status(404).json({ error: 'Employee not found' });
     }
+    await logAction(req, 'delete', 'employee', req.params.id, employee?.name, `Deleted employee`);
     res.status(204).send();
   } catch (error) {
     // Check if this is a data integrity error (employee has leave records or overtime entries)
@@ -340,6 +374,9 @@ router.post('/api/employees/:employeeId/leave-requests', isAdmin, async (req, re
       status: 'approved',
       tenantId: req.tenantId 
     });
+    
+    const employee = await storage.getEmployee(employeeId, req.tenantId);
+    await logAction(req, 'create', 'leave', request.id, employee?.name, `Created leave request: ${validatedData.startDate} to ${validatedData.endDate} (${validatedData.daysCount} days)`);
     res.status(201).json(request);
   } catch (error) {
     res.status(400).json({ error: 'Invalid leave request data', details: error });
@@ -610,6 +647,17 @@ router.delete('/api/late-attendance/:id', isAdmin, async (req, res) => {
   }
 });
 
+// Audit log routes (admin only)
+router.get('/api/audit-logs', isAdmin, async (req, res) => {
+  try {
+    const limit = req.query.limit ? parseInt(req.query.limit as string) : 200;
+    const logs = await storage.getAuditLogs(req.tenantId, limit);
+    res.json(logs);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch audit logs' });
+  }
+});
+
 // Dog walking routes
 router.get('/api/dog-walks', authMiddleware, async (req, res) => {
   try {
@@ -665,6 +713,7 @@ router.post('/api/dog-walks/:id/approve', isAdmin, async (req, res) => {
     if (!approved) {
       return res.status(404).json({ error: 'Dog walk record not found' });
     }
+    await logAction(req, 'approve', 'dog_walk', approved.id, approved.dogwalker, `Approved dog walk on ${approved.date}`);
     res.json(approved);
   } catch (error) {
     res.status(500).json({ error: 'Failed to approve dog walk record' });
@@ -677,6 +726,7 @@ router.delete('/api/dog-walks/:id', isAdmin, async (req, res) => {
     if (!deleted) {
       return res.status(404).json({ error: 'Dog walk record not found' });
     }
+    await logAction(req, 'delete', 'dog_walk', req.params.id, undefined, `Deleted dog walk record`);
     res.status(204).send();
   } catch (error) {
     res.status(500).json({ error: 'Failed to delete dog walk record' });

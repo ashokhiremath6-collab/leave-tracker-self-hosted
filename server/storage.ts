@@ -9,6 +9,7 @@ import {
   loanTransactions,
   lateAttendance,
   dogWalks,
+  auditLogs,
   type Organization,
   type User,
   type Employee,
@@ -18,6 +19,7 @@ import {
   type LoanTransaction,
   type LateAttendance,
   type DogWalk,
+  type AuditLog,
   type InsertOrganization,
   type InsertUser,
   type InsertEmployee,
@@ -27,6 +29,7 @@ import {
   type InsertLoanTransaction,
   type InsertLateAttendance,
   type InsertDogWalk,
+  type InsertAuditLog,
   type OvertimeMonthlySummary,
   type DogWalkMonthlySummary
 } from "@shared/schema";
@@ -123,6 +126,10 @@ export interface IStorage {
   getDogWalkMonthlySummaries(tenantId: string): Promise<DogWalkMonthlySummary[]>;
   getWalksWithExpiredPhotos(daysAfterApproval: number): Promise<DogWalk[]>;
   clearDogWalkPhoto(id: string): Promise<boolean>;
+  
+  // Audit log methods (tenant-scoped)
+  getAuditLogs(tenantId: string, limit?: number): Promise<AuditLog[]>;
+  createAuditLog(log: InsertAuditLog & { tenantId: string }): Promise<AuditLog>;
 }
 
 // In-memory storage implementation for development
@@ -131,6 +138,7 @@ export class MemStorage implements IStorage {
   private users: Map<string, User> = new Map();
   private employees: Map<string, Employee> = new Map();
   private leaveRequests: Map<string, LeaveRequest> = new Map();
+  private auditLogsStore: AuditLog[] = [];
   private defaultOrgId: string = "default-org-id";
 
   constructor() {
@@ -610,6 +618,31 @@ export class MemStorage implements IStorage {
 
   async clearDogWalkPhoto(id: string): Promise<boolean> {
     return false;
+  }
+
+  async getAuditLogs(tenantId: string, limit: number = 100): Promise<AuditLog[]> {
+    return this.auditLogsStore
+      .filter(log => log.tenantId === tenantId)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, limit);
+  }
+
+  async createAuditLog(log: InsertAuditLog & { tenantId: string }): Promise<AuditLog> {
+    const now = new Date();
+    const newLog: AuditLog = {
+      id: crypto.randomUUID(),
+      tenantId: log.tenantId,
+      userId: log.userId,
+      userName: log.userName,
+      action: log.action,
+      entityType: log.entityType,
+      entityId: log.entityId || null,
+      entityName: log.entityName || null,
+      details: log.details || null,
+      createdAt: now,
+    };
+    this.auditLogsStore.push(newLog);
+    return newLog;
   }
 }
 
@@ -1401,6 +1434,28 @@ export class DatabaseStorage implements IStorage {
       .where(eq(dogWalks.id, id))
       .returning();
     return !!result;
+  }
+
+  async getAuditLogs(tenantId: string, limit: number = 100): Promise<AuditLog[]> {
+    return await db.select()
+      .from(auditLogs)
+      .where(eq(auditLogs.tenantId, tenantId))
+      .orderBy(desc(auditLogs.createdAt))
+      .limit(limit);
+  }
+
+  async createAuditLog(log: InsertAuditLog & { tenantId: string }): Promise<AuditLog> {
+    const [result] = await db.insert(auditLogs).values({
+      tenantId: log.tenantId,
+      userId: log.userId,
+      userName: log.userName,
+      action: log.action,
+      entityType: log.entityType,
+      entityId: log.entityId || null,
+      entityName: log.entityName || null,
+      details: log.details || null,
+    }).returning();
+    return result;
   }
 }
 

@@ -20,6 +20,7 @@ import Overtime from "./pages/Overtime";
 import LoansAndAdvances from "./pages/LoansAndAdvances";
 import LateAttendance from "./pages/LateAttendance";
 import DogWalking from "./pages/DogWalking";
+import AuditLog from "./pages/AuditLog";
 
 function Landing() {
   const { login } = useAuth();
@@ -90,6 +91,9 @@ function AdminNavigation() {
                   Organizations
                 </Link>
               )}
+              <Link href={tenantPath("/audit-log")} className="text-gray-600 hover:text-gray-900 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap" data-testid="nav-audit-log">
+                Activity Log
+              </Link>
             </div>
           </div>
           
@@ -211,6 +215,15 @@ function AdminNavigation() {
                 Organizations
               </Link>
             )}
+            <Link 
+              href={tenantPath("/audit-log")} 
+              className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
+              data-testid="mobile-nav-audit-log"
+              onClick={closeMobileMenu}
+              role="menuitem"
+            >
+              Activity Log
+            </Link>
             <div className="border-t pt-2">
               <button
                 onClick={() => {
@@ -387,6 +400,7 @@ function AdminApp() {
           <Route path="/t/:slug/late-attendance" component={LateAttendance} />
           <Route path="/t/:slug/dog-walking" component={DogWalking} />
           <Route path="/t/:slug/user-management" component={UserManagement} />
+          <Route path="/t/:slug/audit-log" component={AuditLog} />
           <Route path="/t/:slug/organization-management" component={OrganizationManagement} />
         </Switch>
       </main>
