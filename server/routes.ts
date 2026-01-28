@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { storage } from './storage';
-import { insertEmployeeSchema, insertLeaveRequestSchema, insertOvertimeEntrySchema, insertOrganizationSchema, insertLoanAccountSchema, insertLoanTransactionSchema, insertLateAttendanceSchema, insertDogWalkSchema, insertPenaltySchema, User, InsertAuditLog } from '@shared/schema';
+import { insertEmployeeSchema, insertLeaveRequestSchema, insertOvertimeEntrySchema, insertOrganizationSchema, insertLoanAccountSchema, insertLoanTransactionSchema, insertLateAttendanceSchema, insertDogWalkSchema, insertPenaltySchema, insertAttendanceRecordSchema, User, InsertAuditLog } from '@shared/schema';
 import { tenantMiddleware, authMiddleware } from './middleware';
 import { isAuthenticated, isAdmin, isSuperAdmin } from './replitAuth';
 
@@ -1130,6 +1130,83 @@ router.post('/api/loans/process-monthly-deductions', isSuperAdmin, async (req, r
   } catch (error) {
     console.error('Error processing monthly deductions:', error);
     res.status(500).json({ error: 'Failed to process monthly deductions' });
+  }
+});
+
+// Attendance routes
+router.get('/api/attendance', isAdmin, async (req, res) => {
+  try {
+    const records = await storage.getAttendanceRecords(req.tenantId);
+    res.json(records);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch attendance records' });
+  }
+});
+
+router.get('/api/attendance/my', isAuthenticated, async (req, res) => {
+  try {
+    if (!req.user?.employeeId) {
+      return res.status(400).json({ error: 'No employee record linked to this user' });
+    }
+    const records = await storage.getAttendanceRecordsByEmployee(req.user.employeeId, req.tenantId);
+    res.json(records);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch my attendance records' });
+  }
+});
+
+router.get('/api/attendance/employee/:employeeId', isAdmin, async (req, res) => {
+  try {
+    const records = await storage.getAttendanceRecordsByEmployee(req.params.employeeId, req.tenantId);
+    res.json(records);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch employee attendance records' });
+  }
+});
+
+router.post('/api/attendance', isAuthenticated, async (req, res) => {
+  try {
+    if (!req.user?.employeeId) {
+      return res.status(400).json({ error: 'No employee record linked to this user' });
+    }
+    const validatedData = insertAttendanceRecordSchema.parse({
+      ...req.body,
+      employeeId: req.user.employeeId,
+    });
+    const record = await storage.createAttendanceRecord({
+      ...validatedData,
+      tenantId: req.tenantId,
+    });
+    res.status(201).json(record);
+  } catch (error) {
+    if (error instanceof Error && error.name === 'ZodError') {
+      return res.status(400).json({ error: 'Invalid attendance data', details: error });
+    }
+    res.status(500).json({ error: 'Failed to create attendance record' });
+  }
+});
+
+router.put('/api/attendance/:id', isAdmin, async (req, res) => {
+  try {
+    const record = await storage.updateAttendanceRecord(req.params.id, req.tenantId, req.body);
+    if (!record) {
+      return res.status(404).json({ error: 'Attendance record not found' });
+    }
+    res.json(record);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to update attendance record' });
+  }
+});
+
+router.delete('/api/attendance/:id', isAdmin, async (req, res) => {
+  try {
+    const success = await storage.deleteAttendanceRecord(req.params.id, req.tenantId);
+    if (!success) {
+      return res.status(404).json({ error: 'Attendance record not found' });
+    }
+    res.status(204).send();
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to delete attendance record' });
   }
 });
 

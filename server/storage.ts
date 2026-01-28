@@ -11,6 +11,7 @@ import {
   dogWalks,
   auditLogs,
   penalties,
+  attendanceRecords,
   type Organization,
   type User,
   type Employee,
@@ -22,6 +23,7 @@ import {
   type DogWalk,
   type AuditLog,
   type Penalty,
+  type AttendanceRecord,
   type InsertOrganization,
   type InsertUser,
   type InsertEmployee,
@@ -33,6 +35,7 @@ import {
   type InsertDogWalk,
   type InsertAuditLog,
   type InsertPenalty,
+  type InsertAttendanceRecord,
   type OvertimeMonthlySummary,
   type DogWalkMonthlySummary
 } from "@shared/schema";
@@ -139,6 +142,13 @@ export interface IStorage {
   getPenaltiesByEmployee(employeeId: string, tenantId: string): Promise<Penalty[]>;
   createPenalty(penalty: InsertPenalty & { tenantId: string }): Promise<Penalty>;
   deletePenalty(id: string, tenantId: string): Promise<boolean>;
+  
+  // Attendance record methods (tenant-scoped)
+  getAttendanceRecords(tenantId: string): Promise<AttendanceRecord[]>;
+  getAttendanceRecordsByEmployee(employeeId: string, tenantId: string): Promise<AttendanceRecord[]>;
+  createAttendanceRecord(record: InsertAttendanceRecord & { tenantId: string }): Promise<AttendanceRecord>;
+  updateAttendanceRecord(id: string, tenantId: string, updates: Partial<AttendanceRecord>): Promise<AttendanceRecord | undefined>;
+  deleteAttendanceRecord(id: string, tenantId: string): Promise<boolean>;
 }
 
 // In-memory storage implementation for development
@@ -692,6 +702,26 @@ export class MemStorage implements IStorage {
     if (index === -1) return false;
     this.penaltiesStore.splice(index, 1);
     return true;
+  }
+
+  async getAttendanceRecords(tenantId: string): Promise<AttendanceRecord[]> {
+    return [];
+  }
+
+  async getAttendanceRecordsByEmployee(employeeId: string, tenantId: string): Promise<AttendanceRecord[]> {
+    return [];
+  }
+
+  async createAttendanceRecord(record: InsertAttendanceRecord & { tenantId: string }): Promise<AttendanceRecord> {
+    throw new Error('Not implemented in MemStorage');
+  }
+
+  async updateAttendanceRecord(id: string, tenantId: string, updates: Partial<AttendanceRecord>): Promise<AttendanceRecord | undefined> {
+    return undefined;
+  }
+
+  async deleteAttendanceRecord(id: string, tenantId: string): Promise<boolean> {
+    return false;
   }
 }
 
@@ -1540,6 +1570,47 @@ export class DatabaseStorage implements IStorage {
   async deletePenalty(id: string, tenantId: string): Promise<boolean> {
     const result = await db.delete(penalties)
       .where(and(eq(penalties.id, id), eq(penalties.tenantId, tenantId)));
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  async getAttendanceRecords(tenantId: string): Promise<AttendanceRecord[]> {
+    return db.select()
+      .from(attendanceRecords)
+      .where(eq(attendanceRecords.tenantId, tenantId))
+      .orderBy(desc(attendanceRecords.timestamp));
+  }
+
+  async getAttendanceRecordsByEmployee(employeeId: string, tenantId: string): Promise<AttendanceRecord[]> {
+    return db.select()
+      .from(attendanceRecords)
+      .where(and(eq(attendanceRecords.employeeId, employeeId), eq(attendanceRecords.tenantId, tenantId)))
+      .orderBy(desc(attendanceRecords.timestamp));
+  }
+
+  async createAttendanceRecord(record: InsertAttendanceRecord & { tenantId: string }): Promise<AttendanceRecord> {
+    const [result] = await db.insert(attendanceRecords).values({
+      tenantId: record.tenantId,
+      employeeId: record.employeeId,
+      clockType: record.clockType,
+      photoUrl: record.photoUrl,
+      latitude: record.latitude || null,
+      longitude: record.longitude || null,
+      notes: record.notes || null,
+    }).returning();
+    return result;
+  }
+
+  async updateAttendanceRecord(id: string, tenantId: string, updates: Partial<AttendanceRecord>): Promise<AttendanceRecord | undefined> {
+    const [result] = await db.update(attendanceRecords)
+      .set(updates)
+      .where(and(eq(attendanceRecords.id, id), eq(attendanceRecords.tenantId, tenantId)))
+      .returning();
+    return result;
+  }
+
+  async deleteAttendanceRecord(id: string, tenantId: string): Promise<boolean> {
+    const result = await db.delete(attendanceRecords)
+      .where(and(eq(attendanceRecords.id, id), eq(attendanceRecords.tenantId, tenantId)));
     return (result.rowCount ?? 0) > 0;
   }
 }
