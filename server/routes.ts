@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { storage } from './storage';
-import { insertEmployeeSchema, insertLeaveRequestSchema, insertOvertimeEntrySchema, insertOrganizationSchema, insertLoanAccountSchema, insertLoanTransactionSchema, insertLateAttendanceSchema, insertDogWalkSchema, User, InsertAuditLog } from '@shared/schema';
+import { insertEmployeeSchema, insertLeaveRequestSchema, insertOvertimeEntrySchema, insertOrganizationSchema, insertLoanAccountSchema, insertLoanTransactionSchema, insertLateAttendanceSchema, insertDogWalkSchema, insertPenaltySchema, User, InsertAuditLog } from '@shared/schema';
 import { tenantMiddleware, authMiddleware } from './middleware';
 import { isAuthenticated, isAdmin, isSuperAdmin } from './replitAuth';
 
@@ -655,6 +655,59 @@ router.get('/api/audit-logs', isAdmin, async (req, res) => {
     res.json(logs);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch audit logs' });
+  }
+});
+
+// Penalty routes (admin only)
+router.get('/api/penalties', isAdmin, async (req, res) => {
+  try {
+    const penalties = await storage.getPenalties(req.tenantId);
+    res.json(penalties);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch penalties' });
+  }
+});
+
+router.get('/api/penalties/employee/:employeeId', isAdmin, async (req, res) => {
+  try {
+    const penalties = await storage.getPenaltiesByEmployee(req.params.employeeId, req.tenantId);
+    res.json(penalties);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch employee penalties' });
+  }
+});
+
+router.post('/api/penalties', isAdmin, async (req, res) => {
+  try {
+    const validated = insertPenaltySchema.parse(req.body);
+    const penalty = await storage.createPenalty({
+      ...validated,
+      tenantId: req.tenantId,
+    });
+    
+    // Get employee name for audit log
+    const employee = await storage.getEmployee(penalty.employeeId, req.tenantId);
+    const penaltyTypeLabel = penalty.penaltyType === 'late_intimation' ? 'Late Intimation' : 'Overstay';
+    await logAction(req, 'create', 'employee', penalty.id, employee?.name, `${penaltyTypeLabel} penalty of ${penalty.penaltyDays} days`);
+    
+    res.status(201).json(penalty);
+  } catch (error) {
+    if (error instanceof Error && error.name === 'ZodError') {
+      return res.status(400).json({ error: 'Invalid penalty data', details: error });
+    }
+    res.status(500).json({ error: 'Failed to create penalty' });
+  }
+});
+
+router.delete('/api/penalties/:id', isAdmin, async (req, res) => {
+  try {
+    const success = await storage.deletePenalty(req.params.id, req.tenantId);
+    if (!success) {
+      return res.status(404).json({ error: 'Penalty not found' });
+    }
+    res.status(204).send();
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to delete penalty' });
   }
 });
 
