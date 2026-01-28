@@ -1,9 +1,11 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "../lib/queryClient";
 import { useAuth } from "../hooks/useAuth";
-import { Clock, MapPin, Camera, Loader2, Trash2, Edit, LogIn, LogOut, X } from "lucide-react";
+import { Clock, MapPin, Camera, Loader2, Trash2, Edit, LogIn, LogOut, X, History, Calendar } from "lucide-react";
 import { useUpload } from "../hooks/use-upload";
+import { Link } from "wouter";
+import { useTenant } from "../contexts/TenantContext";
 import heic2any from "heic2any";
 
 interface AttendanceRecord {
@@ -52,8 +54,24 @@ function formatTime(isoString: string): string {
   return `${hours}:${minutes}`;
 }
 
+function getCurrentMonthName(): string {
+  const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  return months[new Date().getMonth()];
+}
+
+function getCurrentYear(): number {
+  return new Date().getFullYear();
+}
+
+function isCurrentMonth(isoString: string): boolean {
+  const date = new Date(isoString);
+  const now = new Date();
+  return date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear();
+}
+
 export default function Attendance() {
   const { user } = useAuth();
+  const { tenantPath } = useTenant();
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
   
   const [clockType, setClockType] = useState<'clock_in' | 'clock_out'>('clock_in');
@@ -95,6 +113,24 @@ export default function Attendance() {
 
   const records = isAdmin ? allRecords : myRecords;
   const isLoading = isAdmin ? allRecordsLoading : myRecordsLoading;
+
+  // Filter to current month only
+  const currentMonthRecords = useMemo(() => {
+    return records.filter(record => isCurrentMonth(record.timestamp));
+  }, [records]);
+
+  // Calculate monthly summary
+  const monthlySummary = useMemo(() => {
+    const clockIns = currentMonthRecords.filter(r => r.clockType === 'clock_in').length;
+    const clockOuts = currentMonthRecords.filter(r => r.clockType === 'clock_out').length;
+    
+    // Count unique days with any attendance record
+    const uniqueDays = new Set(
+      currentMonthRecords.map(r => formatDate(r.timestamp))
+    ).size;
+    
+    return { clockIns, clockOuts, daysPresent: uniqueDays };
+  }, [currentMonthRecords]);
 
   const createRecordMutation = useMutation({
     mutationFn: async (data: { clockType: string; photoUrl: string; latitude?: number; longitude?: number; notes?: string }) => {
@@ -315,13 +351,45 @@ export default function Attendance() {
     return <div className="text-center py-8">Loading...</div>;
   }
 
-  const groupedRecords = groupRecordsByDate(records);
+  const groupedRecords = groupRecordsByDate(currentMonthRecords);
 
   return (
     <div className="space-y-6 px-4">
-      <div className="flex items-center gap-3">
-        <Clock className="h-8 w-8 text-blue-600" />
-        <h1 className="text-2xl font-bold text-gray-900">Attendance</h1>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <Clock className="h-8 w-8 text-blue-600" />
+          <h1 className="text-2xl font-bold text-gray-900">Attendance</h1>
+        </div>
+        <Link
+          href={tenantPath("/attendance/history")}
+          className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg"
+        >
+          <History className="h-4 w-4" />
+          View History
+        </Link>
+      </div>
+
+      {/* Monthly Summary */}
+      <div className="bg-gradient-to-r from-blue-500 to-blue-600 rounded-lg shadow p-6 text-white">
+        <div className="flex items-center gap-2 mb-4">
+          <Calendar className="h-5 w-5" />
+          <h2 className="text-lg font-semibold">{getCurrentMonthName()} {getCurrentYear()} Summary</h2>
+        </div>
+        <div className="grid grid-cols-3 gap-4">
+          <div className="bg-white/20 rounded-lg p-4 text-center">
+            <div className="text-3xl font-bold">{monthlySummary.daysPresent}</div>
+            <div className="text-sm opacity-90">Days Present</div>
+          </div>
+          <div className="bg-white/20 rounded-lg p-4 text-center">
+            <div className="text-3xl font-bold">{monthlySummary.clockIns}</div>
+            <div className="text-sm opacity-90">Clock Ins</div>
+          </div>
+          <div className="bg-white/20 rounded-lg p-4 text-center">
+            <div className="text-3xl font-bold">{monthlySummary.clockOuts}</div>
+            <div className="text-sm opacity-90">Clock Outs</div>
+          </div>
+        </div>
+        <p className="text-xs mt-4 opacity-75">Summary resets at the end of each month</p>
       </div>
 
       {/* Clock In/Out Form */}
@@ -450,14 +518,14 @@ export default function Attendance() {
         </form>
       </div>
 
-      {/* Attendance Records */}
+      {/* Current Month Attendance Records */}
       <div className="bg-white rounded-lg shadow p-6">
         <h2 className="text-lg font-semibold mb-4">
-          {isAdmin ? 'All Attendance Records' : 'My Attendance Records'}
+          {isAdmin ? `All Attendance - ${getCurrentMonthName()}` : `My Attendance - ${getCurrentMonthName()}`}
         </h2>
         
         {Object.keys(groupedRecords).length === 0 ? (
-          <p className="text-gray-500 text-center py-8">No attendance records yet</p>
+          <p className="text-gray-500 text-center py-8">No attendance records this month</p>
         ) : (
           <div className="space-y-6">
             {Object.entries(groupedRecords).map(([date, dateRecords]) => (

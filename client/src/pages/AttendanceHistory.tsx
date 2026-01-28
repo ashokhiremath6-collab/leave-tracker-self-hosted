@@ -1,0 +1,371 @@
+import { useState, useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "../hooks/useAuth";
+import { Clock, MapPin, Camera, Loader2, LogIn, LogOut, X, ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
+import { Link } from "wouter";
+import { useTenant } from "../contexts/TenantContext";
+import heic2any from "heic2any";
+
+interface AttendanceRecord {
+  id: string;
+  tenantId: string;
+  employeeId: string;
+  clockType: 'clock_in' | 'clock_out';
+  photoUrl: string;
+  latitude: number | null;
+  longitude: number | null;
+  timestamp: string;
+  notes: string | null;
+  createdAt: string;
+}
+
+interface Employee {
+  id: string;
+  name: string;
+  email: string;
+}
+
+function formatDateTime(isoString: string): string {
+  const date = new Date(isoString);
+  const day = String(date.getDate()).padStart(2, '0');
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const month = months[date.getMonth()];
+  const year = date.getFullYear();
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${day}-${month}-${year} ${hours}:${minutes}`;
+}
+
+function formatDate(isoString: string): string {
+  const date = new Date(isoString);
+  const day = String(date.getDate()).padStart(2, '0');
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const month = months[date.getMonth()];
+  const year = date.getFullYear();
+  return `${day}-${month}-${year}`;
+}
+
+function formatTime(isoString: string): string {
+  const date = new Date(isoString);
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${hours}:${minutes}`;
+}
+
+function getMonthYear(isoString: string): { month: number; year: number } {
+  const date = new Date(isoString);
+  return { month: date.getMonth(), year: date.getFullYear() };
+}
+
+function getMonthName(month: number): string {
+  const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  return months[month];
+}
+
+export default function AttendanceHistory() {
+  const { user } = useAuth();
+  const { tenantPath } = useTenant();
+  const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
+  
+  const now = new Date();
+  const currentMonth = now.getMonth();
+  const currentYear = now.getFullYear();
+  
+  const [selectedMonth, setSelectedMonth] = useState(currentMonth === 0 ? 11 : currentMonth - 1);
+  const [selectedYear, setSelectedYear] = useState(currentMonth === 0 ? currentYear - 1 : currentYear);
+  
+  const [viewingPhoto, setViewingPhoto] = useState<{ url: string; latitude: number | null; longitude: number | null; timestamp: string } | null>(null);
+  const [convertedPhotoUrl, setConvertedPhotoUrl] = useState<string | null>(null);
+  const [isConvertingPhoto, setIsConvertingPhoto] = useState(false);
+
+  const { data: myRecords = [], isLoading: myRecordsLoading } = useQuery<AttendanceRecord[]>({
+    queryKey: ['/api/attendance/my'],
+    enabled: !isAdmin,
+  });
+
+  const { data: allRecords = [], isLoading: allRecordsLoading } = useQuery<AttendanceRecord[]>({
+    queryKey: ['/api/attendance'],
+    enabled: isAdmin,
+  });
+
+  const { data: employees = [] } = useQuery<Employee[]>({
+    queryKey: ['/api/employees'],
+    enabled: isAdmin,
+  });
+
+  const records = isAdmin ? allRecords : myRecords;
+  const isLoading = isAdmin ? allRecordsLoading : myRecordsLoading;
+
+  const filteredRecords = useMemo(() => {
+    return records.filter(record => {
+      const { month, year } = getMonthYear(record.timestamp);
+      return month === selectedMonth && year === selectedYear;
+    });
+  }, [records, selectedMonth, selectedYear]);
+
+  const monthlySummary = useMemo(() => {
+    const clockIns = filteredRecords.filter(r => r.clockType === 'clock_in').length;
+    const clockOuts = filteredRecords.filter(r => r.clockType === 'clock_out').length;
+    const uniqueDays = new Set(filteredRecords.map(r => formatDate(r.timestamp))).size;
+    return { clockIns, clockOuts, daysPresent: uniqueDays };
+  }, [filteredRecords]);
+
+  const availableMonths = useMemo(() => {
+    const monthsSet = new Set<string>();
+    records.forEach(record => {
+      const { month, year } = getMonthYear(record.timestamp);
+      if (!(month === currentMonth && year === currentYear)) {
+        monthsSet.add(`${year}-${month}`);
+      }
+    });
+    return Array.from(monthsSet)
+      .map(key => {
+        const [year, month] = key.split('-').map(Number);
+        return { month, year };
+      })
+      .sort((a, b) => b.year - a.year || b.month - a.month);
+  }, [records, currentMonth, currentYear]);
+
+  const getEmployeeName = (employeeId: string): string => {
+    const emp = employees.find(e => e.id === employeeId);
+    return emp ? emp.name : "Unknown";
+  };
+
+  const handleViewPhoto = async (url: string, lat: number | null, lng: number | null, timestamp: string) => {
+    setViewingPhoto({ url, latitude: lat, longitude: lng, timestamp });
+    setConvertedPhotoUrl(null);
+    setIsConvertingPhoto(true);
+    
+    try {
+      const response = await fetch(url);
+      const blob = await response.blob();
+      
+      if (blob.type === 'image/heic' || blob.type === 'image/heif' || url.toLowerCase().includes('.heic')) {
+        const convertedBlob = await heic2any({
+          blob,
+          toType: 'image/jpeg',
+          quality: 0.85
+        });
+        const resultBlob = Array.isArray(convertedBlob) ? convertedBlob[0] : convertedBlob;
+        const objectUrl = URL.createObjectURL(resultBlob);
+        setConvertedPhotoUrl(objectUrl);
+      } else {
+        const objectUrl = URL.createObjectURL(blob);
+        setConvertedPhotoUrl(objectUrl);
+      }
+    } catch (error) {
+      console.error('Error loading/converting image:', error);
+      setConvertedPhotoUrl(url);
+    } finally {
+      setIsConvertingPhoto(false);
+    }
+  };
+
+  const handleClosePhoto = () => {
+    if (convertedPhotoUrl && convertedPhotoUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(convertedPhotoUrl);
+    }
+    setViewingPhoto(null);
+    setConvertedPhotoUrl(null);
+  };
+
+  const navigateMonth = (direction: 'prev' | 'next') => {
+    if (direction === 'prev') {
+      if (selectedMonth === 0) {
+        setSelectedMonth(11);
+        setSelectedYear(selectedYear - 1);
+      } else {
+        setSelectedMonth(selectedMonth - 1);
+      }
+    } else {
+      if (selectedMonth === 11) {
+        setSelectedMonth(0);
+        setSelectedYear(selectedYear + 1);
+      } else {
+        setSelectedMonth(selectedMonth + 1);
+      }
+    }
+  };
+
+  const isCurrentMonthSelected = selectedMonth === currentMonth && selectedYear === currentYear;
+
+  const groupRecordsByDate = (records: AttendanceRecord[]) => {
+    const groups: { [key: string]: AttendanceRecord[] } = {};
+    records.forEach(record => {
+      const dateKey = formatDate(record.timestamp);
+      if (!groups[dateKey]) {
+        groups[dateKey] = [];
+      }
+      groups[dateKey].push(record);
+    });
+    return groups;
+  };
+
+  if (isLoading) {
+    return <div className="text-center py-8">Loading...</div>;
+  }
+
+  const groupedRecords = groupRecordsByDate(filteredRecords);
+
+  return (
+    <div className="space-y-6 px-4">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <Link
+            href={tenantPath("/attendance")}
+            className="p-2 hover:bg-gray-100 rounded-lg"
+          >
+            <ArrowLeft className="h-5 w-5 text-gray-600" />
+          </Link>
+          <Clock className="h-8 w-8 text-blue-600" />
+          <h1 className="text-2xl font-bold text-gray-900">Attendance History</h1>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-lg shadow p-4">
+        <div className="flex items-center justify-between">
+          <button
+            onClick={() => navigateMonth('prev')}
+            className="p-2 hover:bg-gray-100 rounded-lg"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+          <h2 className="text-lg font-semibold">
+            {getMonthName(selectedMonth)} {selectedYear}
+          </h2>
+          <button
+            onClick={() => navigateMonth('next')}
+            disabled={isCurrentMonthSelected}
+            className="p-2 hover:bg-gray-100 rounded-lg disabled:opacity-30 disabled:cursor-not-allowed"
+          >
+            <ChevronRight className="h-5 w-5" />
+          </button>
+        </div>
+      </div>
+
+      {isCurrentMonthSelected && (
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-amber-700 text-center">
+          Current month data is shown on the main Attendance page.
+          <Link href={tenantPath("/attendance")} className="ml-2 underline font-medium">
+            Go back
+          </Link>
+        </div>
+      )}
+
+      {!isCurrentMonthSelected && (
+        <>
+          <div className="bg-gray-100 rounded-lg p-6">
+            <h3 className="text-sm font-medium text-gray-600 mb-3">{getMonthName(selectedMonth)} Summary</h3>
+            <div className="grid grid-cols-3 gap-4">
+              <div className="bg-white rounded-lg p-4 text-center shadow-sm">
+                <div className="text-2xl font-bold text-gray-900">{monthlySummary.daysPresent}</div>
+                <div className="text-sm text-gray-500">Days Present</div>
+              </div>
+              <div className="bg-white rounded-lg p-4 text-center shadow-sm">
+                <div className="text-2xl font-bold text-gray-900">{monthlySummary.clockIns}</div>
+                <div className="text-sm text-gray-500">Clock Ins</div>
+              </div>
+              <div className="bg-white rounded-lg p-4 text-center shadow-sm">
+                <div className="text-2xl font-bold text-gray-900">{monthlySummary.clockOuts}</div>
+                <div className="text-sm text-gray-500">Clock Outs</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-lg shadow p-6">
+            <h2 className="text-lg font-semibold mb-4">
+              {isAdmin ? 'All Records' : 'My Records'} - {getMonthName(selectedMonth)} {selectedYear}
+            </h2>
+            
+            {Object.keys(groupedRecords).length === 0 ? (
+              <p className="text-gray-500 text-center py-8">No attendance records for this month</p>
+            ) : (
+              <div className="space-y-6">
+                {Object.entries(groupedRecords).map(([date, dateRecords]) => (
+                  <div key={date} className="border rounded-lg overflow-hidden">
+                    <div className="bg-gray-50 px-4 py-2 font-medium text-gray-700">
+                      {date}
+                    </div>
+                    <div className="divide-y">
+                      {dateRecords.map((record) => (
+                        <div key={record.id} className="px-4 py-3 flex items-center justify-between">
+                          <div className="flex items-center gap-4">
+                            <button
+                              onClick={() => handleViewPhoto(record.photoUrl, record.latitude, record.longitude, record.timestamp)}
+                              className="h-12 w-12 rounded-lg bg-gray-100 flex items-center justify-center hover:bg-gray-200 overflow-hidden"
+                            >
+                              <Camera className="h-5 w-5 text-gray-400" />
+                            </button>
+                            <div>
+                              <div className="flex items-center gap-2">
+                                {record.clockType === 'clock_in' ? (
+                                  <span className="flex items-center gap-1 text-green-600 font-medium">
+                                    <LogIn className="h-4 w-4" />
+                                    Clock In
+                                  </span>
+                                ) : (
+                                  <span className="flex items-center gap-1 text-red-600 font-medium">
+                                    <LogOut className="h-4 w-4" />
+                                    Clock Out
+                                  </span>
+                                )}
+                                <span className="text-gray-500">at {formatTime(record.timestamp)}</span>
+                              </div>
+                              {isAdmin && (
+                                <div className="text-sm text-gray-500">{getEmployeeName(record.employeeId)}</div>
+                              )}
+                              {record.latitude && record.longitude && (
+                                <div className="text-xs text-gray-400 flex items-center gap-1">
+                                  <MapPin className="h-3 w-3" />
+                                  {record.latitude.toFixed(6)}, {record.longitude.toFixed(6)}
+                                </div>
+                              )}
+                              {record.notes && (
+                                <div className="text-sm text-gray-600 mt-1">{record.notes}</div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {viewingPhoto && (
+        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4" onClick={handleClosePhoto}>
+          <div className="bg-white rounded-lg max-w-2xl max-h-[90vh] overflow-hidden" onClick={e => e.stopPropagation()}>
+            <div className="p-4 border-b flex justify-between items-center">
+              <div>
+                <h3 className="font-semibold">Attendance Photo</h3>
+                <p className="text-sm text-gray-500">{formatDateTime(viewingPhoto.timestamp)}</p>
+                {viewingPhoto.latitude && viewingPhoto.longitude && (
+                  <p className="text-xs text-gray-400 flex items-center gap-1 mt-1">
+                    <MapPin className="h-3 w-3" />
+                    {viewingPhoto.latitude.toFixed(6)}, {viewingPhoto.longitude.toFixed(6)}
+                  </p>
+                )}
+              </div>
+              <button onClick={handleClosePhoto} className="p-2 hover:bg-gray-100 rounded">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="p-4">
+              {isConvertingPhoto ? (
+                <div className="flex items-center justify-center h-64">
+                  <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+                </div>
+              ) : convertedPhotoUrl ? (
+                <img src={convertedPhotoUrl} alt="Attendance photo" className="max-w-full max-h-[60vh] mx-auto" />
+              ) : null}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

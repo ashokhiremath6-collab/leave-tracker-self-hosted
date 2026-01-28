@@ -23,6 +23,7 @@ import Penalties from "./pages/Penalties";
 import DogWalking from "./pages/DogWalking";
 import AuditLog from "./pages/AuditLog";
 import Attendance from "./pages/Attendance";
+import AttendanceHistory from "./pages/AttendanceHistory";
 
 function Landing() {
   const { login } = useAuth();
@@ -463,6 +464,7 @@ function AdminApp() {
           <Route path="/t/:slug/penalties" component={Penalties} />
           <Route path="/t/:slug/dog-walking" component={DogWalking} />
           <Route path="/t/:slug/attendance" component={Attendance} />
+          <Route path="/t/:slug/attendance/history" component={AttendanceHistory} />
           <Route path="/t/:slug/user-management" component={UserManagement} />
           <Route path="/t/:slug/audit-log" component={AuditLog} />
           <Route path="/t/:slug/organization-management" component={OrganizationManagement} />
@@ -484,6 +486,7 @@ function EmployeeApp() {
           <Route path="/t/:slug/penalties" component={Penalties} />
           <Route path="/t/:slug/dog-walking" component={DogWalking} />
           <Route path="/t/:slug/attendance" component={Attendance} />
+          <Route path="/t/:slug/attendance/history" component={AttendanceHistory} />
           <Route>
             <EmployeeDashboard />
           </Route>
