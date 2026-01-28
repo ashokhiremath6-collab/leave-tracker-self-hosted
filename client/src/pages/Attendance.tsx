@@ -149,9 +149,11 @@ export default function Attendance() {
     return records.filter(record => record.employeeId === selectedEmployeeId);
   }, [records, isAdmin, selectedEmployeeId]);
 
-  // Filter to current month only
+  // Filter to current month only and exclude rejected records
   const currentMonthRecords = useMemo(() => {
-    return employeeFilteredRecords.filter(record => isCurrentMonth(record.timestamp));
+    return employeeFilteredRecords.filter(record => 
+      isCurrentMonth(record.timestamp) && record.approvalStatus !== 'rejected'
+    );
   }, [employeeFilteredRecords]);
 
   // Calculate monthly summary
