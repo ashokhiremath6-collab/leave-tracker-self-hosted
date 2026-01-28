@@ -658,13 +658,26 @@ router.get('/api/audit-logs', isAdmin, async (req, res) => {
   }
 });
 
-// Penalty routes (admin only)
+// Penalty routes
 router.get('/api/penalties', isAdmin, async (req, res) => {
   try {
     const penalties = await storage.getPenalties(req.tenantId);
     res.json(penalties);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch penalties' });
+  }
+});
+
+// Get penalties for current logged-in employee
+router.get('/api/penalties/my', isAuthenticated, async (req, res) => {
+  try {
+    if (!req.user?.employeeId) {
+      return res.json([]);
+    }
+    const penalties = await storage.getPenaltiesByEmployee(req.user.employeeId, req.tenantId);
+    res.json(penalties);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch my penalties' });
   }
 });
 

@@ -42,9 +42,9 @@ export default function Penalties() {
     enabled: isAdmin,
   });
 
+  // Admins see all penalties, employees see only their own
   const { data: penalties = [], isLoading: penaltiesLoading } = useQuery<Penalty[]>({
-    queryKey: ["/api/penalties"],
-    enabled: isAdmin,
+    queryKey: isAdmin ? ["/api/penalties"] : ["/api/penalties/my"],
   });
 
   const createPenalty = useMutation({
@@ -136,17 +136,7 @@ export default function Penalties() {
     return employee?.name || "Unknown";
   };
 
-  if (!isAdmin) {
-    return (
-      <div className="text-center py-12">
-        <AlertTriangle className="mx-auto h-12 w-12 text-yellow-500" />
-        <h2 className="mt-4 text-xl font-semibold text-gray-700">Access Denied</h2>
-        <p className="mt-2 text-gray-500">Only administrators can view and manage penalties.</p>
-      </div>
-    );
-  }
-
-  if (employeesLoading || penaltiesLoading) {
+  if (penaltiesLoading || (isAdmin && employeesLoading)) {
     return (
       <div className="flex items-center justify-center min-h-64">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
@@ -184,7 +174,8 @@ export default function Penalties() {
         </div>
       </div>
 
-      <div className="bg-white rounded-lg shadow p-6">
+      {isAdmin && (
+        <div className="bg-white rounded-lg shadow p-6">
         <h2 className="text-lg font-semibold text-gray-900 mb-4">Record Penalty</h2>
         
         <div className="flex gap-4 mb-4">
@@ -312,8 +303,9 @@ export default function Penalties() {
           >
             {createPenalty.isPending ? "Recording..." : "Record Penalty"}
           </button>
-        </form>
-      </div>
+          </form>
+        </div>
+      )}
 
       <div className="bg-white rounded-lg shadow overflow-hidden">
         <div className="px-6 py-4 border-b">
@@ -334,7 +326,7 @@ export default function Penalties() {
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Type</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Details</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Penalty Days</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+                  {isAdmin && <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
@@ -375,6 +367,7 @@ export default function Penalties() {
                     <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
                       {penalty.penaltyDays.toFixed(1)} days
                     </td>
+                    {isAdmin && (
                     <td className="px-4 py-3 whitespace-nowrap">
                       {deleteConfirmId === penalty.id ? (
                         <div className="flex items-center gap-2">
@@ -401,6 +394,7 @@ export default function Penalties() {
                         </button>
                       )}
                     </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

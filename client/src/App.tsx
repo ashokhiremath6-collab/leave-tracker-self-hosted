@@ -305,6 +305,16 @@ function EmployeeNavigation() {
                 Late
               </Link>
               <Link
+                href={tenantPath("/penalties")}
+                className={`px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap ${
+                  location.includes('/penalties')
+                    ? 'text-indigo-600 bg-indigo-50'
+                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
+                }`}
+              >
+                Penalties
+              </Link>
+              <Link
                 href={tenantPath("/dog-walking")}
                 className={`px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap ${
                   location.includes('/dog-walking')
@@ -368,6 +378,14 @@ function EmployeeNavigation() {
               role="menuitem"
             >
               Late Attendance
+            </Link>
+            <Link 
+              href={tenantPath("/penalties")} 
+              className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
+              onClick={closeMobileMenu}
+              role="menuitem"
+            >
+              Penalties
             </Link>
             <Link 
               href={tenantPath("/dog-walking")} 
