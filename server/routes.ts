@@ -699,6 +699,7 @@ router.post('/api/penalties', isAdmin, async (req, res) => {
       ...validated,
       tenantId: req.tenantId,
     });
+    console.log('[Penalties POST] Created penalty:', JSON.stringify(penalty));
     
     // Get employee name for audit log
     const employee = await storage.getEmployee(penalty.employeeId, req.tenantId);
@@ -707,6 +708,7 @@ router.post('/api/penalties', isAdmin, async (req, res) => {
     
     res.status(201).json(penalty);
   } catch (error) {
+    console.error('[Penalties POST] Error:', error);
     if (error instanceof Error && error.name === 'ZodError') {
       return res.status(400).json({ error: 'Invalid penalty data', details: error });
     }
