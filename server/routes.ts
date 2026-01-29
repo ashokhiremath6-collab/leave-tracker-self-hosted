@@ -887,7 +887,26 @@ router.put('/api/organizations/:id', isSuperAdmin, async (req, res) => {
 
 router.delete('/api/organizations/:id', isSuperAdmin, async (req, res) => {
   try {
-    const success = await storage.deleteOrganization(req.params.id);
+    const orgId = req.params.id;
+    
+    // Prevent deletion of default organization
+    if (orgId === 'default-org-id') {
+      return res.status(400).json({ error: 'Cannot delete the default organization' });
+    }
+    
+    // Check if organization has users
+    const userCount = await storage.getUserCount(orgId);
+    if (userCount > 0) {
+      return res.status(400).json({ error: `Cannot delete organization with ${userCount} user(s). Remove all users first.` });
+    }
+    
+    // Check if organization has employees
+    const employees = await storage.getAllEmployees(orgId);
+    if (employees.length > 0) {
+      return res.status(400).json({ error: `Cannot delete organization with ${employees.length} employee(s). Remove all employees first.` });
+    }
+    
+    const success = await storage.deleteOrganization(orgId);
     if (!success) {
       return res.status(404).json({ error: 'Organization not found' });
     }
