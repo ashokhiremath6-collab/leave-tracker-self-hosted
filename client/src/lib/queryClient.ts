@@ -95,14 +95,14 @@ export async function apiRequest(url: string, options: RequestInit = {}) {
     }
     
     // Try to extract error message from response body
+    let errorMessage = `HTTP error! status: ${response.status}`;
     try {
       const errorData = await response.json();
-      const errorMessage = errorData.error || errorData.message || `HTTP error! status: ${response.status}`;
-      throw new Error(errorMessage);
+      errorMessage = errorData.error || errorData.message || errorMessage;
     } catch (parseError) {
-      // If we can't parse the error response, throw generic error
-      throw new Error(`HTTP error! status: ${response.status}`);
+      // JSON parsing failed, use default message
     }
+    throw new Error(errorMessage);
   }
 
   // Handle empty responses
