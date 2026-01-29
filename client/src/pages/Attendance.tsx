@@ -256,10 +256,13 @@ export default function Attendance() {
         body: JSON.stringify(data),
       });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/attendance'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/attendance/my'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/attendance/pending'] });
+    onSuccess: async () => {
+      // Force refetch all attendance queries immediately to update the display
+      await Promise.all([
+        queryClient.refetchQueries({ queryKey: ['/api/attendance'] }),
+        queryClient.refetchQueries({ queryKey: ['/api/attendance/my'] }),
+        queryClient.refetchQueries({ queryKey: ['/api/attendance/pending'] }),
+      ]);
       resetForm();
       setRecordForEmployeeId("");
       if (isAtDolphin) {
