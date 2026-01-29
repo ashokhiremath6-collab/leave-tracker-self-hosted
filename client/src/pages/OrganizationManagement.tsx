@@ -26,7 +26,7 @@ export default function OrganizationManagement() {
   const [createFormData, setCreateFormData] = useState<OrgFormData>({ name: "", slug: "", adminEmail: "" });
   const [editFormData, setEditFormData] = useState<Partial<OrgFormData>>({});
 
-  const { data: organizations = [], isLoading } = useQuery<Organization[]>({
+  const { data: organizations = [], isLoading, isError, error } = useQuery<Organization[]>({
     queryKey: ['/api/organizations']
   });
 
@@ -127,6 +127,17 @@ export default function OrganizationManagement() {
     setEditingOrg(null);
     setEditFormData({});
   };
+
+  if (isError) {
+    return (
+      <div className="container mx-auto py-8">
+        <div className="bg-red-50 border border-red-200 rounded-lg p-6 text-center">
+          <p className="text-red-600 font-medium">Failed to load organizations</p>
+          <p className="text-red-500 text-sm mt-2">{(error as Error)?.message || 'Unknown error'}</p>
+        </div>
+      </div>
+    );
+  }
 
   if (isLoading) {
     return (
