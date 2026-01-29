@@ -362,8 +362,37 @@ export default function Attendance() {
     setConvertedPhotoUrl(null);
   };
 
-  const convertToJpeg = (file: File): Promise<File> => {
+  const convertToJpeg = async (file: File): Promise<File> => {
     console.log('[convertToJpeg] Starting conversion for:', file.name, file.type, file.size);
+    
+    let processFile = file;
+    
+    // Check if this is a HEIC/HEIF file (common from iPhones)
+    const isHeic = file.type === 'image/heic' || 
+                   file.type === 'image/heif' || 
+                   file.name.toLowerCase().endsWith('.heic') ||
+                   file.name.toLowerCase().endsWith('.heif');
+    
+    if (isHeic) {
+      console.log('[convertToJpeg] Detected HEIC file, converting first...');
+      try {
+        const convertedBlob = await heic2any({
+          blob: file,
+          toType: 'image/jpeg',
+          quality: 0.85
+        });
+        const resultBlob = Array.isArray(convertedBlob) ? convertedBlob[0] : convertedBlob;
+        processFile = new File([resultBlob], file.name.replace(/\.[^.]+$/, '.jpg'), {
+          type: 'image/jpeg',
+          lastModified: file.lastModified,
+        });
+        console.log('[convertToJpeg] HEIC conversion complete:', processFile.name, processFile.size);
+      } catch (heicError) {
+        console.error('[convertToJpeg] HEIC conversion failed:', heicError);
+        throw new Error('Failed to convert iPhone photo format');
+      }
+    }
+    
     return new Promise((resolve, reject) => {
       const img = new window.Image();
       img.onload = () => {
@@ -412,7 +441,7 @@ export default function Attendance() {
         console.error('[convertToJpeg] Image load error:', e);
         reject(new Error('Failed to load image'));
       };
-      const objectUrl = URL.createObjectURL(file);
+      const objectUrl = URL.createObjectURL(processFile);
       console.log('[convertToJpeg] Created object URL:', objectUrl);
       img.src = objectUrl;
     });
