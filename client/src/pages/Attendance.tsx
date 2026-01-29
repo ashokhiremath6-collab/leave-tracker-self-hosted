@@ -124,6 +124,7 @@ export default function Attendance() {
   
   const { uploadFile, isUploading } = useUpload({
     onSuccess: (response) => {
+      addDebug(`photoUrl set: ${response.objectPath.substring(0, 30)}...`);
       setPhotoUrl(response.objectPath);
     },
   });
@@ -448,8 +449,9 @@ export default function Attendance() {
       
       const reader = new FileReader();
       reader.onload = (loadEvent) => {
-        setPhotoPreview(loadEvent.target?.result as string);
-        addDebug("Preview set");
+        const dataUrl = loadEvent.target?.result as string;
+        addDebug(`Preview: ${dataUrl ? dataUrl.length + ' chars' : 'null'}`);
+        setPhotoPreview(dataUrl);
       };
       reader.readAsDataURL(jpegFile);
       
