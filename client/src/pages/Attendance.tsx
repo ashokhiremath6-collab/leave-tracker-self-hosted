@@ -95,6 +95,11 @@ export default function Attendance() {
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>("all");
   const [recordForEmployeeId, setRecordForEmployeeId] = useState<string>(""); // Admin: which employee to record for
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [debugLog, setDebugLog] = useState<string[]>([]);
+  
+  const addDebug = (msg: string) => {
+    setDebugLog(prev => [...prev.slice(-9), `${new Date().toLocaleTimeString()}: ${msg}`]);
+  };
   
   // Pre-fetch location on page load so it's ready instantly when user takes a photo
   useEffect(() => {
@@ -403,16 +408,19 @@ export default function Attendance() {
   };
 
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    addDebug("onChange triggered");
     const file = e.target.files?.[0];
     if (!file) {
-      alert("No file selected");
+      addDebug("ERROR: No file in event");
       return;
     }
     
+    addDebug(`File: ${file.name}, ${file.type}, ${file.size} bytes`);
     setLocationError(null);
     
     // If we don't have location yet, try to get it now
     if (!latitude || !longitude) {
+      addDebug("Getting location...");
       if (navigator.geolocation) {
         setIsCapturingLocation(true);
         navigator.geolocation.getCurrentPosition(
@@ -420,29 +428,36 @@ export default function Attendance() {
             setLatitude(position.coords.latitude);
             setLongitude(position.coords.longitude);
             setIsCapturingLocation(false);
+            addDebug("Location captured");
           },
           (error) => {
             setLocationError('Location not available');
             setIsCapturingLocation(false);
+            addDebug(`Location error: ${error.message}`);
           },
           { enableHighAccuracy: true, timeout: 10000 }
         );
       }
     }
     
-    // Convert to JPEG and upload (same pattern as Dog Walking which works on Android)
+    // Convert to JPEG and upload
     try {
+      addDebug("Converting to JPEG...");
       const jpegFile = await convertToJpeg(file);
+      addDebug(`Converted: ${jpegFile.size} bytes`);
       
       const reader = new FileReader();
       reader.onload = (loadEvent) => {
         setPhotoPreview(loadEvent.target?.result as string);
+        addDebug("Preview set");
       };
       reader.readAsDataURL(jpegFile);
       
+      addDebug("Uploading...");
       await uploadFile(jpegFile);
+      addDebug("Upload complete");
     } catch (error) {
-      console.error('Error converting image:', error);
+      addDebug(`Error: ${error instanceof Error ? error.message : 'Unknown'}`);
       // Fallback: try uploading original file
       const reader = new FileReader();
       reader.onload = (loadEvent) => {
@@ -852,7 +867,10 @@ export default function Attendance() {
               />
               <button
                 type="button"
-                onClick={() => fileInputRef.current?.click()}
+                onClick={() => {
+                  addDebug("Button clicked");
+                  fileInputRef.current?.click();
+                }}
                 disabled={isUploading}
                 className="flex items-center gap-2 px-3 py-2 border border-gray-300 rounded-md shadow-sm hover:bg-gray-50 disabled:opacity-50"
               >
@@ -919,6 +937,23 @@ export default function Attendance() {
             )}
           </button>
         </form>
+        
+        {/* Debug Log Panel */}
+        {debugLog.length > 0 && (
+          <div className="mt-4 p-3 bg-gray-100 rounded-lg text-xs font-mono">
+            <div className="font-bold mb-1 text-gray-600">Debug Log:</div>
+            {debugLog.map((msg, i) => (
+              <div key={i} className="text-gray-700">{msg}</div>
+            ))}
+            <button 
+              type="button"
+              onClick={() => setDebugLog([])}
+              className="mt-2 text-blue-600 underline"
+            >
+              Clear log
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Photo Viewer Modal */}
