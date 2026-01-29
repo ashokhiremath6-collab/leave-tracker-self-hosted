@@ -95,17 +95,6 @@ export default function Attendance() {
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>("all");
   const [recordForEmployeeId, setRecordForEmployeeId] = useState<string>(""); // Admin: which employee to record for
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [debugLog, setDebugLog] = useState<string[]>([]);
-  
-  // Detect if user is on mobile device
-  const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-  
-  const addDebug = (msg: string) => {
-    setDebugLog(prev => [...prev.slice(-9), `${new Date().toLocaleTimeString()}: ${msg}`]);
-  };
-  
-  // Track if file was already processed to avoid duplicates
-  const lastProcessedFileRef = useRef<string | null>(null);
   
   // Pre-fetch location on page load so it's ready instantly when user takes a photo
   useEffect(() => {
@@ -130,7 +119,6 @@ export default function Attendance() {
   
   const { uploadFile, isUploading } = useUpload({
     onSuccess: (response) => {
-      addDebug(`photoUrl set: ${response.objectPath.substring(0, 30)}...`);
       setPhotoUrl(response.objectPath);
     },
   });
@@ -242,16 +230,12 @@ export default function Attendance() {
 
   const createRecordMutation = useMutation({
     mutationFn: async (data: { clockType: string; photoUrl: string; latitude?: number; longitude?: number; notes?: string; employeeId?: string }) => {
-      addDebug(`Saving: ${data.clockType}`);
-      const response = await apiRequest('/api/attendance', {
+      return apiRequest('/api/attendance', {
         method: 'POST',
         body: JSON.stringify(data),
       });
-      addDebug(`Saved! ID: ${response?.id || 'unknown'}`);
-      return response;
     },
-    onSuccess: (data) => {
-      addDebug(`Success! Refreshing...`);
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/attendance'] });
       queryClient.invalidateQueries({ queryKey: ['/api/attendance/my'] });
       queryClient.invalidateQueries({ queryKey: ['/api/attendance/pending'] });
@@ -260,7 +244,6 @@ export default function Attendance() {
       alert("Attendance recorded successfully!");
     },
     onError: (error: Error) => {
-      addDebug(`Save error: ${error.message}`);
       console.error('Failed to create attendance:', error);
       alert(`Failed to record attendance: ${error.message}`);
     },
@@ -420,19 +403,13 @@ export default function Attendance() {
   };
 
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    addDebug("onChange triggered");
     const file = e.target.files?.[0];
-    if (!file) {
-      addDebug("ERROR: No file in event");
-      return;
-    }
+    if (!file) return;
     
-    addDebug(`File: ${file.name}, ${file.type}, ${file.size} bytes`);
     setLocationError(null);
     
     // If we don't have location yet, try to get it now
     if (!latitude || !longitude) {
-      addDebug("Getting location...");
       if (navigator.geolocation) {
         setIsCapturingLocation(true);
         navigator.geolocation.getCurrentPosition(
@@ -440,12 +417,10 @@ export default function Attendance() {
             setLatitude(position.coords.latitude);
             setLongitude(position.coords.longitude);
             setIsCapturingLocation(false);
-            addDebug("Location captured");
           },
           (error) => {
             setLocationError('Location not available');
             setIsCapturingLocation(false);
-            addDebug(`Location error: ${error.message}`);
           },
           { enableHighAccuracy: true, timeout: 10000 }
         );
@@ -454,27 +429,19 @@ export default function Attendance() {
     
     // Convert to JPEG and upload
     try {
-      addDebug("Converting to JPEG...");
       const jpegFile = await convertToJpeg(file);
-      addDebug(`Converted: ${jpegFile.size} bytes`);
       
       const reader = new FileReader();
       reader.onload = (loadEvent) => {
-        const dataUrl = loadEvent.target?.result as string;
-        addDebug(`Preview: ${dataUrl ? dataUrl.length + ' chars' : 'null'}`);
-        setPhotoPreview(dataUrl);
+        setPhotoPreview(loadEvent.target?.result as string);
       };
       reader.readAsDataURL(jpegFile);
       
-      addDebug("Uploading...");
       await uploadFile(jpegFile);
-      addDebug("Upload complete");
-      // Reset file input so it can be used again
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
       }
     } catch (error) {
-      addDebug(`Error: ${error instanceof Error ? error.message : 'Unknown'}`);
       // Fallback: try uploading original file
       const reader = new FileReader();
       reader.onload = (loadEvent) => {
@@ -482,55 +449,11 @@ export default function Attendance() {
       };
       reader.readAsDataURL(file);
       await uploadFile(file);
-      // Reset file input so it can be used again
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
       }
     }
   };
-
-  // Android camera bug workaround: check for files when page becomes visible
-  useEffect(() => {
-    const checkForFiles = () => {
-      const input = fileInputRef.current;
-      if (!input?.files?.length) return;
-      
-      const file = input.files[0];
-      const fileKey = `${file.name}-${file.size}-${file.lastModified}`;
-      
-      // Skip if already processed
-      if (lastProcessedFileRef.current === fileKey) return;
-      
-      addDebug(`Detected file: ${file.name}`);
-      lastProcessedFileRef.current = fileKey;
-      
-      // Trigger the file processing
-      const event = new Event('change', { bubbles: true });
-      input.dispatchEvent(event);
-    };
-    
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        addDebug("Page visible");
-        setTimeout(checkForFiles, 300);
-        setTimeout(checkForFiles, 800);
-      }
-    };
-    
-    const handleFocus = () => {
-      addDebug("Window focus");
-      setTimeout(checkForFiles, 300);
-      setTimeout(checkForFiles, 800);
-    };
-    
-    document.addEventListener('visibilitychange', handleVisibility);
-    window.addEventListener('focus', handleFocus);
-    
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibility);
-      window.removeEventListener('focus', handleFocus);
-    };
-  }, []);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -919,57 +842,24 @@ export default function Attendance() {
             <label className="block text-sm font-medium text-gray-700">
               Photo (required)
             </label>
-            <div className="flex items-center gap-4 flex-wrap">
-              <label 
-                className="flex items-center gap-2 px-3 py-2 border border-gray-300 rounded-md shadow-sm hover:bg-gray-50 cursor-pointer"
-                onClick={() => {
-                  addDebug("Label clicked - resetting input");
-                  if (fileInputRef.current) {
-                    fileInputRef.current.value = "";
-                  }
-                }}
+            <div className="flex items-center gap-3">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/gif,image/webp"
+                capture="environment"
+                onChange={handlePhotoChange}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isUploading}
+                className="flex items-center gap-2 px-3 py-2 border border-gray-300 rounded-md shadow-sm hover:bg-gray-50 disabled:opacity-50"
               >
                 <Camera className="h-4 w-4" />
-                <span>{isUploading ? "Uploading..." : photoUrl ? "Change Photo" : "Take Photo"}</span>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => {
-                    addDebug("onChange fired");
-                    handlePhotoChange(e);
-                  }}
-                  style={{ 
-                    position: 'absolute',
-                    width: '100%',
-                    height: '100%',
-                    top: 0,
-                    left: 0,
-                    opacity: 0,
-                    cursor: 'pointer'
-                  }}
-                />
-              </label>
-              {isMobile && !photoUrl && !isUploading && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    addDebug("Manual check clicked");
-                    const input = fileInputRef.current;
-                    if (input?.files?.length) {
-                      addDebug(`Found: ${input.files[0].name}`);
-                      const event = { target: input } as React.ChangeEvent<HTMLInputElement>;
-                      handlePhotoChange(event);
-                    } else {
-                      addDebug("No file found");
-                      alert("No photo detected. Please tap 'Take Photo' again.");
-                    }
-                  }}
-                  className="px-3 py-2 text-sm bg-blue-100 text-blue-700 rounded-md hover:bg-blue-200"
-                >
-                  Check Photo
-                </button>
-              )}
+                {isUploading ? "Uploading..." : photoUrl ? "Change Photo" : "Take/Upload Photo"}
+              </button>
               {photoPreview && (
                 <div className="relative">
                   <img 
@@ -982,14 +872,16 @@ export default function Attendance() {
                   )}
                 </div>
               )}
+            </div>
+            <div className="flex items-center gap-2 text-xs">
               {isCapturingLocation && (
-                <span className="text-xs text-gray-500 animate-pulse">📍 Getting location...</span>
+                <span className="text-gray-500 animate-pulse">📍 Getting location...</span>
               )}
               {!isCapturingLocation && latitude && longitude && (
-                <span className="text-xs text-green-600">📍 Location captured</span>
+                <span className="text-green-600">📍 Location captured</span>
               )}
               {!isCapturingLocation && locationError && (
-                <span className="text-xs text-gray-400">📍 No location</span>
+                <span className="text-gray-400">📍 No location</span>
               )}
             </div>
           </div>
@@ -1030,23 +922,6 @@ export default function Attendance() {
             )}
           </button>
         </form>
-        
-        {/* Debug Log Panel */}
-        {debugLog.length > 0 && (
-          <div className="mt-4 p-3 bg-gray-100 rounded-lg text-xs font-mono">
-            <div className="font-bold mb-1 text-gray-600">Debug Log:</div>
-            {debugLog.map((msg, i) => (
-              <div key={i} className="text-gray-700">{msg}</div>
-            ))}
-            <button 
-              type="button"
-              onClick={() => setDebugLog([])}
-              className="mt-2 text-blue-600 underline"
-            >
-              Clear log
-            </button>
-          </div>
-        )}
       </div>
 
       {/* Photo Viewer Modal */}
