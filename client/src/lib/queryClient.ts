@@ -51,6 +51,13 @@ async function defaultQueryFn({ queryKey }: { queryKey: readonly unknown[] }) {
   });
   
   if (!response.ok) {
+    // If unauthorized, redirect to login
+    if (response.status === 401) {
+      console.log('[QueryClient] 401 error - session expired, redirecting to login');
+      window.location.href = '/api/auth/login';
+      throw new Error('Session expired - please log in again');
+    }
+    
     // Try to extract error message from response body for queries
     try {
       const errorData = await response.json();
@@ -80,6 +87,13 @@ export async function apiRequest(url: string, options: RequestInit = {}) {
   });
 
   if (!response.ok) {
+    // If unauthorized, redirect to login
+    if (response.status === 401) {
+      console.log('[apiRequest] 401 error - session expired, redirecting to login');
+      window.location.href = '/api/auth/login';
+      throw new Error('Session expired - please log in again');
+    }
+    
     // Try to extract error message from response body
     try {
       const errorData = await response.json();

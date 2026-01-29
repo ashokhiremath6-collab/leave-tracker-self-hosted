@@ -76,6 +76,12 @@ export function useUpload(options: UseUploadOptions = {}) {
       });
 
       if (!response.ok) {
+        // If unauthorized, redirect to login
+        if (response.status === 401) {
+          console.log('[useUpload] 401 error - session expired, redirecting to login');
+          window.location.href = '/api/auth/login';
+          throw new Error('Session expired - please log in again');
+        }
         const errorData = await response.json().catch(() => ({}));
         throw new Error(errorData.error || `Failed to get upload URL (${response.status})`);
       }

@@ -449,15 +449,12 @@ export default function Attendance() {
 
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     console.log('[handlePhotoChange] File input change event');
-    alert('Photo captured! Processing...');
     const file = e.target.files?.[0];
     if (!file) {
       console.log('[handlePhotoChange] No file selected');
-      alert('No file was selected');
       return;
     }
     console.log('[handlePhotoChange] File selected:', file.name, file.type, file.size);
-    alert(`File: ${file.name}, Type: ${file.type}, Size: ${Math.round(file.size/1024)}KB`);
     
     setLocationError(null);
     
@@ -486,10 +483,8 @@ export default function Attendance() {
     
     try {
       console.log('[handlePhotoChange] Starting JPEG conversion...');
-      alert('Converting image...');
       const jpegFile = await convertToJpeg(file);
       console.log('[handlePhotoChange] JPEG conversion complete');
-      alert('Conversion done. Uploading...');
       
       const reader = new FileReader();
       reader.onload = (loadEvent) => {
@@ -503,14 +498,12 @@ export default function Attendance() {
       console.log('[handlePhotoChange] Upload result:', result);
       if (result) {
         console.log('[handlePhotoChange] Upload successful, photoUrl:', result.objectPath);
-        alert('Upload successful! Button should now be active.');
       } else {
         console.log('[handlePhotoChange] Upload returned null - check for errors');
-        alert('Upload failed - no result returned');
       }
     } catch (error) {
       console.error('[handlePhotoChange] Error converting/uploading:', error);
-      alert('Error: ' + (error instanceof Error ? error.message : 'Unknown error'));
+      alert('Error uploading photo: ' + (error instanceof Error ? error.message : 'Unknown error'));
       const reader = new FileReader();
       reader.onload = (loadEvent) => {
         setPhotoPreview(loadEvent.target?.result as string);
