@@ -932,6 +932,7 @@ export default function Attendance() {
                   ref={fileInputRef}
                   type="file"
                   accept="image/*"
+                  capture="environment"
                   onChange={(e) => {
                     addDebug("onChange fired");
                     handlePhotoChange(e);
