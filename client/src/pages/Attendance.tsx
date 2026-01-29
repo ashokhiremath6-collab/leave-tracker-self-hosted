@@ -935,7 +935,6 @@ export default function Attendance() {
                   ref={fileInputRef}
                   type="file"
                   accept="image/*"
-                  {...(isMobile ? { capture: "environment" } : {})}
                   onChange={(e) => {
                     addDebug("onChange fired");
                     handlePhotoChange(e);
@@ -951,6 +950,26 @@ export default function Attendance() {
                   }}
                 />
               </label>
+              {isMobile && !photoUrl && !isUploading && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    addDebug("Manual check clicked");
+                    const input = fileInputRef.current;
+                    if (input?.files?.length) {
+                      addDebug(`Found: ${input.files[0].name}`);
+                      const event = { target: input } as React.ChangeEvent<HTMLInputElement>;
+                      handlePhotoChange(event);
+                    } else {
+                      addDebug("No file found");
+                      alert("No photo detected. Please tap 'Take Photo' again.");
+                    }
+                  }}
+                  className="px-3 py-2 text-sm bg-blue-100 text-blue-700 rounded-md hover:bg-blue-200"
+                >
+                  Check Photo
+                </button>
+              )}
               {photoPreview && (
                 <div className="relative">
                   <img 
