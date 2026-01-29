@@ -47,6 +47,7 @@ export interface IStorage {
   // Organization methods
   getDefaultOrganization(): Promise<Organization>;
   getAllOrganizations(): Promise<Organization[]>;
+  getAllOrganizationsWithAdmins(): Promise<(Organization & { admins: { email: string; name: string }[] })[]>;
   getOrganizationBySlug(slug: string): Promise<Organization | undefined>;
   getOrganizationById(id: string): Promise<Organization | undefined>;
   createOrganization(org: InsertOrganization): Promise<Organization>;
@@ -190,6 +191,16 @@ export class MemStorage implements IStorage {
 
   async getAllOrganizations(): Promise<Organization[]> {
     return Array.from(this.organizations.values());
+  }
+
+  async getAllOrganizationsWithAdmins(): Promise<(Organization & { admins: { email: string; name: string }[] })[]> {
+    const orgs = Array.from(this.organizations.values());
+    return orgs.map(org => {
+      const admins = Array.from(this.users.values())
+        .filter(u => u.tenantId === org.id && (u.role === 'admin' || u.role === 'super_admin'))
+        .map(u => ({ email: u.email, name: u.name }));
+      return { ...org, admins };
+    });
   }
 
   async getOrganizationById(id: string): Promise<Organization | undefined> {
@@ -768,6 +779,25 @@ export class DatabaseStorage implements IStorage {
 
   async getAllOrganizations(): Promise<Organization[]> {
     return await db.select().from(organizations);
+  }
+
+  async getAllOrganizationsWithAdmins(): Promise<(Organization & { admins: { email: string; name: string }[] })[]> {
+    const allOrgs = await db.select().from(organizations);
+    const adminUsers = await db.select({
+      tenantId: users.tenantId,
+      email: users.email,
+      name: users.name,
+      role: users.role,
+    }).from(users).where(
+      or(eq(users.role, 'admin'), eq(users.role, 'super_admin'))
+    );
+    
+    return allOrgs.map(org => ({
+      ...org,
+      admins: adminUsers
+        .filter(u => u.tenantId === org.id)
+        .map(u => ({ email: u.email, name: u.name }))
+    }));
   }
 
   async getOrganizationById(id: string): Promise<Organization | undefined> {

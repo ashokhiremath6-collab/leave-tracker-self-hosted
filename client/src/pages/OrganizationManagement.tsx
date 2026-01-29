@@ -9,6 +9,7 @@ interface Organization {
   slug: string;
   active: boolean;
   overtimeEnabled: boolean;
+  admins: { email: string; name: string }[];
 }
 
 interface OrgFormData {
@@ -337,25 +338,36 @@ export default function OrganizationManagement() {
                       // Display Mode
                       <div className="flex items-center justify-between">
                         <div className="flex-1">
-                          <div className="flex items-center">
+                          <div className="flex items-center flex-wrap gap-2">
                             <Building2 className="h-5 w-5 text-gray-400 mr-2" />
                             <span className="font-medium text-gray-900">{org.name}</span>
-                            <span className="ml-3 px-2 py-1 text-xs bg-gray-100 text-gray-600 rounded">
+                            <span className="px-2 py-1 text-xs bg-gray-100 text-gray-600 rounded">
                               @{org.slug}
                             </span>
                             {org.active && (
-                              <span className="ml-2 px-2 py-1 text-xs bg-green-100 text-green-800 rounded">
+                              <span className="px-2 py-1 text-xs bg-green-100 text-green-800 rounded">
                                 Active
                               </span>
                             )}
                             {org.overtimeEnabled ? (
-                              <span className="ml-2 px-2 py-1 text-xs bg-blue-100 text-blue-800 rounded">
+                              <span className="px-2 py-1 text-xs bg-blue-100 text-blue-800 rounded">
                                 Overtime Enabled
                               </span>
                             ) : (
-                              <span className="ml-2 px-2 py-1 text-xs bg-gray-100 text-gray-600 rounded">
+                              <span className="px-2 py-1 text-xs bg-gray-100 text-gray-600 rounded">
                                 Overtime Disabled
                               </span>
+                            )}
+                          </div>
+                          {/* Admin info */}
+                          <div className="mt-2 text-sm text-gray-600">
+                            <span className="font-medium">Admin: </span>
+                            {org.admins && org.admins.length > 0 ? (
+                              <span className="text-purple-600">
+                                {org.admins.map(a => a.email).join(', ')}
+                              </span>
+                            ) : (
+                              <span className="text-orange-500 italic">No admin assigned</span>
                             )}
                           </div>
                         </div>

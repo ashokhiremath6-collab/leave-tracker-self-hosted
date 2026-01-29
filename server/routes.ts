@@ -817,7 +817,7 @@ router.get('/api/dashboard/stats', async (req, res) => {
 // Organization management routes (Admin only)
 router.get('/api/organizations', isSuperAdmin, async (req, res) => {
   try {
-    const organizations = await storage.getAllOrganizations();
+    const organizations = await storage.getAllOrganizationsWithAdmins();
     res.json(organizations);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch organizations' });
