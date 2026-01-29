@@ -456,6 +456,10 @@ export default function Attendance() {
       addDebug("Uploading...");
       await uploadFile(jpegFile);
       addDebug("Upload complete");
+      // Reset file input so it can be used again
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
     } catch (error) {
       addDebug(`Error: ${error instanceof Error ? error.message : 'Unknown'}`);
       // Fallback: try uploading original file
@@ -465,6 +469,10 @@ export default function Attendance() {
       };
       reader.readAsDataURL(file);
       await uploadFile(file);
+      // Reset file input so it can be used again
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
     }
   };
 
