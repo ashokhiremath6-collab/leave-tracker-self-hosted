@@ -430,25 +430,26 @@ export default function Attendance() {
       }
     }
     
-    // Show preview immediately
+    // Convert to JPEG and upload (same pattern as Dog Walking which works on Android)
     try {
+      const jpegFile = await convertToJpeg(file);
+      
       const reader = new FileReader();
       reader.onload = (loadEvent) => {
         setPhotoPreview(loadEvent.target?.result as string);
       };
-      reader.onerror = () => {
-        alert("Failed to read photo file");
+      reader.readAsDataURL(jpegFile);
+      
+      await uploadFile(jpegFile);
+    } catch (error) {
+      console.error('Error converting image:', error);
+      // Fallback: try uploading original file
+      const reader = new FileReader();
+      reader.onload = (loadEvent) => {
+        setPhotoPreview(loadEvent.target?.result as string);
       };
       reader.readAsDataURL(file);
-    } catch (err) {
-      alert("Error reading photo: " + (err instanceof Error ? err.message : "Unknown error"));
-    }
-    
-    // Upload file directly
-    try {
       await uploadFile(file);
-    } catch (err) {
-      alert("Upload failed: " + (err instanceof Error ? err.message : "Unknown error"));
     }
   };
 
