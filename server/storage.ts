@@ -56,6 +56,7 @@ export interface IStorage {
   // User methods (tenant-scoped)
   getUserCount(tenantId: string): Promise<number>;
   getUserByEmail(email: string, tenantId: string): Promise<User | undefined>;
+  getUserByEmailAcrossOrgs(email: string): Promise<(User & { organization: Organization })[]>;
   getUserById(id: string, tenantId: string): Promise<User | undefined>;
   getAllUsers(tenantId: string): Promise<User[]>;
   createUser(user: InsertUser & { tenantId: string }): Promise<User>;
@@ -247,6 +248,19 @@ export class MemStorage implements IStorage {
       }
     }
     return undefined;
+  }
+
+  async getUserByEmailAcrossOrgs(email: string): Promise<(User & { organization: Organization })[]> {
+    const result: (User & { organization: Organization })[] = [];
+    for (const user of Array.from(this.users.values())) {
+      if (user.email === email) {
+        const org = this.organizations.get(user.tenantId);
+        if (org) {
+          result.push({ ...user, organization: org });
+        }
+      }
+    }
+    return result;
   }
 
   async getUserById(id: string, tenantId: string): Promise<User | undefined> {
@@ -785,6 +799,38 @@ export class DatabaseStorage implements IStorage {
   async getUserByEmail(email: string, tenantId: string): Promise<User | undefined> {
     const result = await db.select().from(users).where(and(eq(users.email, email), eq(users.tenantId, tenantId))).limit(1);
     return result[0];
+  }
+
+  async getUserByEmailAcrossOrgs(email: string): Promise<(User & { organization: Organization })[]> {
+    const result = await db
+      .select({
+        id: users.id,
+        tenantId: users.tenantId,
+        email: users.email,
+        name: users.name,
+        role: users.role,
+        employeeId: users.employeeId,
+        active: users.active,
+        createdAt: users.createdAt,
+        lastLoginAt: users.lastLoginAt,
+        organization: organizations,
+      })
+      .from(users)
+      .innerJoin(organizations, eq(users.tenantId, organizations.id))
+      .where(eq(users.email, email));
+    
+    return result.map(r => ({
+      id: r.id,
+      tenantId: r.tenantId,
+      email: r.email,
+      name: r.name,
+      role: r.role,
+      employeeId: r.employeeId,
+      active: r.active,
+      createdAt: r.createdAt,
+      lastLoginAt: r.lastLoginAt,
+      organization: r.organization,
+    }));
   }
 
   async getUserById(id: string, tenantId: string): Promise<User | undefined> {
