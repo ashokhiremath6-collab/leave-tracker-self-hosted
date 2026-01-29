@@ -2,7 +2,7 @@ import { useState, useRef, useMemo, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "../lib/queryClient";
 import { useAuth } from "../hooks/useAuth";
-import { Clock, MapPin, Camera, Loader2, Trash2, Edit, LogIn, LogOut, X, History, Calendar, Check, XCircle, AlertCircle } from "lucide-react";
+import { Clock, MapPin, Camera, Loader2, Trash2, Edit, LogIn, LogOut, X, History, Calendar, Check, XCircle, AlertCircle, CheckCircle2 } from "lucide-react";
 import { useUpload } from "../hooks/use-upload";
 import { Link } from "wouter";
 import { useTenant } from "../contexts/TenantContext";
@@ -885,6 +885,23 @@ export default function Attendance() {
                   alt="Preview"
                   className="h-32 w-32 object-cover rounded-lg border"
                 />
+                {isUploading && (
+                  <div className="mt-2 flex items-center gap-2 text-blue-600">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span className="text-sm">Uploading photo...</span>
+                  </div>
+                )}
+                {!isUploading && photoUrl && (
+                  <div className="mt-2 text-green-600 text-sm flex items-center gap-1">
+                    <CheckCircle2 className="h-4 w-4" />
+                    Photo uploaded - ready to submit
+                  </div>
+                )}
+                {!isUploading && !photoUrl && photoPreview && (
+                  <div className="mt-2 text-red-600 text-sm">
+                    Upload failed - please try taking the photo again
+                  </div>
+                )}
               </div>
             )}
           </div>
