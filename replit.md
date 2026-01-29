@@ -1,6 +1,6 @@
 # Overview
 
-This is a complete multi-tenant Leave and Overtime Tracker application built as a full-stack web application to manage employee leave records, overtime tracking, loans & advances, and salary deductions. The system provides dashboard analytics, employee management, leave record tracking with automatic day calculations, overtime tracking with dinner allowances, loans and advances management with automatic balance tracking, CSV import functionality for bulk leave data entry, and comprehensive user management with role-based access control.
+This is "Employee Manager" - a complete multi-tenant employee management application built as a full-stack web application to manage employee leave records, overtime tracking, loans & advances, attendance tracking, and salary deductions. The system provides dashboard analytics, employee management, leave record tracking with automatic day calculations, overtime tracking with dinner allowances, loans and advances management with automatic balance tracking, CSV import functionality for bulk leave data entry, and comprehensive user management with role-based access control.
 
 # User Preferences
 
