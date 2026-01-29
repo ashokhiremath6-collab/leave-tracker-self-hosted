@@ -881,12 +881,19 @@ export default function Attendance() {
                   ref={fileInputRef}
                   type="file"
                   accept="image/*"
-                  capture="environment"
                   onChange={(e) => {
                     addDebug("onChange fired");
                     handlePhotoChange(e);
                   }}
-                  className="sr-only"
+                  style={{ 
+                    position: 'absolute',
+                    width: '100%',
+                    height: '100%',
+                    top: 0,
+                    left: 0,
+                    opacity: 0,
+                    cursor: 'pointer'
+                  }}
                 />
               </label>
               {photoPreview && (
