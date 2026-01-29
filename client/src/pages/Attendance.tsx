@@ -844,6 +844,7 @@ export default function Attendance() {
                 ref={fileInputRef}
                 type="file"
                 accept="image/*"
+                capture
                 onChange={handlePhotoChange}
                 className="hidden"
               />
