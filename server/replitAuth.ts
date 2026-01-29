@@ -244,6 +244,16 @@ export const isAuthenticated: RequestHandler = async (req, res, next) => {
     const config = await getOidcConfig();
     const tokenResponse = await client.refreshTokenGrant(config, refreshToken);
     updateUserSession(user, tokenResponse);
+    
+    // Save the session to persist the new tokens
+    if (req.session) {
+      req.session.save((err) => {
+        if (err) {
+          console.log(`[Auth] Warning: Failed to save session after token refresh:`, err);
+        }
+      });
+    }
+    
     console.log(`[Auth] Token refresh successful for ${user.claims?.email}`);
     return next();
   } catch (error) {
