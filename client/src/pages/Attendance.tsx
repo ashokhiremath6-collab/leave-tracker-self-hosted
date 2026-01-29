@@ -97,6 +97,9 @@ export default function Attendance() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [debugLog, setDebugLog] = useState<string[]>([]);
   
+  // Detect if user is on mobile device
+  const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+  
   const addDebug = (msg: string) => {
     setDebugLog(prev => [...prev.slice(-9), `${new Date().toLocaleTimeString()}: ${msg}`]);
   };
@@ -932,7 +935,7 @@ export default function Attendance() {
                   ref={fileInputRef}
                   type="file"
                   accept="image/*"
-                  capture="environment"
+                  {...(isMobile ? { capture: "environment" } : {})}
                   onChange={(e) => {
                     addDebug("onChange fired");
                     handlePhotoChange(e);
