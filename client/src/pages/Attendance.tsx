@@ -119,7 +119,12 @@ export default function Attendance() {
   
   const { uploadFile, isUploading } = useUpload({
     onSuccess: (response) => {
+      console.log('Upload successful, objectPath:', response.objectPath);
       setPhotoUrl(response.objectPath);
+    },
+    onError: (error) => {
+      console.error('Upload failed:', error);
+      alert('Photo upload failed: ' + error.message + '. Please try again.');
     },
   });
 
