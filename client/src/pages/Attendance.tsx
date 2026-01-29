@@ -236,20 +236,25 @@ export default function Attendance() {
 
   const createRecordMutation = useMutation({
     mutationFn: async (data: { clockType: string; photoUrl: string; latitude?: number; longitude?: number; notes?: string; employeeId?: string }) => {
-      return apiRequest('/api/attendance', {
+      addDebug(`Saving: ${data.clockType}`);
+      const response = await apiRequest('/api/attendance', {
         method: 'POST',
         body: JSON.stringify(data),
       });
+      addDebug(`Saved! ID: ${response?.id || 'unknown'}`);
+      return response;
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      addDebug(`Success! Refreshing...`);
       queryClient.invalidateQueries({ queryKey: ['/api/attendance'] });
       queryClient.invalidateQueries({ queryKey: ['/api/attendance/my'] });
       queryClient.invalidateQueries({ queryKey: ['/api/attendance/pending'] });
       resetForm();
-      setRecordForEmployeeId(""); // Reset the employee selector
+      setRecordForEmployeeId("");
       alert("Attendance recorded successfully!");
     },
     onError: (error: Error) => {
+      addDebug(`Save error: ${error.message}`);
       console.error('Failed to create attendance:', error);
       alert(`Failed to record attendance: ${error.message}`);
     },
