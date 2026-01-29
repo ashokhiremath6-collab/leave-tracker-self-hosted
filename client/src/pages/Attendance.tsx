@@ -362,41 +362,10 @@ export default function Attendance() {
     setConvertedPhotoUrl(null);
   };
 
-  const convertToJpeg = async (file: File): Promise<File> => {
-    console.log('[convertToJpeg] Starting conversion for:', file.name, file.type, file.size);
-    
-    let processFile = file;
-    
-    // Check if this is a HEIC/HEIF file (common from iPhones)
-    const isHeic = file.type === 'image/heic' || 
-                   file.type === 'image/heif' || 
-                   file.name.toLowerCase().endsWith('.heic') ||
-                   file.name.toLowerCase().endsWith('.heif');
-    
-    if (isHeic) {
-      console.log('[convertToJpeg] Detected HEIC file, converting first...');
-      try {
-        const convertedBlob = await heic2any({
-          blob: file,
-          toType: 'image/jpeg',
-          quality: 0.85
-        });
-        const resultBlob = Array.isArray(convertedBlob) ? convertedBlob[0] : convertedBlob;
-        processFile = new File([resultBlob], file.name.replace(/\.[^.]+$/, '.jpg'), {
-          type: 'image/jpeg',
-          lastModified: file.lastModified,
-        });
-        console.log('[convertToJpeg] HEIC conversion complete:', processFile.name, processFile.size);
-      } catch (heicError) {
-        console.error('[convertToJpeg] HEIC conversion failed:', heicError);
-        throw new Error('Failed to convert iPhone photo format');
-      }
-    }
-    
+  const convertToJpeg = (file: File): Promise<File> => {
     return new Promise((resolve, reject) => {
       const img = new window.Image();
       img.onload = () => {
-        console.log('[convertToJpeg] Image loaded, dimensions:', img.width, 'x', img.height);
         const canvas = document.createElement('canvas');
         const maxSize = 1920;
         let width = img.width;
@@ -416,16 +385,13 @@ export default function Attendance() {
         canvas.height = height;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
-          console.error('[convertToJpeg] Failed to get canvas context');
           reject(new Error('Failed to get canvas context'));
           return;
         }
         ctx.drawImage(img, 0, 0, width, height);
-        console.log('[convertToJpeg] Drew to canvas, converting to blob...');
         
         canvas.toBlob((blob) => {
           if (!blob) {
-            console.error('[convertToJpeg] Failed to convert to blob');
             reject(new Error('Failed to convert image'));
             return;
           }
@@ -433,28 +399,17 @@ export default function Attendance() {
             type: 'image/jpeg',
             lastModified: file.lastModified,
           });
-          console.log('[convertToJpeg] Conversion complete:', jpegFile.name, jpegFile.size);
           resolve(jpegFile);
         }, 'image/jpeg', 0.85);
       };
-      img.onerror = (e) => {
-        console.error('[convertToJpeg] Image load error:', e);
-        reject(new Error('Failed to load image'));
-      };
-      const objectUrl = URL.createObjectURL(processFile);
-      console.log('[convertToJpeg] Created object URL:', objectUrl);
-      img.src = objectUrl;
+      img.onerror = () => reject(new Error('Failed to load image'));
+      img.src = URL.createObjectURL(file);
     });
   };
 
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    console.log('[handlePhotoChange] File input change event');
     const file = e.target.files?.[0];
-    if (!file) {
-      console.log('[handlePhotoChange] No file selected');
-      return;
-    }
-    console.log('[handlePhotoChange] File selected:', file.name, file.type, file.size);
+    if (!file) return;
     
     setLocationError(null);
     
@@ -464,7 +419,6 @@ export default function Attendance() {
         setIsCapturingLocation(true);
         navigator.geolocation.getCurrentPosition(
           (position) => {
-            console.log('Got location on photo:', position.coords.latitude, position.coords.longitude);
             setLatitude(position.coords.latitude);
             setLongitude(position.coords.longitude);
             setIsCapturingLocation(false);
@@ -477,45 +431,26 @@ export default function Attendance() {
           { enableHighAccuracy: true, timeout: 10000 }
         );
       }
-    } else {
-      console.log('Using pre-fetched location:', latitude, longitude);
     }
     
     try {
-      console.log('[handlePhotoChange] Starting JPEG conversion...');
       const jpegFile = await convertToJpeg(file);
-      console.log('[handlePhotoChange] JPEG conversion complete');
       
       const reader = new FileReader();
       reader.onload = (loadEvent) => {
-        console.log('[handlePhotoChange] Preview loaded');
         setPhotoPreview(loadEvent.target?.result as string);
       };
       reader.readAsDataURL(jpegFile);
       
-      console.log('[handlePhotoChange] Uploading file:', jpegFile.name, jpegFile.size);
-      const result = await uploadFile(jpegFile);
-      console.log('[handlePhotoChange] Upload result:', result);
-      if (result) {
-        console.log('[handlePhotoChange] Upload successful, photoUrl:', result.objectPath);
-      } else {
-        console.log('[handlePhotoChange] Upload returned null - check for errors');
-      }
+      await uploadFile(jpegFile);
     } catch (error) {
-      console.error('[handlePhotoChange] Error converting/uploading:', error);
-      alert('Error uploading photo: ' + (error instanceof Error ? error.message : 'Unknown error'));
+      console.error('Error converting image:', error);
       const reader = new FileReader();
       reader.onload = (loadEvent) => {
         setPhotoPreview(loadEvent.target?.result as string);
       };
       reader.readAsDataURL(file);
-      try {
-        console.log('[handlePhotoChange] Trying fallback upload with original file...');
-        await uploadFile(file);
-      } catch (uploadError) {
-        console.error('[handlePhotoChange] Fallback upload also failed:', uploadError);
-        alert('Failed to upload photo. Please try again.');
-      }
+      await uploadFile(file);
     }
   };
 
@@ -910,17 +845,14 @@ export default function Attendance() {
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/gif,image/webp"
+                capture="environment"
                 onChange={handlePhotoChange}
                 className="hidden"
-                id="attendance-photo"
               />
               <button
                 type="button"
-                onClick={() => {
-                  console.log('[Attendance] Take Photo button clicked');
-                  fileInputRef.current?.click();
-                }}
+                onClick={() => fileInputRef.current?.click()}
                 className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 rounded-lg cursor-pointer hover:bg-blue-100"
               >
                 <Camera className="h-5 w-5" />
