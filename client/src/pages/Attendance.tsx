@@ -101,6 +101,107 @@ export default function Attendance() {
     setDebugLog(prev => [...prev.slice(-9), `${new Date().toLocaleTimeString()}: ${msg}`]);
   };
   
+  // Android camera bug workaround: Poll for files when page becomes visible again
+  const processFileRef = useRef<(file: File) => Promise<void>>();
+  
+  useEffect(() => {
+    const fileInput = fileInputRef.current;
+    if (!fileInput) return;
+    
+    // Store the file processing function for use in event handlers
+    processFileRef.current = async (file: File) => {
+      addDebug(`Processing: ${file.name}, ${file.size} bytes`);
+      setLocationError(null);
+      
+      if (!latitude || !longitude) {
+        addDebug("Getting location...");
+        if (navigator.geolocation) {
+          setIsCapturingLocation(true);
+          navigator.geolocation.getCurrentPosition(
+            (position) => {
+              setLatitude(position.coords.latitude);
+              setLongitude(position.coords.longitude);
+              setIsCapturingLocation(false);
+              addDebug("Location captured");
+            },
+            (error) => {
+              setLocationError('Location not available');
+              setIsCapturingLocation(false);
+              addDebug(`Location error: ${error.message}`);
+            },
+            { enableHighAccuracy: true, timeout: 10000 }
+          );
+        }
+      }
+      
+      try {
+        addDebug("Converting to JPEG...");
+        const jpegFile = await convertToJpeg(file);
+        addDebug(`Converted: ${jpegFile.size} bytes`);
+        
+        const reader = new FileReader();
+        reader.onload = (loadEvent) => {
+          const dataUrl = loadEvent.target?.result as string;
+          addDebug(`Preview: ${dataUrl ? dataUrl.length + ' chars' : 'null'}`);
+          setPhotoPreview(dataUrl);
+        };
+        reader.readAsDataURL(jpegFile);
+        
+        addDebug("Uploading...");
+        await uploadFile(jpegFile);
+        addDebug("Upload complete");
+        if (fileInputRef.current) {
+          fileInputRef.current.value = "";
+        }
+      } catch (error) {
+        addDebug(`Error: ${error instanceof Error ? error.message : 'Unknown'}`);
+      }
+    };
+    
+    // Input event handler (different from change event)
+    const handleInputEvent = (e: Event) => {
+      addDebug("input event fired");
+      const input = e.target as HTMLInputElement;
+      if (input.files && input.files.length > 0) {
+        processFileRef.current?.(input.files[0]);
+      }
+    };
+    
+    // Visibility change handler - poll for files when returning from camera
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        addDebug("Page visible - checking files");
+        setTimeout(() => {
+          if (fileInputRef.current?.files && fileInputRef.current.files.length > 0) {
+            addDebug(`Found file: ${fileInputRef.current.files[0].name}`);
+            processFileRef.current?.(fileInputRef.current.files[0]);
+          }
+        }, 500);
+      }
+    };
+    
+    // Focus handler - another way to detect return from camera
+    const handleFocus = () => {
+      addDebug("Window focused - checking files");
+      setTimeout(() => {
+        if (fileInputRef.current?.files && fileInputRef.current.files.length > 0) {
+          addDebug(`Found file on focus: ${fileInputRef.current.files[0].name}`);
+          processFileRef.current?.(fileInputRef.current.files[0]);
+        }
+      }, 500);
+    };
+    
+    fileInput.addEventListener('input', handleInputEvent);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', handleFocus);
+    
+    return () => {
+      fileInput.removeEventListener('input', handleInputEvent);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [latitude, longitude, uploadFile]);
+  
   // Pre-fetch location on page load so it's ready instantly when user takes a photo
   useEffect(() => {
     if (navigator.geolocation) {
