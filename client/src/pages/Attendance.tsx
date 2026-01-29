@@ -2,7 +2,7 @@ import { useState, useRef, useMemo, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "../lib/queryClient";
 import { useAuth } from "../hooks/useAuth";
-import { Clock, MapPin, Camera, Loader2, Trash2, Edit, LogIn, LogOut, X, History, Calendar, Check, XCircle, AlertCircle, CheckCircle2 } from "lucide-react";
+import { Clock, MapPin, Camera, Loader2, Trash2, Edit, LogIn, LogOut, X, History, Calendar, Check, XCircle, AlertCircle } from "lucide-react";
 import { useUpload } from "../hooks/use-upload";
 import { Link } from "wouter";
 import { useTenant } from "../contexts/TenantContext";
@@ -119,12 +119,7 @@ export default function Attendance() {
   
   const { uploadFile, isUploading } = useUpload({
     onSuccess: (response) => {
-      console.log('Upload successful, objectPath:', response.objectPath);
       setPhotoUrl(response.objectPath);
-    },
-    onError: (error) => {
-      console.error('Upload failed:', error);
-      alert('Photo upload failed: ' + error.message + '. Please try again.');
     },
   });
 
@@ -841,7 +836,7 @@ export default function Attendance() {
             <label className="block text-sm font-medium text-gray-700">
               Photo (required)
             </label>
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-4 flex-wrap">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -853,57 +848,34 @@ export default function Attendance() {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 rounded-lg cursor-pointer hover:bg-blue-100"
+                disabled={isUploading}
+                className="flex items-center gap-2 px-3 py-2 border border-gray-300 rounded-md shadow-sm hover:bg-gray-50 disabled:opacity-50"
               >
-                <Camera className="h-5 w-5" />
-                {photoPreview ? 'Change Photo' : 'Take Photo'}
+                <Camera className="h-4 w-4" />
+                {isUploading ? "Uploading..." : photoUrl ? "Change Photo" : "Take Photo"}
               </button>
-              {isUploading && (
-                <span className="flex items-center gap-1 text-sm text-gray-500">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Uploading...
-                </span>
+              {photoPreview && (
+                <div className="relative">
+                  <img 
+                    src={photoPreview} 
+                    alt="Preview" 
+                    className="h-12 w-12 object-cover rounded border"
+                  />
+                  {photoUrl && (
+                    <span className="absolute -top-1 -right-1 bg-green-500 text-white text-xs rounded-full px-1">✓</span>
+                  )}
+                </div>
               )}
-              {latitude && longitude ? (
-                <span className="flex items-center gap-1 text-sm text-green-600">
-                  <MapPin className="h-4 w-4" />
-                  Location captured
-                </span>
-              ) : isCapturingLocation ? (
-                <span className="flex items-center gap-1 text-sm text-gray-400">
-                  <MapPin className="h-4 w-4" />
-                  (getting location...)
-                </span>
-              ) : locationError ? (
-                <span className="text-sm text-gray-400">No location</span>
-              ) : null}
+              {isCapturingLocation && (
+                <span className="text-xs text-gray-500 animate-pulse">📍 Getting location...</span>
+              )}
+              {!isCapturingLocation && latitude && longitude && (
+                <span className="text-xs text-green-600">📍 Location captured</span>
+              )}
+              {!isCapturingLocation && locationError && (
+                <span className="text-xs text-gray-400">📍 No location</span>
+              )}
             </div>
-            {photoPreview && (
-              <div className="mt-2">
-                <img
-                  src={photoPreview}
-                  alt="Preview"
-                  className="h-32 w-32 object-cover rounded-lg border"
-                />
-                {isUploading && (
-                  <div className="mt-2 flex items-center gap-2 text-blue-600">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span className="text-sm">Uploading photo...</span>
-                  </div>
-                )}
-                {!isUploading && photoUrl && (
-                  <div className="mt-2 text-green-600 text-sm flex items-center gap-1">
-                    <CheckCircle2 className="h-4 w-4" />
-                    Photo uploaded - ready to submit
-                  </div>
-                )}
-                {!isUploading && !photoUrl && photoPreview && (
-                  <div className="mt-2 text-red-600 text-sm">
-                    Upload failed - please try taking the photo again
-                  </div>
-                )}
-              </div>
-            )}
           </div>
 
           <div className="space-y-2">
