@@ -864,7 +864,15 @@ export default function Attendance() {
               Photo (required)
             </label>
             <div className="flex items-center gap-4 flex-wrap">
-              <label className="flex items-center gap-2 px-3 py-2 border border-gray-300 rounded-md shadow-sm hover:bg-gray-50 cursor-pointer">
+              <label 
+                className="flex items-center gap-2 px-3 py-2 border border-gray-300 rounded-md shadow-sm hover:bg-gray-50 cursor-pointer"
+                onClick={() => {
+                  addDebug("Label clicked - resetting input");
+                  if (fileInputRef.current) {
+                    fileInputRef.current.value = "";
+                  }
+                }}
+              >
                 <Camera className="h-4 w-4" />
                 <span>{isUploading ? "Uploading..." : photoUrl ? "Change Photo" : "Take Photo"}</span>
                 <input
