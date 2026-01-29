@@ -911,18 +911,21 @@ export default function Attendance() {
                 ref={fileInputRef}
                 type="file"
                 accept="image/*"
-                capture="environment"
                 onChange={handlePhotoChange}
                 className="hidden"
                 id="attendance-photo"
               />
-              <label
-                htmlFor="attendance-photo"
+              <button
+                type="button"
+                onClick={() => {
+                  console.log('[Attendance] Take Photo button clicked');
+                  fileInputRef.current?.click();
+                }}
                 className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 rounded-lg cursor-pointer hover:bg-blue-100"
               >
                 <Camera className="h-5 w-5" />
                 {photoPreview ? 'Change Photo' : 'Take Photo'}
-              </label>
+              </button>
               {isUploading && (
                 <span className="flex items-center gap-1 text-sm text-gray-500">
                   <Loader2 className="h-4 w-4 animate-spin" />
