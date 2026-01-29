@@ -1171,15 +1171,30 @@ router.post('/api/attendance', isAuthenticated, async (req, res) => {
     const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
     
     // For admins, use the provided employeeId; for regular users, use their own employeeId
-    let employeeId: string;
+    let employeeId: string | undefined;
     if (isAdmin && req.body.employeeId) {
       // Admin recording on behalf of an employee
       employeeId = req.body.employeeId;
-    } else if (req.user?.employeeId) {
+    } else if (user?.employeeId) {
       // Regular user recording their own attendance
-      employeeId = req.user.employeeId;
-    } else {
-      return res.status(400).json({ error: 'No employee record linked to this user' });
+      employeeId = user.employeeId;
+    } else if (user?.email) {
+      // Try to auto-link user to employee by email
+      console.log(`Attempting to auto-link user ${user.email} to employee...`);
+      const matchingEmployee = await storage.getEmployeeByEmail(user.email, req.tenantId);
+      if (matchingEmployee) {
+        employeeId = matchingEmployee.id;
+        // Update the user record with the employee link
+        await storage.updateUserEmployeeId(user.id, matchingEmployee.id, req.tenantId);
+        console.log(`✅ Auto-linked user ${user.email} to employee ${matchingEmployee.name} (${matchingEmployee.id})`);
+      }
+    }
+    
+    if (!employeeId) {
+      console.log(`❌ No employee record found for user: ${user?.email}`);
+      return res.status(400).json({ 
+        error: 'No employee record linked to your account. Please contact your administrator to set up your employee profile.' 
+      });
     }
     
     const validatedData = insertAttendanceRecordSchema.parse({
