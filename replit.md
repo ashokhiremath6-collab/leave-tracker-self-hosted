@@ -98,6 +98,15 @@ Preferred communication style: Simple, everyday language.
   - Photos display in modal overlay with timestamp showing when photo was taken (from file.lastModified)
   - Photos limited to JPEG, PNG, GIF, WebP formats for upload; HEIC files converted on-the-fly for viewing
 
+**GPS-Based Attendance Tracking**:
+- Employees mark attendance using GPS location verification (no photo required)
+- **Dolphin Building Location**: 18.903319, 72.817428 with 150m verification radius
+- **Auto-Approval Logic**: If employee is within 150m of Dolphin building, attendance is auto-approved
+- **Manual Approval Required**: If employee is outside 150m radius, attendance goes to pending approval for admin review
+- Real-time location status display showing distance from office
+- Clock In/Clock Out functionality with monthly calendar view
+- Admin can view all employee attendance and approve/reject pending requests
+
 ## External Dependencies
 
 **UI Framework**: Radix UI primitives for accessible, unstyled components

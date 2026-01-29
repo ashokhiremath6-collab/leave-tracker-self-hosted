@@ -1,12 +1,10 @@
-import { useState, useRef, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "../lib/queryClient";
 import { useAuth } from "../hooks/useAuth";
-import { Clock, MapPin, Camera, Loader2, Trash2, Edit, LogIn, LogOut, X, History, Calendar, Check, XCircle, AlertCircle } from "lucide-react";
-import { useUpload } from "../hooks/use-upload";
+import { Clock, MapPin, Loader2, Trash2, Edit, LogIn, LogOut, X, History, Calendar, Check, XCircle, AlertCircle, Navigation } from "lucide-react";
 import { Link } from "wouter";
 import { useTenant } from "../contexts/TenantContext";
-import heic2any from "heic2any";
 
 interface AttendanceRecord {
   id: string;
@@ -29,6 +27,23 @@ interface Employee {
   id: string;
   name: string;
   email: string;
+}
+
+// Dolphin building coordinates
+const DOLPHIN_LAT = 18.903319;
+const DOLPHIN_LNG = 72.817428;
+const DOLPHIN_RADIUS_METERS = 150;
+
+function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371000; // Earth's radius in meters
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = 
+    Math.sin(dLat/2) * Math.sin(dLat/2) +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
+    Math.sin(dLon/2) * Math.sin(dLon/2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  return R * c;
 }
 
 function formatDateTime(isoString: string): string {
@@ -80,48 +95,56 @@ export default function Attendance() {
   
   const [clockType, setClockType] = useState<'clock_in' | 'clock_out'>('clock_in');
   const [notes, setNotes] = useState("");
-  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
-  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [latitude, setLatitude] = useState<number | null>(null);
   const [longitude, setLongitude] = useState<number | null>(null);
   const [isCapturingLocation, setIsCapturingLocation] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
-  const [viewingPhoto, setViewingPhoto] = useState<{ url: string; latitude: number | null; longitude: number | null; timestamp: string } | null>(null);
-  const [convertedPhotoUrl, setConvertedPhotoUrl] = useState<string | null>(null);
-  const [isConvertingPhoto, setIsConvertingPhoto] = useState(false);
   const [editingRecord, setEditingRecord] = useState<AttendanceRecord | null>(null);
   const [editNotes, setEditNotes] = useState("");
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>("all");
-  const [recordForEmployeeId, setRecordForEmployeeId] = useState<string>(""); // Admin: which employee to record for
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [recordForEmployeeId, setRecordForEmployeeId] = useState<string>("");
   
-  // Pre-fetch location on page load so it's ready instantly when user takes a photo
-  useEffect(() => {
-    if (navigator.geolocation) {
-      setIsCapturingLocation(true);
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          console.log('Pre-fetched location:', position.coords.latitude, position.coords.longitude);
-          setLatitude(position.coords.latitude);
-          setLongitude(position.coords.longitude);
-          setIsCapturingLocation(false);
-        },
-        (error) => {
-          console.log('Could not pre-fetch location:', error.message);
-          setLocationError('Location not available');
-          setIsCapturingLocation(false);
-        },
-        { enableHighAccuracy: true, timeout: 10000 }
-      );
+  // Check if user is at Dolphin building
+  const isAtDolphin = useMemo(() => {
+    if (!latitude || !longitude) return false;
+    const distance = calculateDistance(latitude, longitude, DOLPHIN_LAT, DOLPHIN_LNG);
+    return distance <= DOLPHIN_RADIUS_METERS;
+  }, [latitude, longitude]);
+
+  const distanceFromDolphin = useMemo(() => {
+    if (!latitude || !longitude) return null;
+    return Math.round(calculateDistance(latitude, longitude, DOLPHIN_LAT, DOLPHIN_LNG));
+  }, [latitude, longitude]);
+  
+  // Fetch location on page load
+  const fetchLocation = () => {
+    if (!navigator.geolocation) {
+      setLocationError('Geolocation not supported');
+      return;
     }
+    
+    setIsCapturingLocation(true);
+    setLocationError(null);
+    
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLatitude(position.coords.latitude);
+        setLongitude(position.coords.longitude);
+        setIsCapturingLocation(false);
+      },
+      (error) => {
+        console.log('Location error:', error.message);
+        setLocationError(error.message);
+        setIsCapturingLocation(false);
+      },
+      { enableHighAccuracy: true, timeout: 15000 }
+    );
+  };
+
+  useEffect(() => {
+    fetchLocation();
   }, []);
-  
-  const { uploadFile, isUploading } = useUpload({
-    onSuccess: (response) => {
-      setPhotoUrl(response.objectPath);
-    },
-  });
 
   const { data: myRecords = [], isLoading: myRecordsLoading } = useQuery<AttendanceRecord[]>({
     queryKey: ['/api/attendance/my'],
@@ -204,12 +227,10 @@ export default function Attendance() {
     const clockIns = currentMonthRecords.filter(r => r.clockType === 'clock_in').length;
     const clockOuts = currentMonthRecords.filter(r => r.clockType === 'clock_out').length;
     
-    // Count unique days with any attendance record
     const uniqueDays = new Set(
       currentMonthRecords.map(r => formatDate(r.timestamp))
     ).size;
     
-    // Calculate working days, holidays, present, absent
     const totalDays = monthlyCalendar.length;
     const weeklyHolidays = monthlyCalendar.filter(d => d.isSunday).length;
     const workingDays = totalDays - weeklyHolidays;
@@ -241,7 +262,11 @@ export default function Attendance() {
       queryClient.invalidateQueries({ queryKey: ['/api/attendance/pending'] });
       resetForm();
       setRecordForEmployeeId("");
-      alert("Attendance recorded successfully!");
+      if (isAtDolphin) {
+        alert("Attendance recorded! You are at Dolphin building - auto-approved.");
+      } else {
+        alert("Attendance recorded! Your request has been sent for approval.");
+      }
     },
     onError: (error: Error) => {
       console.error('Failed to create attendance:', error);
@@ -304,14 +329,6 @@ export default function Attendance() {
   const resetForm = () => {
     setClockType('clock_in');
     setNotes("");
-    setPhotoUrl(null);
-    setPhotoPreview(null);
-    setLatitude(null);
-    setLongitude(null);
-    setLocationError(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
-    }
   };
 
   const getEmployeeName = (employeeId: string): string => {
@@ -319,158 +336,24 @@ export default function Attendance() {
     return emp ? emp.name : "Unknown";
   };
 
-  const handleViewPhoto = async (url: string, lat: number | null, lng: number | null, timestamp: string) => {
-    setViewingPhoto({ url, latitude: lat, longitude: lng, timestamp });
-    setConvertedPhotoUrl(null);
-    setIsConvertingPhoto(true);
-    
-    try {
-      const response = await fetch(url);
-      const blob = await response.blob();
-      
-      if (blob.type === 'image/heic' || blob.type === 'image/heif' || url.toLowerCase().includes('.heic')) {
-        const convertedBlob = await heic2any({
-          blob,
-          toType: 'image/jpeg',
-          quality: 0.85
-        });
-        const resultBlob = Array.isArray(convertedBlob) ? convertedBlob[0] : convertedBlob;
-        const objectUrl = URL.createObjectURL(resultBlob);
-        setConvertedPhotoUrl(objectUrl);
-      } else {
-        const objectUrl = URL.createObjectURL(blob);
-        setConvertedPhotoUrl(objectUrl);
-      }
-    } catch (error) {
-      console.error('Error loading/converting image:', error);
-      setConvertedPhotoUrl(url);
-    } finally {
-      setIsConvertingPhoto(false);
-    }
-  };
-
-  const handleClosePhoto = () => {
-    if (convertedPhotoUrl && convertedPhotoUrl.startsWith('blob:')) {
-      URL.revokeObjectURL(convertedPhotoUrl);
-    }
-    setViewingPhoto(null);
-    setConvertedPhotoUrl(null);
-  };
-
-  const convertToJpeg = (file: File): Promise<File> => {
-    return new Promise((resolve, reject) => {
-      const img = new window.Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const maxSize = 1920;
-        let width = img.width;
-        let height = img.height;
-        
-        if (width > maxSize || height > maxSize) {
-          if (width > height) {
-            height = (height / width) * maxSize;
-            width = maxSize;
-          } else {
-            width = (width / height) * maxSize;
-            height = maxSize;
-          }
-        }
-        
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          reject(new Error('Failed to get canvas context'));
-          return;
-        }
-        ctx.drawImage(img, 0, 0, width, height);
-        
-        canvas.toBlob((blob) => {
-          if (!blob) {
-            reject(new Error('Failed to convert image'));
-            return;
-          }
-          const jpegFile = new File([blob], file.name.replace(/\.[^.]+$/, '.jpg'), {
-            type: 'image/jpeg',
-            lastModified: file.lastModified,
-          });
-          resolve(jpegFile);
-        }, 'image/jpeg', 0.85);
-      };
-      img.onerror = () => reject(new Error('Failed to load image'));
-      img.src = URL.createObjectURL(file);
-    });
-  };
-
-  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    
-    setLocationError(null);
-    
-    // If we don't have location yet, try to get it now
-    if (!latitude || !longitude) {
-      if (navigator.geolocation) {
-        setIsCapturingLocation(true);
-        navigator.geolocation.getCurrentPosition(
-          (position) => {
-            setLatitude(position.coords.latitude);
-            setLongitude(position.coords.longitude);
-            setIsCapturingLocation(false);
-          },
-          (error) => {
-            setLocationError('Location not available');
-            setIsCapturingLocation(false);
-          },
-          { enableHighAccuracy: true, timeout: 10000 }
-        );
-      }
-    }
-    
-    // Convert to JPEG and upload
-    try {
-      const jpegFile = await convertToJpeg(file);
-      
-      const reader = new FileReader();
-      reader.onload = (loadEvent) => {
-        setPhotoPreview(loadEvent.target?.result as string);
-      };
-      reader.readAsDataURL(jpegFile);
-      
-      await uploadFile(jpegFile);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-      }
-    } catch (error) {
-      // Fallback: try uploading original file
-      const reader = new FileReader();
-      reader.onload = (loadEvent) => {
-        setPhotoPreview(loadEvent.target?.result as string);
-      };
-      reader.readAsDataURL(file);
-      await uploadFile(file);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-      }
-    }
-  };
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!photoUrl) {
-      alert("Please take or upload a photo");
+    
+    if (!latitude || !longitude) {
+      alert("Please wait for location to be captured, or refresh your location.");
       return;
     }
+    
     if (isAdmin && selectedEmployeeId === "all") {
       alert("Please select an employee from the filter dropdown to record attendance for");
       return;
     }
-    console.log('Submitting attendance with coordinates:', { latitude, longitude });
+    
     createRecordMutation.mutate({
       clockType,
-      photoUrl,
-      latitude: latitude || undefined,
-      longitude: longitude || undefined,
+      photoUrl: "", // No photo required for GPS-based attendance
+      latitude,
+      longitude,
       notes: notes || undefined,
       employeeId: isAdmin ? selectedEmployeeId : undefined,
     });
@@ -641,12 +524,9 @@ export default function Attendance() {
               {pendingRecords.map((record) => (
                 <div key={record.id} className="bg-white border rounded-lg p-4 flex items-center justify-between">
                   <div className="flex items-center gap-4">
-                    <button
-                      onClick={() => handleViewPhoto(record.photoUrl, record.latitude, record.longitude, record.timestamp)}
-                      className="h-12 w-12 rounded-lg bg-gray-100 flex items-center justify-center hover:bg-gray-200 overflow-hidden"
-                    >
-                      <Camera className="h-5 w-5 text-gray-400" />
-                    </button>
+                    <div className="h-12 w-12 rounded-lg bg-gray-100 flex items-center justify-center">
+                      <MapPin className="h-5 w-5 text-gray-400" />
+                    </div>
                     <div>
                       <div className="font-medium">{getEmployeeName(record.employeeId)}</div>
                       <div className="flex items-center gap-2 text-sm">
@@ -658,8 +538,10 @@ export default function Attendance() {
                         <span className="text-gray-500">at {formatTime(record.timestamp)}</span>
                       </div>
                       <div className="text-xs text-gray-400">{formatDate(record.timestamp)}</div>
-                      {!record.dolphinDetected && (
-                        <div className="text-xs text-orange-600 mt-1">Location not within Dolphin building area</div>
+                      {record.latitude && record.longitude && (
+                        <div className="text-xs text-orange-600 mt-1">
+                          {Math.round(calculateDistance(record.latitude, record.longitude, DOLPHIN_LAT, DOLPHIN_LNG))}m from Dolphin building
+                        </div>
                       )}
                     </div>
                   </div>
@@ -697,107 +579,139 @@ export default function Attendance() {
               : `${employees.find(e => e.id === selectedEmployeeId)?.name || 'Employee'} - ${getCurrentMonthName()}`
             : `My Attendance - ${getCurrentMonthName()}`}
         </h2>
-        
         {Object.keys(groupedRecords).length === 0 ? (
-          <p className="text-gray-500 text-center py-8">No attendance records this month</p>
+          <p className="text-gray-500 text-center py-4">No attendance records this month</p>
         ) : (
-          <div className="space-y-6">
-            {Object.entries(groupedRecords).map(([date, dateRecords]) => (
-              <div key={date} className="border rounded-lg overflow-hidden">
-                <div className="bg-gray-50 px-4 py-2 font-medium text-gray-700">
-                  {date}
-                </div>
-                <div className="divide-y">
-                  {dateRecords.map((record) => (
-                    <div key={record.id} className="px-4 py-3 flex items-center justify-between">
-                      <div className="flex items-center gap-4">
-                        <button
-                          onClick={() => handleViewPhoto(record.photoUrl, record.latitude, record.longitude, record.timestamp)}
-                          className="h-12 w-12 rounded-lg bg-gray-100 flex items-center justify-center hover:bg-gray-200 overflow-hidden"
-                        >
-                          <Camera className="h-5 w-5 text-gray-400" />
-                        </button>
-                        <div>
-                          <div className="flex items-center gap-2">
+          <div className="space-y-4">
+            {Object.entries(groupedRecords)
+              .sort(([a], [b]) => new Date(b.split('-').reverse().join('-')).getTime() - new Date(a.split('-').reverse().join('-')).getTime())
+              .map(([date, dayRecords]) => (
+                <div key={date} className="border rounded-lg overflow-hidden">
+                  <div className="bg-gray-50 px-4 py-2 font-medium text-sm text-gray-700">{date}</div>
+                  <div className="divide-y">
+                    {dayRecords.map((record) => (
+                      <div key={record.id} className="px-4 py-3 flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <div className={`p-2 rounded-full ${record.clockType === 'clock_in' ? 'bg-green-100' : 'bg-red-100'}`}>
                             {record.clockType === 'clock_in' ? (
-                              <span className="flex items-center gap-1 text-green-600 font-medium">
-                                <LogIn className="h-4 w-4" />
-                                Clock In
-                              </span>
+                              <LogIn className="h-4 w-4 text-green-600" />
                             ) : (
-                              <span className="flex items-center gap-1 text-red-600 font-medium">
-                                <LogOut className="h-4 w-4" />
-                                Clock Out
-                              </span>
-                            )}
-                            <span className="text-gray-500">at {formatTime(record.timestamp)}</span>
-                            {record.approvalStatus === 'approved' ? (
-                              <span className="flex items-center gap-1 text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full">
-                                <Check className="h-3 w-3" />
-                                {record.dolphinDetected ? 'Location Verified' : 'Approved'}
-                              </span>
-                            ) : record.approvalStatus === 'pending' ? (
-                              <span className="flex items-center gap-1 text-xs bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded-full">
-                                <AlertCircle className="h-3 w-3" />
-                                Pending Approval
-                              </span>
-                            ) : (
-                              <span className="flex items-center gap-1 text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full">
-                                <XCircle className="h-3 w-3" />
-                                Rejected
-                              </span>
+                              <LogOut className="h-4 w-4 text-red-600" />
                             )}
                           </div>
-                          {isAdmin && (
-                            <div className="text-sm text-gray-500">{getEmployeeName(record.employeeId)}</div>
-                          )}
-                          {record.latitude && record.longitude && (
-                            <div className="text-xs text-gray-400 flex items-center gap-1">
-                              <MapPin className="h-3 w-3" />
-                              {record.latitude.toFixed(6)}, {record.longitude.toFixed(6)}
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-medium">
+                                {record.clockType === 'clock_in' ? 'Clock In' : 'Clock Out'}
+                              </span>
+                              <span className="text-gray-500 text-sm">{formatTime(record.timestamp)}</span>
+                              {record.approvalStatus === 'pending' && (
+                                <span className="px-2 py-0.5 text-xs bg-yellow-100 text-yellow-800 rounded-full">Pending</span>
+                              )}
+                              {record.dolphinDetected && (
+                                <span className="px-2 py-0.5 text-xs bg-blue-100 text-blue-800 rounded-full flex items-center gap-1">
+                                  <MapPin className="h-3 w-3" /> At Office
+                                </span>
+                              )}
                             </div>
-                          )}
-                          {record.notes && (
-                            <div className="text-sm text-gray-600 mt-1">{record.notes}</div>
-                          )}
+                            {record.notes && (
+                              <div className="text-sm text-gray-500">{record.notes}</div>
+                            )}
+                            {isAdmin && (
+                              <div className="text-xs text-gray-400">{getEmployeeName(record.employeeId)}</div>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                      {isAdmin && (
                         <div className="flex items-center gap-2">
                           <button
                             onClick={() => {
                               setEditingRecord(record);
                               setEditNotes(record.notes || "");
                             }}
-                            className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded"
-                            title="Edit notes"
+                            className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded"
                           >
                             <Edit className="h-4 w-4" />
                           </button>
-                          <button
-                            onClick={() => setDeleteConfirmId(record.id)}
-                            className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded"
-                            title="Delete"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
+                          {isAdmin && (
+                            <button
+                              onClick={() => setDeleteConfirmId(record.id)}
+                              className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          )}
                         </div>
-                      )}
-                    </div>
-                  ))}
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
           </div>
         )}
       </div>
 
-      {/* Clock In/Out Form - Moved to bottom */}
+      {/* GPS-Based Attendance Form */}
       <div className="bg-white rounded-lg shadow p-6">
         <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-          {clockType === 'clock_in' ? <LogIn className="h-5 w-5 text-green-600" /> : <LogOut className="h-5 w-5 text-red-600" />}
-          Record Attendance
+          <Navigation className="h-5 w-5 text-blue-600" />
+          Mark Attendance
         </h2>
+        
+        {/* Location Status */}
+        <div className={`mb-4 p-4 rounded-lg ${
+          isCapturingLocation ? 'bg-blue-50 border border-blue-200' :
+          locationError ? 'bg-red-50 border border-red-200' :
+          isAtDolphin ? 'bg-green-50 border border-green-200' :
+          'bg-yellow-50 border border-yellow-200'
+        }`}>
+          <div className="flex items-center gap-3">
+            <MapPin className={`h-6 w-6 ${
+              isCapturingLocation ? 'text-blue-500 animate-pulse' :
+              locationError ? 'text-red-500' :
+              isAtDolphin ? 'text-green-500' :
+              'text-yellow-500'
+            }`} />
+            <div className="flex-1">
+              {isCapturingLocation ? (
+                <div className="text-blue-700">
+                  <span className="font-medium">Getting your location...</span>
+                  <p className="text-sm">Please wait while we verify your position</p>
+                </div>
+              ) : locationError ? (
+                <div className="text-red-700">
+                  <span className="font-medium">Location Error</span>
+                  <p className="text-sm">{locationError}</p>
+                  <button 
+                    onClick={fetchLocation}
+                    className="text-sm underline mt-1"
+                  >
+                    Try again
+                  </button>
+                </div>
+              ) : isAtDolphin ? (
+                <div className="text-green-700">
+                  <span className="font-medium">At Dolphin Building ✓</span>
+                  <p className="text-sm">You are {distanceFromDolphin}m away - attendance will be auto-approved</p>
+                </div>
+              ) : (
+                <div className="text-yellow-700">
+                  <span className="font-medium">Off-site Location</span>
+                  <p className="text-sm">You are {distanceFromDolphin}m from Dolphin building - requires admin approval</p>
+                </div>
+              )}
+            </div>
+            {!isCapturingLocation && (
+              <button
+                onClick={fetchLocation}
+                className="p-2 hover:bg-white/50 rounded-lg"
+                title="Refresh location"
+              >
+                <Navigation className="h-5 w-5" />
+              </button>
+            )}
+          </div>
+        </div>
+
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="flex gap-4">
             <button
@@ -839,54 +753,6 @@ export default function Attendance() {
           )}
 
           <div className="space-y-2">
-            <label className="block text-sm font-medium text-gray-700">
-              Photo (required)
-            </label>
-            <div className="flex items-center gap-3">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/gif,image/webp"
-                capture="environment"
-                onChange={handlePhotoChange}
-                className="hidden"
-              />
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={isUploading}
-                className="flex items-center gap-2 px-3 py-2 border border-gray-300 rounded-md shadow-sm hover:bg-gray-50 disabled:opacity-50"
-              >
-                <Camera className="h-4 w-4" />
-                {isUploading ? "Uploading..." : photoUrl ? "Change Photo" : "Take/Upload Photo"}
-              </button>
-              {photoPreview && (
-                <div className="relative">
-                  <img 
-                    src={photoPreview} 
-                    alt="Preview" 
-                    className="h-12 w-12 object-cover rounded border"
-                  />
-                  {photoUrl && (
-                    <span className="absolute -top-1 -right-1 bg-green-500 text-white text-xs rounded-full px-1">✓</span>
-                  )}
-                </div>
-              )}
-            </div>
-            <div className="flex items-center gap-2 text-xs">
-              {isCapturingLocation && (
-                <span className="text-gray-500 animate-pulse">📍 Getting location...</span>
-              )}
-              {!isCapturingLocation && latitude && longitude && (
-                <span className="text-green-600">📍 Location captured</span>
-              )}
-              {!isCapturingLocation && locationError && (
-                <span className="text-gray-400">📍 No location</span>
-              )}
-            </div>
-          </div>
-
-          <div className="space-y-2">
             <label htmlFor="notes" className="block text-sm font-medium text-gray-700">
               Notes (optional)
             </label>
@@ -902,8 +768,8 @@ export default function Attendance() {
 
           <button
             type="submit"
-            disabled={!photoUrl || createRecordMutation.isPending || isUploading || (isAdmin && selectedEmployeeId === "all")}
-            className={`w-full py-3 px-4 rounded-lg font-medium flex items-center justify-center gap-2 ${
+            disabled={!latitude || !longitude || createRecordMutation.isPending || isCapturingLocation || (isAdmin && selectedEmployeeId === "all")}
+            className={`w-full py-4 px-4 rounded-lg font-medium flex items-center justify-center gap-2 text-lg ${
               clockType === 'clock_in'
                 ? 'bg-green-600 hover:bg-green-700 text-white disabled:bg-green-300'
                 : 'bg-red-600 hover:bg-red-700 text-white disabled:bg-red-300'
@@ -917,44 +783,12 @@ export default function Attendance() {
             ) : (
               <>
                 {clockType === 'clock_in' ? <LogIn className="h-5 w-5" /> : <LogOut className="h-5 w-5" />}
-                Record {clockType === 'clock_in' ? 'Clock In' : 'Clock Out'}
+                {clockType === 'clock_in' ? 'Clock In' : 'Clock Out'}
               </>
             )}
           </button>
         </form>
       </div>
-
-      {/* Photo Viewer Modal */}
-      {viewingPhoto && (
-        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4" onClick={handleClosePhoto}>
-          <div className="bg-white rounded-lg max-w-2xl max-h-[90vh] overflow-hidden" onClick={e => e.stopPropagation()}>
-            <div className="p-4 border-b flex justify-between items-center">
-              <div>
-                <h3 className="font-semibold">Attendance Photo</h3>
-                <p className="text-sm text-gray-500">{formatDateTime(viewingPhoto.timestamp)}</p>
-                {viewingPhoto.latitude && viewingPhoto.longitude && (
-                  <p className="text-xs text-gray-400 flex items-center gap-1 mt-1">
-                    <MapPin className="h-3 w-3" />
-                    {viewingPhoto.latitude.toFixed(6)}, {viewingPhoto.longitude.toFixed(6)}
-                  </p>
-                )}
-              </div>
-              <button onClick={handleClosePhoto} className="p-2 hover:bg-gray-100 rounded">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <div className="p-4">
-              {isConvertingPhoto ? (
-                <div className="flex items-center justify-center h-64">
-                  <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
-                </div>
-              ) : convertedPhotoUrl ? (
-                <img src={convertedPhotoUrl} alt="Attendance photo" className="max-w-full max-h-[60vh] mx-auto" />
-              ) : null}
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Edit Notes Modal */}
       {editingRecord && (
