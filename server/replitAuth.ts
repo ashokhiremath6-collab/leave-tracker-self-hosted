@@ -79,14 +79,37 @@ function updateUserSession(
 
 async function upsertUser(claims: any, tenantSlug?: string) {
   const userEmail = claims["email"];
-  const isSuperAdmin = isSuperAdminEmail(userEmail);
+  const isSuperAdminUser = isSuperAdminEmail(userEmail);
   
-  // Super admins are ALWAYS stored in the default org, regardless of which tenant they access
-  // Regular users are stored in the specific tenant they're accessing
+  // First, check if the user already exists in ANY organization
+  // This is critical for admins who were pre-created when their organization was set up
+  const existingUsersAcrossOrgs = await storage.getUserByEmailAcrossOrgs(userEmail);
+  
+  // Super admins are ALWAYS stored in the default org
+  if (isSuperAdminUser) {
+    const defaultOrg = await storage.getDefaultOrganization();
+    const existingInDefault = existingUsersAcrossOrgs.find(u => u.tenantId === defaultOrg.id);
+    
+    if (existingInDefault) {
+      await storage.updateLastLogin(existingInDefault.id, defaultOrg.id);
+      console.log(`✅ Super admin ${userEmail} logged in to default org`);
+      return existingInDefault;
+    } else {
+      const newUser = await storage.createUser({
+        email: userEmail,
+        name: `${claims["first_name"] || ""} ${claims["last_name"] || ""}`.trim() || userEmail,
+        role: "super_admin",
+        employeeId: null,
+        tenantId: defaultOrg.id,
+      });
+      console.log(`✅ Created new super_admin user: ${userEmail} in default org`);
+      return newUser;
+    }
+  }
+  
+  // Determine target organization from URL slug first
   let targetOrg;
-  if (isSuperAdmin) {
-    targetOrg = await storage.getDefaultOrganization();
-  } else if (tenantSlug) {
+  if (tenantSlug) {
     targetOrg = await storage.getOrganizationBySlug(tenantSlug);
     if (!targetOrg) {
       console.warn(`⚠️ Organization not found for slug: ${tenantSlug}, falling back to default`);
@@ -96,52 +119,56 @@ async function upsertUser(claims: any, tenantSlug?: string) {
     targetOrg = await storage.getDefaultOrganization();
   }
   
-  // Check if user already exists in this organization
-  const existingUser = await storage.getUserByEmail(userEmail, targetOrg.id);
+  // Check if user already exists in the target organization (prefer URL-based org)
+  const existingUserInTarget = existingUsersAcrossOrgs.find(u => u.tenantId === targetOrg.id);
   
-  if (existingUser) {
-    // Update last login time
-    await storage.updateLastLogin(existingUser.id, targetOrg.id);
+  if (existingUserInTarget) {
+    await storage.updateLastLogin(existingUserInTarget.id, targetOrg.id);
     
     // If user doesn't have an employeeId linked, try to find matching employee
-    if (!existingUser.employeeId) {
+    if (!existingUserInTarget.employeeId) {
       const matchingEmployee = await storage.getEmployeeByEmail(userEmail, targetOrg.id);
       if (matchingEmployee) {
-        // Link user to employee
-        await storage.updateUserEmployeeId(existingUser.id, matchingEmployee.id, targetOrg.id);
+        await storage.updateUserEmployeeId(existingUserInTarget.id, matchingEmployee.id, targetOrg.id);
         console.log(`✅ Linked existing user ${userEmail} to employee ${matchingEmployee.id}`);
-        return { ...existingUser, employeeId: matchingEmployee.id };
+        return { ...existingUserInTarget, employeeId: matchingEmployee.id };
       }
     }
     
-    return existingUser;
-  } else {
-    // Check if this user corresponds to an existing employee in this organization
-    const existingEmployee = await storage.getEmployeeByEmail(userEmail, targetOrg.id);
-    
-    let role: "employee" | "admin" | "super_admin" = "employee"; // Default role
-    let employeeId: string | null = null;
-    
-    // Super admin check
-    if (isSuperAdmin) {
-      role = "super_admin";
-    } else if (existingEmployee) {
-      // Link user to existing employee record
-      employeeId = existingEmployee.id;
-      role = "employee";
-    }
-    // All other users get employee role by default
-    
-    const newUser = await storage.createUser({
-      email: userEmail,
-      name: `${claims["first_name"] || ""} ${claims["last_name"] || ""}`.trim() || userEmail,
-      role,
-      employeeId,
-      tenantId: targetOrg.id,
-    });
-    console.log(`✅ Created new ${role} user: ${userEmail} in org: ${targetOrg.name} ${employeeId ? `(linked to employee ${employeeId})` : ''}`);
-    return newUser;
+    console.log(`✅ User ${userEmail} (${existingUserInTarget.role}) logged in to org: ${targetOrg.name}`);
+    return existingUserInTarget;
   }
+  
+  // User doesn't exist in URL-based org, check if they're an admin in another org
+  // This handles the case where an admin was pre-created for a new org but no URL slug was provided
+  const existingAdminUser = existingUsersAcrossOrgs.find(u => u.role === 'admin');
+  if (existingAdminUser && !tenantSlug) {
+    // Only fall back to admin org if no tenant slug was specified in URL
+    await storage.updateLastLogin(existingAdminUser.id, existingAdminUser.tenantId);
+    console.log(`✅ Admin ${userEmail} logged in to org: ${existingAdminUser.organization.name} (${existingAdminUser.organization.slug})`);
+    return existingAdminUser;
+  }
+  
+  // User doesn't exist - create new user in target org
+  const existingEmployee = await storage.getEmployeeByEmail(userEmail, targetOrg.id);
+  
+  let role: "employee" | "admin" = "employee";
+  let employeeId: string | null = null;
+  
+  if (existingEmployee) {
+    employeeId = existingEmployee.id;
+    role = "employee";
+  }
+  
+  const newUser = await storage.createUser({
+    email: userEmail,
+    name: `${claims["first_name"] || ""} ${claims["last_name"] || ""}`.trim() || userEmail,
+    role,
+    employeeId,
+    tenantId: targetOrg.id,
+  });
+  console.log(`✅ Created new ${role} user: ${userEmail} in org: ${targetOrg.name} ${employeeId ? `(linked to employee ${employeeId})` : ''}`);
+  return newUser;
 }
 
 export async function setupAuth(app: Express) {
@@ -188,10 +215,10 @@ export async function setupAuth(app: Express) {
 
   app.get("/api/auth/login", (req, res, next) => {
     // Extract tenant slug from referring URL and redirect to dashboard
-    const referer = req.get('Referer') || req.query.returnUrl || '/';
+    const referer = String(req.get('Referer') || req.query.returnUrl || '/');
     const tenantMatch = referer.match(/\/t\/([^\/]+)/);
     const returnUrl = tenantMatch ? `/t/${tenantMatch[1]}/dashboard` : '/';
-    req.session.returnUrl = returnUrl;
+    (req.session as any).returnUrl = returnUrl;
     
     passport.authenticate(`replitauth:${req.hostname}`, {
       prompt: "login consent",
@@ -201,7 +228,7 @@ export async function setupAuth(app: Express) {
 
   app.get("/api/auth/callback", (req, res, next) => {
     passport.authenticate(`replitauth:${req.hostname}`, {
-      successReturnToOrRedirect: req.session.returnUrl || "/",
+      successReturnToOrRedirect: (req.session as any).returnUrl || "/",
       failureRedirect: "/api/auth/login",
     })(req, res, next);
   });

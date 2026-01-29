@@ -277,7 +277,7 @@ export const insertUserSchema = createInsertSchema(users).omit({
 }).extend({
   email: z.string().email("Invalid email format"),
   name: z.string().min(1, "Name is required"),
-  role: z.enum(["admin", "employee"]).default("employee"),
+  role: z.enum(["admin", "employee", "super_admin"]).default("employee"),
 });
 
 export const insertEmployeeSchema = createInsertSchema(employees).omit({
