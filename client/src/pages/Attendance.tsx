@@ -428,25 +428,15 @@ export default function Attendance() {
       }
     }
     
-    try {
-      const jpegFile = await convertToJpeg(file);
-      
-      const reader = new FileReader();
-      reader.onload = (loadEvent) => {
-        setPhotoPreview(loadEvent.target?.result as string);
-      };
-      reader.readAsDataURL(jpegFile);
-      
-      await uploadFile(jpegFile);
-    } catch (error) {
-      console.error('Error converting image:', error);
-      const reader = new FileReader();
-      reader.onload = (loadEvent) => {
-        setPhotoPreview(loadEvent.target?.result as string);
-      };
-      reader.readAsDataURL(file);
-      await uploadFile(file);
-    }
+    // Show preview immediately
+    const reader = new FileReader();
+    reader.onload = (loadEvent) => {
+      setPhotoPreview(loadEvent.target?.result as string);
+    };
+    reader.readAsDataURL(file);
+    
+    // Upload file directly without any conversion (Android-friendly)
+    await uploadFile(file);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
