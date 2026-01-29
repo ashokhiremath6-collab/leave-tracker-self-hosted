@@ -856,27 +856,21 @@ export default function Attendance() {
               Photo (required)
             </label>
             <div className="flex items-center gap-4 flex-wrap">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/gif,image/webp"
-                capture="environment"
-                onChange={handlePhotoChange}
-                onInput={handlePhotoChange as any}
-                className="hidden"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  addDebug("Button clicked");
-                  fileInputRef.current?.click();
-                }}
-                disabled={isUploading}
-                className="flex items-center gap-2 px-3 py-2 border border-gray-300 rounded-md shadow-sm hover:bg-gray-50 disabled:opacity-50"
-              >
+              <label className="flex items-center gap-2 px-3 py-2 border border-gray-300 rounded-md shadow-sm hover:bg-gray-50 cursor-pointer">
                 <Camera className="h-4 w-4" />
-                {isUploading ? "Uploading..." : photoUrl ? "Change Photo" : "Take Photo"}
-              </button>
+                <span>{isUploading ? "Uploading..." : photoUrl ? "Change Photo" : "Take Photo"}</span>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={(e) => {
+                    addDebug("onChange fired");
+                    handlePhotoChange(e);
+                  }}
+                  className="sr-only"
+                />
+              </label>
               {photoPreview && (
                 <div className="relative">
                   <img 
