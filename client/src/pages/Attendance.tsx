@@ -404,7 +404,10 @@ export default function Attendance() {
 
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file) {
+      alert("No file selected");
+      return;
+    }
     
     setLocationError(null);
     
@@ -419,7 +422,6 @@ export default function Attendance() {
             setIsCapturingLocation(false);
           },
           (error) => {
-            console.log('Could not get location:', error.message);
             setLocationError('Location not available');
             setIsCapturingLocation(false);
           },
@@ -429,14 +431,25 @@ export default function Attendance() {
     }
     
     // Show preview immediately
-    const reader = new FileReader();
-    reader.onload = (loadEvent) => {
-      setPhotoPreview(loadEvent.target?.result as string);
-    };
-    reader.readAsDataURL(file);
+    try {
+      const reader = new FileReader();
+      reader.onload = (loadEvent) => {
+        setPhotoPreview(loadEvent.target?.result as string);
+      };
+      reader.onerror = () => {
+        alert("Failed to read photo file");
+      };
+      reader.readAsDataURL(file);
+    } catch (err) {
+      alert("Error reading photo: " + (err instanceof Error ? err.message : "Unknown error"));
+    }
     
-    // Upload file directly without any conversion (Android-friendly)
-    await uploadFile(file);
+    // Upload file directly
+    try {
+      await uploadFile(file);
+    } catch (err) {
+      alert("Upload failed: " + (err instanceof Error ? err.message : "Unknown error"));
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
