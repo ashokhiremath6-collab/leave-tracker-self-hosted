@@ -843,8 +843,7 @@ export default function Attendance() {
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/jpeg,image/png,image/gif,image/webp"
-                capture="environment"
+                accept="image/*"
                 onChange={handlePhotoChange}
                 className="hidden"
               />
