@@ -220,8 +220,10 @@ export async function setupAuth(app: Express) {
 
 export const isAuthenticated: RequestHandler = async (req, res, next) => {
   const user = req.user as any;
+  const requestPath = req.path;
 
   if (!req.isAuthenticated() || !user?.expires_at) {
+    console.log(`[Auth] 401 on ${requestPath}: Not authenticated or no expires_at`);
     return res.status(401).json({ message: "Unauthorized" });
   }
 
@@ -230,8 +232,10 @@ export const isAuthenticated: RequestHandler = async (req, res, next) => {
     return next();
   }
 
+  console.log(`[Auth] Token expired for ${user.claims?.email} on ${requestPath}, attempting refresh...`);
   const refreshToken = user.refresh_token;
   if (!refreshToken) {
+    console.log(`[Auth] 401 on ${requestPath}: No refresh token available`);
     res.status(401).json({ message: "Unauthorized" });
     return;
   }
@@ -240,8 +244,10 @@ export const isAuthenticated: RequestHandler = async (req, res, next) => {
     const config = await getOidcConfig();
     const tokenResponse = await client.refreshTokenGrant(config, refreshToken);
     updateUserSession(user, tokenResponse);
+    console.log(`[Auth] Token refresh successful for ${user.claims?.email}`);
     return next();
   } catch (error) {
+    console.log(`[Auth] 401 on ${requestPath}: Token refresh failed -`, error);
     res.status(401).json({ message: "Unauthorized" });
     return;
   }

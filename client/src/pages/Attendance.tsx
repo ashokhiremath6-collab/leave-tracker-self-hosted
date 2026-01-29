@@ -363,9 +363,11 @@ export default function Attendance() {
   };
 
   const convertToJpeg = (file: File): Promise<File> => {
+    console.log('[convertToJpeg] Starting conversion for:', file.name, file.type, file.size);
     return new Promise((resolve, reject) => {
       const img = new window.Image();
       img.onload = () => {
+        console.log('[convertToJpeg] Image loaded, dimensions:', img.width, 'x', img.height);
         const canvas = document.createElement('canvas');
         const maxSize = 1920;
         let width = img.width;
@@ -385,13 +387,16 @@ export default function Attendance() {
         canvas.height = height;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
+          console.error('[convertToJpeg] Failed to get canvas context');
           reject(new Error('Failed to get canvas context'));
           return;
         }
         ctx.drawImage(img, 0, 0, width, height);
+        console.log('[convertToJpeg] Drew to canvas, converting to blob...');
         
         canvas.toBlob((blob) => {
           if (!blob) {
+            console.error('[convertToJpeg] Failed to convert to blob');
             reject(new Error('Failed to convert image'));
             return;
           }
@@ -399,17 +404,28 @@ export default function Attendance() {
             type: 'image/jpeg',
             lastModified: file.lastModified,
           });
+          console.log('[convertToJpeg] Conversion complete:', jpegFile.name, jpegFile.size);
           resolve(jpegFile);
         }, 'image/jpeg', 0.85);
       };
-      img.onerror = () => reject(new Error('Failed to load image'));
-      img.src = URL.createObjectURL(file);
+      img.onerror = (e) => {
+        console.error('[convertToJpeg] Image load error:', e);
+        reject(new Error('Failed to load image'));
+      };
+      const objectUrl = URL.createObjectURL(file);
+      console.log('[convertToJpeg] Created object URL:', objectUrl);
+      img.src = objectUrl;
     });
   };
 
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    console.log('[handlePhotoChange] File input change event');
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file) {
+      console.log('[handlePhotoChange] No file selected');
+      return;
+    }
+    console.log('[handlePhotoChange] File selected:', file.name, file.type, file.size);
     
     setLocationError(null);
     
@@ -433,24 +449,31 @@ export default function Attendance() {
         );
       }
     } else {
-      // Location already pre-fetched, no need to wait
       console.log('Using pre-fetched location:', latitude, longitude);
     }
     
     try {
+      console.log('[handlePhotoChange] Starting JPEG conversion...');
       const jpegFile = await convertToJpeg(file);
+      console.log('[handlePhotoChange] JPEG conversion complete');
       
       const reader = new FileReader();
       reader.onload = (loadEvent) => {
+        console.log('[handlePhotoChange] Preview loaded');
         setPhotoPreview(loadEvent.target?.result as string);
       };
       reader.readAsDataURL(jpegFile);
       
-      console.log('Uploading file:', jpegFile.name, jpegFile.size);
-      await uploadFile(jpegFile);
-      console.log('Upload completed, photoUrl should be set');
+      console.log('[handlePhotoChange] Uploading file:', jpegFile.name, jpegFile.size);
+      const result = await uploadFile(jpegFile);
+      console.log('[handlePhotoChange] Upload result:', result);
+      if (result) {
+        console.log('[handlePhotoChange] Upload successful, photoUrl:', result.objectPath);
+      } else {
+        console.log('[handlePhotoChange] Upload returned null - check for errors');
+      }
     } catch (error) {
-      console.error('Error converting/uploading image:', error);
+      console.error('[handlePhotoChange] Error converting/uploading:', error);
       alert('Error uploading photo: ' + (error instanceof Error ? error.message : 'Unknown error'));
       const reader = new FileReader();
       reader.onload = (loadEvent) => {
@@ -458,9 +481,10 @@ export default function Attendance() {
       };
       reader.readAsDataURL(file);
       try {
+        console.log('[handlePhotoChange] Trying fallback upload with original file...');
         await uploadFile(file);
       } catch (uploadError) {
-        console.error('Fallback upload also failed:', uploadError);
+        console.error('[handlePhotoChange] Fallback upload also failed:', uploadError);
         alert('Failed to upload photo. Please try again.');
       }
     }
