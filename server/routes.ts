@@ -1234,6 +1234,26 @@ router.post('/api/attendance', isAuthenticated, async (req, res) => {
       employeeId,
     });
     
+    // Check if employee already has this clock type for today
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    
+    const existingRecords = await storage.getAttendanceRecordsByEmployee(employeeId, req.tenantId);
+    const todayRecords = existingRecords.filter(record => {
+      const recordDate = new Date(record.timestamp);
+      return recordDate >= today && recordDate < tomorrow;
+    });
+    
+    const alreadyHasClockType = todayRecords.some(record => record.clockType === validatedData.clockType);
+    if (alreadyHasClockType) {
+      const clockTypeLabel = validatedData.clockType === 'clock_in' ? 'clocked in' : 'clocked out';
+      return res.status(400).json({ 
+        error: `You have already ${clockTypeLabel} today. Only one clock in and one clock out per day is allowed.` 
+      });
+    }
+    
     // Verify location against Dolphin building coordinates
     const locationResult = verifyLocation(validatedData.latitude || null, validatedData.longitude || null);
     const locationValid = locationResult.isValid;
