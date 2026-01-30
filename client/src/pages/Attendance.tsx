@@ -27,6 +27,7 @@ interface Employee {
   id: string;
   name: string;
   email: string;
+  weeklyOffEntitled?: boolean;
 }
 
 // Dolphin building coordinates
@@ -165,8 +166,26 @@ export default function Attendance() {
     enabled: isAdmin,
   });
 
+  // Get current employee info for non-admin users to check weeklyOffEntitled
+  const { data: currentEmployee } = useQuery<Employee>({
+    queryKey: ['/api/employees/me'],
+    enabled: !isAdmin,
+  });
+
   const records = isAdmin ? allRecords : myRecords;
   const isLoading = isAdmin ? allRecordsLoading : myRecordsLoading;
+
+  // Determine if current employee is entitled to weekly off
+  const isWeeklyOffEntitled = useMemo(() => {
+    if (isAdmin) {
+      // For admins, check the selected employee
+      if (selectedEmployeeId === "all") return false;
+      const selectedEmployee = employees.find(e => e.id === selectedEmployeeId);
+      return selectedEmployee?.weeklyOffEntitled ?? false;
+    }
+    // For regular employees, check their own record
+    return currentEmployee?.weeklyOffEntitled ?? false;
+  }, [isAdmin, selectedEmployeeId, employees, currentEmployee]);
 
   // Filter by selected employee (admin only)
   const employeeFilteredRecords = useMemo(() => {
@@ -928,28 +947,30 @@ export default function Attendance() {
           </button>
         </form>
 
-        {/* Weekly Off Button - separate from clock in/out */}
-        <div className="mt-4 pt-4 border-t border-gray-200">
-          <p className="text-sm text-gray-600 mb-3">Taking a weekly day off? Mark it here (no location needed):</p>
-          <button
-            type="button"
-            onClick={handleWeeklyOff}
-            disabled={createRecordMutation.isPending || (isAdmin && selectedEmployeeId === "all")}
-            className="w-full py-3 px-4 rounded-lg font-medium flex items-center justify-center gap-2 bg-purple-600 hover:bg-purple-700 text-white disabled:bg-purple-300"
-          >
-            {createRecordMutation.isPending ? (
-              <>
-                <Loader2 className="h-5 w-5 animate-spin" />
-                Recording...
-              </>
-            ) : (
-              <>
-                <Calendar className="h-5 w-5" />
-                Mark Weekly Off
-              </>
-            )}
-          </button>
-        </div>
+        {/* Weekly Off Button - only for entitled employees */}
+        {isWeeklyOffEntitled && (
+          <div className="mt-4 pt-4 border-t border-gray-200">
+            <p className="text-sm text-gray-600 mb-3">Taking a weekly day off? Mark it here (no location needed):</p>
+            <button
+              type="button"
+              onClick={handleWeeklyOff}
+              disabled={createRecordMutation.isPending || (isAdmin && selectedEmployeeId === "all")}
+              className="w-full py-3 px-4 rounded-lg font-medium flex items-center justify-center gap-2 bg-purple-600 hover:bg-purple-700 text-white disabled:bg-purple-300"
+            >
+              {createRecordMutation.isPending ? (
+                <>
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                  Recording...
+                </>
+              ) : (
+                <>
+                  <Calendar className="h-5 w-5" />
+                  Mark Weekly Off
+                </>
+              )}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Edit Notes Modal */}

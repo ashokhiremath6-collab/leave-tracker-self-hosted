@@ -200,6 +200,32 @@ router.get('/api/employees', async (req, res) => {
   }
 });
 
+// Get current user's employee record
+router.get('/api/employees/me', async (req, res) => {
+  try {
+    const dbUser = req.dbUser as any;
+    const reqEmployee = (req as any).employee;
+    
+    // Try to get employee from user's employeeId or from email match
+    let employee = null;
+    if (dbUser?.employeeId) {
+      employee = await storage.getEmployee(dbUser.employeeId, req.tenantId);
+    }
+    if (!employee && reqEmployee) {
+      employee = reqEmployee;
+    }
+    
+    if (!employee) {
+      return res.status(404).json({ error: 'Employee record not found for current user' });
+    }
+    
+    res.json(employee);
+  } catch (error) {
+    console.error('Failed to get current employee:', error);
+    res.status(500).json({ error: 'Failed to get employee record' });
+  }
+});
+
 router.get('/api/employees/:id', async (req, res) => {
   try {
     const employee = await storage.getEmployee(req.params.id, req.tenantId);
@@ -1280,6 +1306,13 @@ router.post('/api/attendance', isAuthenticated, async (req, res) => {
     let locationValid = false;
     
     if (validatedData.clockType === 'weekly_off') {
+      // Check if employee is entitled to weekly off (tenant-scoped)
+      const employee = await storage.getEmployee(employeeId, req.tenantId);
+      if (!employee?.weeklyOffEntitled) {
+        return res.status(403).json({ 
+          error: 'You are not entitled to mark weekly offs. Please contact your admin.' 
+        });
+      }
       approvalStatus = 'approved';
       locationValid = true;
       console.log(`[POST /api/attendance] Weekly off marked for employee ${employeeId}`);

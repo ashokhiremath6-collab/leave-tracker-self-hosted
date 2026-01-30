@@ -14,6 +14,7 @@ export default function AddEmployee() {
     overtimeRate: "",
     joinDate: "",
     isDogwalker: false,
+    weeklyOffEntitled: false,
   });
 
   const queryClient = useQueryClient();
@@ -31,7 +32,7 @@ export default function AddEmployee() {
       queryClient.invalidateQueries({ queryKey: ["/api/employees"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
       // Reset form
-      setFormData({ name: "", email: "", grossMonthlySalary: "", overtimeRate: "", joinDate: "", isDogwalker: false });
+      setFormData({ name: "", email: "", grossMonthlySalary: "", overtimeRate: "", joinDate: "", isDogwalker: false, weeklyOffEntitled: false });
       // Navigate back to employees list
       setLocation(tenantPath("/employees"));
     },
@@ -159,6 +160,20 @@ export default function AddEmployee() {
               />
               <label htmlFor="isDogwalker" className="ml-2 block text-sm text-gray-700">
                 This employee is a dogwalker (only sees Dog Walking page)
+              </label>
+            </div>
+
+            <div className="flex items-center">
+              <input
+                type="checkbox"
+                id="weeklyOffEntitled"
+                name="weeklyOffEntitled"
+                checked={formData.weeklyOffEntitled}
+                onChange={(e) => setFormData({ ...formData, weeklyOffEntitled: e.target.checked })}
+                className="h-4 w-4 text-purple-600 border-gray-300 rounded focus:ring-purple-500"
+              />
+              <label htmlFor="weeklyOffEntitled" className="ml-2 block text-sm text-gray-700">
+                Entitled to weekly off (can mark weekly offs from home)
               </label>
             </div>
           </div>

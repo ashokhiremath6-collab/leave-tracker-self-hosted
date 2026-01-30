@@ -16,7 +16,8 @@ export default function EditEmployee() {
     grossMonthlySalary: "",
     overtimeRate: "",
     joinDate: "",
-    isDogwalker: false
+    isDogwalker: false,
+    weeklyOffEntitled: false
   });
 
   // Fetch existing employee data
@@ -34,7 +35,8 @@ export default function EditEmployee() {
         grossMonthlySalary: employee.grossMonthlySalary?.toString() || "",
         overtimeRate: employee.overtimeRate?.toString() || "",
         joinDate: employee.joinDate || "",
-        isDogwalker: employee.isDogwalker || false
+        isDogwalker: employee.isDogwalker || false,
+        weeklyOffEntitled: employee.weeklyOffEntitled || false
       });
     }
   }, [employee]);
@@ -213,6 +215,20 @@ export default function EditEmployee() {
               />
               <label htmlFor="isDogwalker" className="ml-2 block text-sm text-gray-700">
                 This employee is a dogwalker (only sees Dog Walking page)
+              </label>
+            </div>
+
+            <div className="flex items-center">
+              <input
+                type="checkbox"
+                id="weeklyOffEntitled"
+                name="weeklyOffEntitled"
+                checked={formData.weeklyOffEntitled}
+                onChange={(e) => setFormData({ ...formData, weeklyOffEntitled: e.target.checked })}
+                className="h-4 w-4 text-purple-600 border-gray-300 rounded focus:ring-purple-500"
+              />
+              <label htmlFor="weeklyOffEntitled" className="ml-2 block text-sm text-gray-700">
+                Entitled to weekly off (can mark weekly offs from home)
               </label>
             </div>
           </div>
