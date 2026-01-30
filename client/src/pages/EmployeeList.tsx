@@ -295,7 +295,7 @@ export default function EmployeeList() {
                         disabled={toggleWeeklyOff.isPending}
                         className={`p-2 rounded-full transition-colors ${
                           employee.weeklyOffEntitled
-                            ? 'bg-purple-100 text-purple-700 hover:bg-purple-200'
+                            ? 'bg-green-100 text-green-700 hover:bg-green-200'
                             : 'bg-gray-100 text-gray-400 hover:bg-gray-200'
                         }`}
                         title={employee.weeklyOffEntitled ? 'Click to disable weekly off' : 'Click to enable weekly off'}
