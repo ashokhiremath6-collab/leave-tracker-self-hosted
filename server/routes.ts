@@ -1165,10 +1165,12 @@ router.get('/api/attendance', isAdmin, async (req, res) => {
 
 router.get('/api/attendance/my', isAuthenticated, async (req, res) => {
   try {
-    if (!req.user?.employeeId) {
+    // Check for employee ID from user record or email-based matching
+    const employeeId = req.user?.employeeId || req.employee?.id;
+    if (!employeeId) {
       return res.status(400).json({ error: 'No employee record linked to this user' });
     }
-    const records = await storage.getAttendanceRecordsByEmployee(req.user.employeeId, req.tenantId);
+    const records = await storage.getAttendanceRecordsByEmployee(employeeId, req.tenantId);
     res.json(records);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch my attendance records' });
@@ -1197,6 +1199,9 @@ router.post('/api/attendance', isAuthenticated, async (req, res) => {
     } else if (user?.employeeId) {
       // Regular user recording their own attendance
       employeeId = user.employeeId;
+    } else if (req.employee?.id) {
+      // Use email-based employee matching from middleware
+      employeeId = req.employee.id;
     } else if (user?.email) {
       // Try to auto-link user to employee by email
       console.log(`Attempting to auto-link user ${user.email} to employee...`);
