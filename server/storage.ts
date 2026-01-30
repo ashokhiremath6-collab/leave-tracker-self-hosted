@@ -151,6 +151,7 @@ export interface IStorage {
   createAttendanceRecord(record: InsertAttendanceRecord & { tenantId: string }): Promise<AttendanceRecord>;
   updateAttendanceRecord(id: string, tenantId: string, updates: Partial<AttendanceRecord>): Promise<AttendanceRecord | undefined>;
   deleteAttendanceRecord(id: string, tenantId: string): Promise<boolean>;
+  deleteAttendanceRecordsByMonth(year: number, month: number, tenantId: string): Promise<number>;
 }
 
 // In-memory storage implementation for development
@@ -747,6 +748,10 @@ export class MemStorage implements IStorage {
 
   async deleteAttendanceRecord(id: string, tenantId: string): Promise<boolean> {
     return false;
+  }
+
+  async deleteAttendanceRecordsByMonth(year: number, month: number, tenantId: string): Promise<number> {
+    return 0;
   }
 }
 
@@ -1690,6 +1695,20 @@ export class DatabaseStorage implements IStorage {
     const result = await db.delete(attendanceRecords)
       .where(and(eq(attendanceRecords.id, id), eq(attendanceRecords.tenantId, tenantId)));
     return (result.rowCount ?? 0) > 0;
+  }
+
+  async deleteAttendanceRecordsByMonth(year: number, month: number, tenantId: string): Promise<number> {
+    // Calculate start and end of the month
+    const startOfMonth = new Date(year, month - 1, 1, 0, 0, 0, 0);
+    const endOfMonth = new Date(year, month, 0, 23, 59, 59, 999);
+    
+    const result = await db.delete(attendanceRecords)
+      .where(and(
+        eq(attendanceRecords.tenantId, tenantId),
+        sql`${attendanceRecords.timestamp} >= ${startOfMonth}`,
+        sql`${attendanceRecords.timestamp} <= ${endOfMonth}`
+      ));
+    return result.rowCount ?? 0;
   }
 
   async getPendingAttendanceRecords(tenantId: string): Promise<AttendanceRecord[]> {

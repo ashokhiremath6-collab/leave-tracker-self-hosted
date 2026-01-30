@@ -400,7 +400,7 @@ export const insertAttendanceRecordSchema = createInsertSchema(attendanceRecords
   createdAt: true,
   timestamp: true, // Will be set by server
 }).extend({
-  clockType: z.enum(["clock_in", "clock_out"]),
+  clockType: z.enum(["clock_in", "clock_out", "weekly_off"]),
   photoUrl: z.string().optional().default(""), // Optional - GPS-based attendance doesn't require photo
   latitude: z.number().optional(),
   longitude: z.number().optional(),

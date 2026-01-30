@@ -10,7 +10,7 @@ interface AttendanceRecord {
   id: string;
   tenantId: string;
   employeeId: string;
-  clockType: 'clock_in' | 'clock_out';
+  clockType: 'clock_in' | 'clock_out' | 'weekly_off';
   photoUrl: string;
   latitude: number | null;
   longitude: number | null;
@@ -92,9 +92,13 @@ export default function Attendance() {
   const { user } = useAuth();
   const { tenantPath } = useTenant();
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
+  const isSuperAdmin = user?.role === 'super_admin';
   
   const [clockType, setClockType] = useState<'clock_in' | 'clock_out'>('clock_in');
   const [notes, setNotes] = useState("");
+  const [showClearMonthDialog, setShowClearMonthDialog] = useState(false);
+  const [clearYear, setClearYear] = useState(new Date().getFullYear());
+  const [clearMonth, setClearMonth] = useState(new Date().getMonth() + 1);
   const [latitude, setLatitude] = useState<number | null>(null);
   const [longitude, setLongitude] = useState<number | null>(null);
   const [isCapturingLocation, setIsCapturingLocation] = useState(false);
@@ -226,6 +230,7 @@ export default function Attendance() {
   const monthlySummary = useMemo(() => {
     const clockIns = currentMonthRecords.filter(r => r.clockType === 'clock_in').length;
     const clockOuts = currentMonthRecords.filter(r => r.clockType === 'clock_out').length;
+    const weeklyOffs = currentMonthRecords.filter(r => r.clockType === 'weekly_off').length;
     
     const uniqueDays = new Set(
       currentMonthRecords.map(r => formatDate(r.timestamp))
@@ -240,6 +245,7 @@ export default function Attendance() {
     return { 
       clockIns, 
       clockOuts, 
+      weeklyOffs,
       daysPresent: uniqueDays,
       totalDays,
       workingDays,
@@ -248,6 +254,18 @@ export default function Attendance() {
       absentDays: daysAbsent,
     };
   }, [currentMonthRecords, monthlyCalendar]);
+
+  // Handle weekly off submission (no GPS required)
+  const handleWeeklyOff = () => {
+    if (createRecordMutation.isPending) return;
+    
+    createRecordMutation.mutate({
+      clockType: 'weekly_off',
+      photoUrl: "",
+      notes: notes || "Weekly Off",
+      employeeId: isAdmin ? selectedEmployeeId : undefined,
+    });
+  };
 
   const createRecordMutation = useMutation({
     mutationFn: async (data: { clockType: string; photoUrl: string; latitude?: number; longitude?: number; notes?: string; employeeId?: string }) => {
@@ -300,6 +318,21 @@ export default function Attendance() {
       queryClient.invalidateQueries({ queryKey: ['/api/attendance'] });
       queryClient.invalidateQueries({ queryKey: ['/api/attendance/my'] });
       setDeleteConfirmId(null);
+    },
+  });
+
+  const clearMonthMutation = useMutation({
+    mutationFn: async ({ year, month }: { year: number; month: number }) => {
+      return apiRequest(`/api/attendance/clear-month/${year}/${month}`, { method: 'DELETE' });
+    },
+    onSuccess: async (data: any) => {
+      await queryClient.refetchQueries({ queryKey: ['/api/attendance'] });
+      await queryClient.refetchQueries({ queryKey: ['/api/attendance/my'] });
+      setShowClearMonthDialog(false);
+      alert(`Successfully deleted ${data.deletedCount} attendance records for ${clearMonth}/${clearYear}`);
+    },
+    onError: (error: Error) => {
+      alert(`Failed to clear attendance: ${error.message}`);
     },
   });
 
@@ -508,6 +541,10 @@ export default function Attendance() {
               <div className="text-3xl font-bold">{monthlySummary.clockOuts}</div>
               <div className="text-sm opacity-90">Clock Outs</div>
             </div>
+            <div className="bg-white/20 rounded-lg p-4 text-center">
+              <div className="text-3xl font-bold">{monthlySummary.weeklyOffs}</div>
+              <div className="text-sm opacity-90">Weekly Offs</div>
+            </div>
           </div>
           <p className="text-xs mt-4 opacity-75">Select an employee to see detailed breakdown</p>
         </div>
@@ -535,8 +572,10 @@ export default function Attendance() {
                       <div className="flex items-center gap-2 text-sm">
                         {record.clockType === 'clock_in' ? (
                           <span className="text-green-600">Clock In</span>
-                        ) : (
+                        ) : record.clockType === 'clock_out' ? (
                           <span className="text-red-600">Clock Out</span>
+                        ) : (
+                          <span className="text-purple-600">Weekly Off</span>
                         )}
                         <span className="text-gray-500">at {formatTime(record.timestamp)}</span>
                       </div>
@@ -573,6 +612,97 @@ export default function Attendance() {
         </div>
       )}
 
+      {/* Clear Attendance Data (Super Admin only) */}
+      {isSuperAdmin && (
+        <div className="bg-red-50 border border-red-200 rounded-lg shadow p-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-lg font-semibold text-red-800">Clear Attendance Data</h2>
+              <p className="text-sm text-red-600">Delete all attendance records for a specific month (experimental data cleanup)</p>
+            </div>
+            <button
+              onClick={() => setShowClearMonthDialog(true)}
+              className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 flex items-center gap-2"
+            >
+              <Trash2 className="h-4 w-4" />
+              Clear Month
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Clear Month Confirmation Dialog */}
+      {showClearMonthDialog && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setShowClearMonthDialog(false)}>
+          <div className="bg-white rounded-lg p-6 max-w-md w-full" onClick={e => e.stopPropagation()}>
+            <h3 className="text-lg font-semibold mb-4 text-red-800">Clear Attendance Data</h3>
+            <p className="text-sm text-gray-600 mb-4">This will permanently delete all attendance records for the selected month. This action cannot be undone.</p>
+            
+            <div className="flex gap-4 mb-6">
+              <div className="flex-1">
+                <label className="block text-sm font-medium text-gray-700 mb-1">Month</label>
+                <select
+                  value={clearMonth}
+                  onChange={(e) => setClearMonth(parseInt(e.target.value))}
+                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500"
+                >
+                  <option value={1}>January</option>
+                  <option value={2}>February</option>
+                  <option value={3}>March</option>
+                  <option value={4}>April</option>
+                  <option value={5}>May</option>
+                  <option value={6}>June</option>
+                  <option value={7}>July</option>
+                  <option value={8}>August</option>
+                  <option value={9}>September</option>
+                  <option value={10}>October</option>
+                  <option value={11}>November</option>
+                  <option value={12}>December</option>
+                </select>
+              </div>
+              <div className="flex-1">
+                <label className="block text-sm font-medium text-gray-700 mb-1">Year</label>
+                <select
+                  value={clearYear}
+                  onChange={(e) => setClearYear(parseInt(e.target.value))}
+                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500"
+                >
+                  <option value={2025}>2025</option>
+                  <option value={2026}>2026</option>
+                  <option value={2027}>2027</option>
+                </select>
+              </div>
+            </div>
+            
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => setShowClearMonthDialog(false)}
+                className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => clearMonthMutation.mutate({ year: clearYear, month: clearMonth })}
+                disabled={clearMonthMutation.isPending}
+                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 flex items-center gap-2"
+              >
+                {clearMonthMutation.isPending ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Deleting...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="h-4 w-4" />
+                    Delete All Records
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Current Month Attendance Records */}
       <div className="bg-white rounded-lg shadow p-6">
         <h2 className="text-lg font-semibold mb-4">
@@ -595,17 +725,23 @@ export default function Attendance() {
                     {dayRecords.map((record) => (
                       <div key={record.id} className="px-4 py-3 flex items-center justify-between">
                         <div className="flex items-center gap-3">
-                          <div className={`p-2 rounded-full ${record.clockType === 'clock_in' ? 'bg-green-100' : 'bg-red-100'}`}>
+                          <div className={`p-2 rounded-full ${
+                            record.clockType === 'clock_in' ? 'bg-green-100' : 
+                            record.clockType === 'clock_out' ? 'bg-red-100' : 'bg-purple-100'
+                          }`}>
                             {record.clockType === 'clock_in' ? (
                               <LogIn className="h-4 w-4 text-green-600" />
-                            ) : (
+                            ) : record.clockType === 'clock_out' ? (
                               <LogOut className="h-4 w-4 text-red-600" />
+                            ) : (
+                              <Calendar className="h-4 w-4 text-purple-600" />
                             )}
                           </div>
                           <div>
                             <div className="flex items-center gap-2">
                               <span className="font-medium">
-                                {record.clockType === 'clock_in' ? 'Clock In' : 'Clock Out'}
+                                {record.clockType === 'clock_in' ? 'Clock In' : 
+                                 record.clockType === 'clock_out' ? 'Clock Out' : 'Weekly Off'}
                               </span>
                               <span className="text-gray-500 text-sm">{formatTime(record.timestamp)}</span>
                               {record.approvalStatus === 'pending' && (
@@ -791,6 +927,29 @@ export default function Attendance() {
             )}
           </button>
         </form>
+
+        {/* Weekly Off Button - separate from clock in/out */}
+        <div className="mt-4 pt-4 border-t border-gray-200">
+          <p className="text-sm text-gray-600 mb-3">Taking a weekly day off? Mark it here (no location needed):</p>
+          <button
+            type="button"
+            onClick={handleWeeklyOff}
+            disabled={createRecordMutation.isPending || (isAdmin && selectedEmployeeId === "all")}
+            className="w-full py-3 px-4 rounded-lg font-medium flex items-center justify-center gap-2 bg-purple-600 hover:bg-purple-700 text-white disabled:bg-purple-300"
+          >
+            {createRecordMutation.isPending ? (
+              <>
+                <Loader2 className="h-5 w-5 animate-spin" />
+                Recording...
+              </>
+            ) : (
+              <>
+                <Calendar className="h-5 w-5" />
+                Mark Weekly Off
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       {/* Edit Notes Modal */}

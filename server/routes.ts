@@ -1246,20 +1246,50 @@ router.post('/api/attendance', isAuthenticated, async (req, res) => {
       return recordDate >= today && recordDate < tomorrow;
     });
     
-    const alreadyHasClockType = todayRecords.some(record => record.clockType === validatedData.clockType);
-    if (alreadyHasClockType) {
-      const clockTypeLabel = validatedData.clockType === 'clock_in' ? 'clocked in' : 'clocked out';
+    // Check weekly off exclusivity - can't clock in/out if weekly off marked, and vice versa
+    const hasWeeklyOff = todayRecords.some(record => record.clockType === 'weekly_off' && record.approvalStatus === 'approved');
+    const hasClockInOrOut = todayRecords.some(record => (record.clockType === 'clock_in' || record.clockType === 'clock_out') && record.approvalStatus !== 'rejected');
+    
+    if (validatedData.clockType === 'weekly_off' && hasClockInOrOut) {
       return res.status(400).json({ 
-        error: `You have already ${clockTypeLabel} today. Only one clock in and one clock out per day is allowed.` 
+        error: 'Cannot mark weekly off - you have already clocked in/out today.' 
       });
     }
     
-    // Verify location against Dolphin building coordinates
-    const locationResult = verifyLocation(validatedData.latitude || null, validatedData.longitude || null);
-    const locationValid = locationResult.isValid;
-    let approvalStatus = locationValid ? 'approved' : 'pending';
+    if ((validatedData.clockType === 'clock_in' || validatedData.clockType === 'clock_out') && hasWeeklyOff) {
+      return res.status(400).json({ 
+        error: 'Cannot clock in/out - you have marked today as a weekly off.' 
+      });
+    }
     
-    console.log(`Attendance location verification: lat=${validatedData.latitude}, lng=${validatedData.longitude}, distance=${locationResult.distanceMeters}m, valid=${locationValid}`);
+    const alreadyHasClockType = todayRecords.some(record => record.clockType === validatedData.clockType);
+    if (alreadyHasClockType) {
+      const clockTypeLabels: Record<string, string> = {
+        'clock_in': 'clocked in',
+        'clock_out': 'clocked out',
+        'weekly_off': 'marked weekly off'
+      };
+      const clockTypeLabel = clockTypeLabels[validatedData.clockType] || validatedData.clockType;
+      return res.status(400).json({ 
+        error: `You have already ${clockTypeLabel} today. Only one entry per type per day is allowed.` 
+      });
+    }
+    
+    // Weekly off doesn't require GPS - auto approve
+    let approvalStatus = 'pending';
+    let locationValid = false;
+    
+    if (validatedData.clockType === 'weekly_off') {
+      approvalStatus = 'approved';
+      locationValid = true;
+      console.log(`[POST /api/attendance] Weekly off marked for employee ${employeeId}`);
+    } else {
+      // Verify location against Dolphin building coordinates
+      const locationResult = verifyLocation(validatedData.latitude || null, validatedData.longitude || null);
+      locationValid = locationResult.isValid;
+      approvalStatus = locationValid ? 'approved' : 'pending';
+      console.log(`Attendance location verification: lat=${validatedData.latitude}, lng=${validatedData.longitude}, distance=${locationResult.distanceMeters}m, valid=${locationValid}`);
+    }
     
     const record = await storage.createAttendanceRecord({
       ...validatedData,
@@ -1347,6 +1377,29 @@ router.post('/api/attendance/:id/reject', isAdmin, async (req, res) => {
     res.json(record);
   } catch (error) {
     res.status(500).json({ error: 'Failed to reject attendance record' });
+  }
+});
+
+// Delete attendance records by month (super admin only) - for clearing experimental data
+router.delete('/api/attendance/clear-month/:year/:month', isSuperAdmin, async (req, res) => {
+  try {
+    const year = parseInt(req.params.year);
+    const month = parseInt(req.params.month);
+    
+    if (isNaN(year) || isNaN(month) || month < 1 || month > 12) {
+      return res.status(400).json({ error: 'Invalid year or month' });
+    }
+    
+    const deletedCount = await storage.deleteAttendanceRecordsByMonth(year, month, req.tenantId);
+    console.log(`[DELETE /api/attendance/clear-month] Deleted ${deletedCount} records for ${month}/${year}`);
+    
+    // Log the action
+    await logAction(req, 'delete', 'attendance', `${month}/${year}`, `Bulk delete`, `Cleared ${deletedCount} attendance records for ${month}/${year}`);
+    
+    res.json({ success: true, deletedCount, message: `Deleted ${deletedCount} attendance records for ${month}/${year}` });
+  } catch (error) {
+    console.error('Failed to clear attendance records:', error);
+    res.status(500).json({ error: 'Failed to clear attendance records' });
   }
 });
 
