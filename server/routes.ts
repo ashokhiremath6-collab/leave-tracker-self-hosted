@@ -317,6 +317,28 @@ router.patch('/api/employees/:id/toggle-weekly-off', isAdmin, async (req, res) =
   }
 });
 
+router.patch('/api/employees/:id/toggle-attendance-required', isAdmin, async (req, res) => {
+  try {
+    const employee = await storage.getEmployee(req.params.id, req.tenantId);
+    if (!employee) {
+      return res.status(404).json({ error: 'Employee not found' });
+    }
+    
+    const newValue = !employee.attendanceRequired;
+    const updated = await storage.updateEmployee(req.params.id, { 
+      attendanceRequired: newValue 
+    }, req.tenantId);
+    
+    await logAction(req, 'update', 'employee', req.params.id, employee.name, 
+      `${newValue ? 'Enabled' : 'Disabled'} attendance requirement`);
+    
+    res.json(updated);
+  } catch (error) {
+    console.error('Failed to toggle attendance required:', error);
+    res.status(500).json({ error: 'Failed to toggle attendance status' });
+  }
+});
+
 router.delete('/api/employees/:id', isAdmin, async (req, res) => {
   try {
     const employee = await storage.getEmployee(req.params.id, req.tenantId);

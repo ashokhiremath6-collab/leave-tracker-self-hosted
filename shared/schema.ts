@@ -57,6 +57,7 @@ export const employees = pgTable("employees", {
   active: boolean("active").notNull().default(true),
   isDogwalker: boolean("is_dogwalker").notNull().default(false), // If true, user only sees dog walking page
   weeklyOffEntitled: boolean("weekly_off_entitled").notNull().default(false), // If true, employee can mark weekly offs
+  attendanceRequired: boolean("attendance_required").notNull().default(false), // If true, employee must mark attendance
 }, (table) => [
   // Composite unique constraint - email must be unique per tenant
   unique("employees_email_tenant_unique").on(table.email, table.tenantId),

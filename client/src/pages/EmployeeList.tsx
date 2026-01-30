@@ -155,6 +155,21 @@ export default function EmployeeList() {
     },
   });
 
+  const toggleAttendance = useMutation({
+    mutationFn: (id: string) => {
+      return apiRequest(`/api/employees/${id}/toggle-attendance-required`, {
+        method: "PATCH",
+      });
+    },
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/employees"] });
+      alert(`Attendance ${data.attendanceRequired ? 'required' : 'not required'} for employee`);
+    },
+    onError: (error: any) => {
+      alert(error.message || "Failed to update attendance status");
+    },
+  });
+
   const deleteEmployee = useMutation({
     mutationFn: (id: string) => apiRequest(`/api/employees/${id}`, {
       method: "DELETE",
@@ -252,9 +267,14 @@ export default function EmployeeList() {
                   Status
                 </th>
                 {isAdmin && (
-                  <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Weekly Off
-                  </th>
+                  <>
+                    <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Weekly Off
+                    </th>
+                    <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Attendance
+                    </th>
+                  </>
                 )}
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Actions
@@ -286,27 +306,50 @@ export default function EmployeeList() {
                     </span>
                   </td>
                   {isAdmin && (
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleWeeklyOff.mutate(employee.id);
-                        }}
-                        disabled={toggleWeeklyOff.isPending}
-                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 ${
-                          employee.weeklyOffEntitled
-                            ? 'bg-green-500'
-                            : 'bg-gray-300'
-                        }`}
-                        title={employee.weeklyOffEntitled ? 'Click to disable weekly off' : 'Click to enable weekly off'}
-                      >
-                        <span
-                          className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-lg transition-transform duration-200 ease-in-out ${
-                            employee.weeklyOffEntitled ? 'translate-x-6' : 'translate-x-1'
+                    <>
+                      <td className="px-6 py-4 whitespace-nowrap text-center">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleWeeklyOff.mutate(employee.id);
+                          }}
+                          disabled={toggleWeeklyOff.isPending}
+                          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 ${
+                            employee.weeklyOffEntitled
+                              ? 'bg-green-500'
+                              : 'bg-gray-300'
                           }`}
-                        />
-                      </button>
-                    </td>
+                          title={employee.weeklyOffEntitled ? 'Click to disable weekly off' : 'Click to enable weekly off'}
+                        >
+                          <span
+                            className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-lg transition-transform duration-200 ease-in-out ${
+                              employee.weeklyOffEntitled ? 'translate-x-6' : 'translate-x-1'
+                            }`}
+                          />
+                        </button>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-center">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleAttendance.mutate(employee.id);
+                          }}
+                          disabled={toggleAttendance.isPending}
+                          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${
+                            employee.attendanceRequired
+                              ? 'bg-blue-500'
+                              : 'bg-gray-300'
+                          }`}
+                          title={employee.attendanceRequired ? 'Click to disable attendance requirement' : 'Click to enable attendance requirement'}
+                        >
+                          <span
+                            className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-lg transition-transform duration-200 ease-in-out ${
+                              employee.attendanceRequired ? 'translate-x-6' : 'translate-x-1'
+                            }`}
+                          />
+                        </button>
+                      </td>
+                    </>
                   )}
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="flex space-x-2">
