@@ -200,6 +200,17 @@ export default function EmployeeDetail() {
                   {employee.active ? 'Active' : 'Inactive'}
                 </span>
               </div>
+              <div>
+                <label className="text-sm font-medium text-gray-500">Work Location</label>
+                <p className="text-gray-900">
+                  {employee.customLocationName || 'Dolphin Building (Default)'}
+                </p>
+                {employee.customLatitude && employee.customLongitude && (
+                  <p className="text-xs text-gray-500">
+                    {employee.customLatitude}, {employee.customLongitude}
+                  </p>
+                )}
+              </div>
             </div>
           </div>
 

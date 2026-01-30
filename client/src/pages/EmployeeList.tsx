@@ -266,6 +266,9 @@ export default function EmployeeList() {
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Status
                 </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Work Location
+                </th>
                 {isAdmin && (
                   <>
                     <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -304,6 +307,11 @@ export default function EmployeeList() {
                     }`}>
                       {employee.active ? 'Active' : 'Inactive'}
                     </span>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <div className="text-gray-600 text-sm">
+                      {employee.customLocationName || 'Dolphin Building'}
+                    </div>
                   </td>
                   {isAdmin && (
                     <>
