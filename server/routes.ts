@@ -1362,11 +1362,18 @@ router.post('/api/attendance', isAuthenticated, async (req, res) => {
       locationValid = true;
       console.log(`[POST /api/attendance] Weekly off marked for employee ${employeeId}`);
     } else {
-      // Verify location against Dolphin building coordinates
-      const locationResult = verifyLocation(validatedData.latitude || null, validatedData.longitude || null);
+      // Get employee's custom location if set
+      const employee = await storage.getEmployee(employeeId, req.tenantId);
+      const customLocation = employee?.customLocationLat && employee?.customLocationLng
+        ? { latitude: employee.customLocationLat, longitude: employee.customLocationLng, name: employee.customLocationName || undefined }
+        : null;
+      
+      // Verify location against employee's custom location or default Dolphin building
+      const locationResult = verifyLocation(validatedData.latitude || null, validatedData.longitude || null, customLocation);
       locationValid = locationResult.isValid;
       approvalStatus = locationValid ? 'approved' : 'pending';
-      console.log(`Attendance location verification: lat=${validatedData.latitude}, lng=${validatedData.longitude}, distance=${locationResult.distanceMeters}m, valid=${locationValid}`);
+      const locationName = customLocation?.name || 'Dolphin Building';
+      console.log(`Attendance location verification for ${locationName}: lat=${validatedData.latitude}, lng=${validatedData.longitude}, distance=${locationResult.distanceMeters}m, valid=${locationValid}`);
     }
     
     const record = await storage.createAttendanceRecord({

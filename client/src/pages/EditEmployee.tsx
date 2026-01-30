@@ -17,7 +17,10 @@ export default function EditEmployee() {
     overtimeRate: "",
     joinDate: "",
     isDogwalker: false,
-    weeklyOffEntitled: false
+    weeklyOffEntitled: false,
+    customLocationLat: "",
+    customLocationLng: "",
+    customLocationName: ""
   });
 
   // Fetch existing employee data
@@ -36,7 +39,10 @@ export default function EditEmployee() {
         overtimeRate: employee.overtimeRate?.toString() || "",
         joinDate: employee.joinDate || "",
         isDogwalker: employee.isDogwalker || false,
-        weeklyOffEntitled: employee.weeklyOffEntitled || false
+        weeklyOffEntitled: employee.weeklyOffEntitled || false,
+        customLocationLat: employee.customLocationLat?.toString() || "",
+        customLocationLng: employee.customLocationLng?.toString() || "",
+        customLocationName: employee.customLocationName || ""
       });
     }
   }, [employee]);
@@ -48,6 +54,9 @@ export default function EditEmployee() {
         ...data,
         grossMonthlySalary: parseFloat(data.grossMonthlySalary),
         overtimeRate: data.overtimeRate ? parseFloat(data.overtimeRate) : 0,
+        customLocationLat: data.customLocationLat ? parseFloat(data.customLocationLat) : null,
+        customLocationLng: data.customLocationLng ? parseFloat(data.customLocationLng) : null,
+        customLocationName: data.customLocationName || null,
       }),
     }),
     onSuccess: () => {
@@ -230,6 +239,57 @@ export default function EditEmployee() {
               <label htmlFor="weeklyOffEntitled" className="ml-2 block text-sm text-gray-700">
                 Entitled to weekly off (can mark weekly offs from home)
               </label>
+            </div>
+
+            <div className="border-t pt-4 mt-4">
+              <h3 className="text-sm font-semibold text-gray-700 mb-3">Custom Attendance Location (optional)</h3>
+              <p className="text-xs text-gray-500 mb-3">
+                If this employee works at a different location than the main office, enter the GPS coordinates here. Leave blank to use default Dolphin Building location.
+              </p>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="customLocationLat" className="block text-sm font-medium text-gray-700 mb-1">
+                    Latitude
+                  </label>
+                  <input
+                    type="text"
+                    id="customLocationLat"
+                    name="customLocationLat"
+                    value={formData.customLocationLat}
+                    onChange={handleChange}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    placeholder="e.g., 18.7457345"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="customLocationLng" className="block text-sm font-medium text-gray-700 mb-1">
+                    Longitude
+                  </label>
+                  <input
+                    type="text"
+                    id="customLocationLng"
+                    name="customLocationLng"
+                    value={formData.customLocationLng}
+                    onChange={handleChange}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    placeholder="e.g., 72.9026321"
+                  />
+                </div>
+              </div>
+              <div className="mt-3">
+                <label htmlFor="customLocationName" className="block text-sm font-medium text-gray-700 mb-1">
+                  Location Name
+                </label>
+                <input
+                  type="text"
+                  id="customLocationName"
+                  name="customLocationName"
+                  value={formData.customLocationName}
+                  onChange={handleChange}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="e.g., Shambhala, Zirad"
+                />
+              </div>
             </div>
           </div>
 

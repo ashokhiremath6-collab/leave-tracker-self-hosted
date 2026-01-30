@@ -26,7 +26,17 @@ export interface LocationVerificationResult {
   maxAllowedMeters: number;
 }
 
-export function verifyLocation(latitude: number | null, longitude: number | null): LocationVerificationResult {
+export interface CustomLocation {
+  latitude: number;
+  longitude: number;
+  name?: string;
+}
+
+export function verifyLocation(
+  latitude: number | null, 
+  longitude: number | null,
+  customLocation?: CustomLocation | null
+): LocationVerificationResult {
   if (latitude === null || longitude === null) {
     return {
       isValid: false,
@@ -35,11 +45,14 @@ export function verifyLocation(latitude: number | null, longitude: number | null
     };
   }
 
+  // Use custom location if provided, otherwise use default Dolphin building
+  const targetLocation = customLocation || DOLPHIN_LOCATION;
+
   const distance = calculateDistance(
     latitude,
     longitude,
-    DOLPHIN_LOCATION.latitude,
-    DOLPHIN_LOCATION.longitude
+    targetLocation.latitude,
+    targetLocation.longitude
   );
 
   return {
