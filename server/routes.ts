@@ -1167,12 +1167,16 @@ router.get('/api/attendance/my', isAuthenticated, async (req, res) => {
   try {
     // Check for employee ID from user record or email-based matching
     const employeeId = req.user?.employeeId || req.employee?.id;
+    console.log(`[/api/attendance/my] User: ${req.user?.email}, employeeId from user: ${req.user?.employeeId}, employeeId from middleware: ${req.employee?.id}, resolved: ${employeeId}, tenantId: ${req.tenantId}`);
     if (!employeeId) {
+      console.log(`[/api/attendance/my] No employee record for user: ${req.user?.email}`);
       return res.status(400).json({ error: 'No employee record linked to this user' });
     }
     const records = await storage.getAttendanceRecordsByEmployee(employeeId, req.tenantId);
+    console.log(`[/api/attendance/my] Found ${records.length} records for employee ${employeeId}`);
     res.json(records);
   } catch (error) {
+    console.error('[/api/attendance/my] Error:', error);
     res.status(500).json({ error: 'Failed to fetch my attendance records' });
   }
 });
@@ -1193,15 +1197,19 @@ router.post('/api/attendance', isAuthenticated, async (req, res) => {
     
     // For admins, use the provided employeeId; for regular users, use their own employeeId
     let employeeId: string | undefined;
+    console.log(`[POST /api/attendance] User: ${user?.email}, user.employeeId: ${user?.employeeId}, req.employee?.id: ${req.employee?.id}, tenantId: ${req.tenantId}`);
     if (isAdmin && req.body.employeeId) {
       // Admin recording on behalf of an employee
       employeeId = req.body.employeeId;
+      console.log(`[POST /api/attendance] Admin recording for employee: ${employeeId}`);
     } else if (user?.employeeId) {
       // Regular user recording their own attendance
       employeeId = user.employeeId;
+      console.log(`[POST /api/attendance] Using user.employeeId: ${employeeId}`);
     } else if (req.employee?.id) {
       // Use email-based employee matching from middleware
       employeeId = req.employee.id;
+      console.log(`[POST /api/attendance] Using middleware employee: ${employeeId}`);
     } else if (user?.email) {
       // Try to auto-link user to employee by email
       console.log(`Attempting to auto-link user ${user.email} to employee...`);
@@ -1239,6 +1247,7 @@ router.post('/api/attendance', isAuthenticated, async (req, res) => {
       dolphinDetected: locationValid, // Reusing this field to indicate location validity
       approvalStatus,
     });
+    console.log(`[POST /api/attendance] ✅ Created record: id=${record.id}, employeeId=${record.employeeId}, tenantId=${record.tenantId}`);
     res.status(201).json(record);
   } catch (error) {
     if (error instanceof Error && error.name === 'ZodError') {
