@@ -294,6 +294,29 @@ router.patch('/api/employees/:id/toggle-active', isAdmin, async (req, res) => {
   }
 });
 
+// Toggle weekly off entitlement for an employee
+router.patch('/api/employees/:id/toggle-weekly-off', isAdmin, async (req, res) => {
+  try {
+    const employee = await storage.getEmployee(req.params.id, req.tenantId);
+    if (!employee) {
+      return res.status(404).json({ error: 'Employee not found' });
+    }
+    
+    const newValue = !employee.weeklyOffEntitled;
+    const updated = await storage.updateEmployee(req.params.id, { 
+      weeklyOffEntitled: newValue 
+    }, req.tenantId);
+    
+    await logAction(req, 'update', 'employee', req.params.id, employee.name, 
+      `${newValue ? 'Enabled' : 'Disabled'} weekly off entitlement`);
+    
+    res.json(updated);
+  } catch (error) {
+    console.error('Failed to toggle weekly off:', error);
+    res.status(500).json({ error: 'Failed to toggle weekly off status' });
+  }
+});
+
 router.delete('/api/employees/:id', isAdmin, async (req, res) => {
   try {
     const employee = await storage.getEmployee(req.params.id, req.tenantId);

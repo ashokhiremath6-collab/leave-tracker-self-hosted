@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useRoute } from "wouter";
 import { apiRequest } from "../lib/queryClient";
 import { useAuth } from "../hooks/useAuth";
-import { Edit2, Trash2, Eye, MoreVertical, UserX, UserCheck } from "lucide-react";
+import { Edit2, Trash2, Eye, MoreVertical, UserX, UserCheck, Calendar, CalendarOff } from "lucide-react";
 import { useContext, createContext, useState, useRef, useEffect } from "react";
 
 // Import tenant context from App.tsx - we'll create a simple version here if needed
@@ -140,6 +140,21 @@ export default function EmployeeList() {
     },
   });
 
+  const toggleWeeklyOff = useMutation({
+    mutationFn: (id: string) => {
+      return apiRequest(`/api/employees/${id}/toggle-weekly-off`, {
+        method: "PATCH",
+      });
+    },
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/employees"] });
+      alert(`Weekly off ${data.weeklyOffEntitled ? 'enabled' : 'disabled'} for employee`);
+    },
+    onError: (error: any) => {
+      alert(error.message || "Failed to update weekly off status");
+    },
+  });
+
   const deleteEmployee = useMutation({
     mutationFn: (id: string) => apiRequest(`/api/employees/${id}`, {
       method: "DELETE",
@@ -236,6 +251,11 @@ export default function EmployeeList() {
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Status
                 </th>
+                {isAdmin && (
+                  <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Weekly Off
+                  </th>
+                )}
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Actions
                 </th>
@@ -265,6 +285,29 @@ export default function EmployeeList() {
                       {employee.active ? 'Active' : 'Inactive'}
                     </span>
                   </td>
+                  {isAdmin && (
+                    <td className="px-6 py-4 whitespace-nowrap text-center">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleWeeklyOff.mutate(employee.id);
+                        }}
+                        disabled={toggleWeeklyOff.isPending}
+                        className={`p-2 rounded-full transition-colors ${
+                          employee.weeklyOffEntitled
+                            ? 'bg-purple-100 text-purple-700 hover:bg-purple-200'
+                            : 'bg-gray-100 text-gray-400 hover:bg-gray-200'
+                        }`}
+                        title={employee.weeklyOffEntitled ? 'Click to disable weekly off' : 'Click to enable weekly off'}
+                      >
+                        {employee.weeklyOffEntitled ? (
+                          <Calendar className="h-5 w-5" />
+                        ) : (
+                          <CalendarOff className="h-5 w-5" />
+                        )}
+                      </button>
+                    </td>
+                  )}
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="flex space-x-2">
                       <button
