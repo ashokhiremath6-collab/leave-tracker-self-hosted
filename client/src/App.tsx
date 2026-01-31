@@ -24,6 +24,7 @@ import DogWalking from "./pages/DogWalking";
 import AuditLog from "./pages/AuditLog";
 import Attendance from "./pages/Attendance";
 import AttendanceHistory from "./pages/AttendanceHistory";
+import Locations from "./pages/Locations";
 
 function Landing() {
   const { login } = useAuth();
@@ -89,6 +90,9 @@ function AdminNavigation() {
               </Link>
               <Link href={tenantPath("/attendance")} className="text-gray-600 hover:text-gray-900 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap" data-testid="nav-attendance">
                 Attendance
+              </Link>
+              <Link href={tenantPath("/locations")} className="text-gray-600 hover:text-gray-900 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap" data-testid="nav-locations">
+                Locations
               </Link>
               {isSuperAdmin && (
                 <Link href={tenantPath("/user-management")} className="text-gray-600 hover:text-gray-900 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap" data-testid="nav-user-management">
@@ -219,6 +223,15 @@ function AdminNavigation() {
               role="menuitem"
             >
               Attendance
+            </Link>
+            <Link 
+              href={tenantPath("/locations")} 
+              className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
+              data-testid="mobile-nav-locations"
+              onClick={closeMobileMenu}
+              role="menuitem"
+            >
+              Locations
             </Link>
             {isSuperAdmin && (
               <Link 
@@ -465,6 +478,7 @@ function AdminApp() {
           <Route path="/t/:slug/dog-walking" component={DogWalking} />
           <Route path="/t/:slug/attendance" component={Attendance} />
           <Route path="/t/:slug/attendance/history" component={AttendanceHistory} />
+          <Route path="/t/:slug/locations" component={Locations} />
           <Route path="/t/:slug/user-management" component={UserManagement} />
           <Route path="/t/:slug/audit-log" component={AuditLog} />
           <Route path="/t/:slug/organization-management" component={OrganizationManagement} />
