@@ -119,6 +119,26 @@ export default function EmployeeList() {
   const { data: employees, isLoading } = useQuery({
     queryKey: ["/api/employees"]
   });
+  
+  const { data: workLocations } = useQuery({
+    queryKey: ["/api/locations"]
+  });
+  
+  // Create lookup map for work locations
+  const locationMap = new Map<string, string>();
+  if (workLocations) {
+    (workLocations as any[]).forEach((loc: any) => {
+      locationMap.set(loc.id, loc.name);
+    });
+  }
+  
+  // Helper to get location name for an employee
+  const getLocationName = (employee: any): string => {
+    if (employee.workLocationId && locationMap.has(employee.workLocationId)) {
+      return locationMap.get(employee.workLocationId)!;
+    }
+    return employee.customLocationName || 'Dolphin Building';
+  };
 
   const toggleEmployeeActive = useMutation({
     mutationFn: (id: string) => {
@@ -310,7 +330,7 @@ export default function EmployeeList() {
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="text-gray-600 text-sm">
-                      {employee.customLocationName || 'Dolphin Building'}
+                      {getLocationName(employee)}
                     </div>
                   </td>
                   {isAdmin && (

@@ -47,6 +47,19 @@ export default function EmployeeDetail() {
     enabled: !!params?.id,
   });
 
+  const { data: workLocations } = useQuery({
+    queryKey: ["/api/locations"]
+  });
+
+  // Helper to get work location name
+  const getWorkLocationName = (): string => {
+    if (employee?.workLocationId && workLocations) {
+      const loc = (workLocations as any[]).find((l: any) => l.id === employee.workLocationId);
+      if (loc) return loc.name;
+    }
+    return employee?.customLocationName || 'Dolphin Building (Default)';
+  };
+
   const { data: leaveBalance, isLoading: balanceLoading } = useQuery({
     queryKey: [`/api/employees/${params?.id}/leave-balance`, selectedYear],
     enabled: !!params?.id,
@@ -203,13 +216,8 @@ export default function EmployeeDetail() {
               <div>
                 <label className="text-sm font-medium text-gray-500">Work Location</label>
                 <p className="text-gray-900">
-                  {employee.customLocationName || 'Dolphin Building (Default)'}
+                  {getWorkLocationName()}
                 </p>
-                {employee.customLatitude && employee.customLongitude && (
-                  <p className="text-xs text-gray-500">
-                    {employee.customLatitude}, {employee.customLongitude}
-                  </p>
-                )}
               </div>
             </div>
           </div>
