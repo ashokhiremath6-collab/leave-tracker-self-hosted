@@ -12,6 +12,7 @@ import {
   auditLogs,
   penalties,
   attendanceRecords,
+  workLocations,
   type Organization,
   type User,
   type Employee,
@@ -24,6 +25,7 @@ import {
   type AuditLog,
   type Penalty,
   type AttendanceRecord,
+  type WorkLocation,
   type InsertOrganization,
   type InsertUser,
   type InsertEmployee,
@@ -36,6 +38,7 @@ import {
   type InsertAuditLog,
   type InsertPenalty,
   type InsertAttendanceRecord,
+  type InsertWorkLocation,
   type OvertimeMonthlySummary,
   type DogWalkMonthlySummary
 } from "@shared/schema";
@@ -152,6 +155,13 @@ export interface IStorage {
   updateAttendanceRecord(id: string, tenantId: string, updates: Partial<AttendanceRecord>): Promise<AttendanceRecord | undefined>;
   deleteAttendanceRecord(id: string, tenantId: string): Promise<boolean>;
   deleteAttendanceRecordsByMonth(year: number, month: number, tenantId: string): Promise<number>;
+  
+  // Work location methods (tenant-scoped)
+  getAllWorkLocations(tenantId: string): Promise<WorkLocation[]>;
+  getWorkLocation(id: string, tenantId: string): Promise<WorkLocation | undefined>;
+  createWorkLocation(location: InsertWorkLocation & { tenantId: string }): Promise<WorkLocation>;
+  updateWorkLocation(id: string, location: Partial<InsertWorkLocation>, tenantId: string): Promise<WorkLocation>;
+  deleteWorkLocation(id: string, tenantId: string): Promise<boolean>;
 }
 
 // In-memory storage implementation for development
@@ -1740,6 +1750,42 @@ export class DatabaseStorage implements IStorage {
       .where(and(eq(attendanceRecords.id, id), eq(attendanceRecords.tenantId, tenantId)))
       .returning();
     return result;
+  }
+
+  // Work Location methods
+  async getAllWorkLocations(tenantId: string): Promise<WorkLocation[]> {
+    return db.select()
+      .from(workLocations)
+      .where(eq(workLocations.tenantId, tenantId))
+      .orderBy(workLocations.name);
+  }
+
+  async getWorkLocation(id: string, tenantId: string): Promise<WorkLocation | undefined> {
+    const [result] = await db.select()
+      .from(workLocations)
+      .where(and(eq(workLocations.id, id), eq(workLocations.tenantId, tenantId)));
+    return result;
+  }
+
+  async createWorkLocation(location: InsertWorkLocation & { tenantId: string }): Promise<WorkLocation> {
+    const [result] = await db.insert(workLocations)
+      .values(location)
+      .returning();
+    return result;
+  }
+
+  async updateWorkLocation(id: string, location: Partial<InsertWorkLocation>, tenantId: string): Promise<WorkLocation> {
+    const [result] = await db.update(workLocations)
+      .set(location)
+      .where(and(eq(workLocations.id, id), eq(workLocations.tenantId, tenantId)))
+      .returning();
+    return result;
+  }
+
+  async deleteWorkLocation(id: string, tenantId: string): Promise<boolean> {
+    const result = await db.delete(workLocations)
+      .where(and(eq(workLocations.id, id), eq(workLocations.tenantId, tenantId)));
+    return (result.rowCount ?? 0) > 0;
   }
 }
 

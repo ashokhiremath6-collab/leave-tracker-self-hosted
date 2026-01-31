@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { storage } from './storage';
-import { insertEmployeeSchema, insertLeaveRequestSchema, insertOvertimeEntrySchema, insertOrganizationSchema, insertLoanAccountSchema, insertLoanTransactionSchema, insertLateAttendanceSchema, insertDogWalkSchema, insertPenaltySchema, insertAttendanceRecordSchema, User, InsertAuditLog } from '@shared/schema';
+import { insertEmployeeSchema, insertLeaveRequestSchema, insertOvertimeEntrySchema, insertOrganizationSchema, insertLoanAccountSchema, insertLoanTransactionSchema, insertLateAttendanceSchema, insertDogWalkSchema, insertPenaltySchema, insertAttendanceRecordSchema, insertWorkLocationSchema, User, InsertAuditLog } from '@shared/schema';
 import { tenantMiddleware, authMiddleware } from './middleware';
 import { isAuthenticated, isAdmin, isSuperAdmin } from './replitAuth';
 import { verifyLocation } from './imageVerification';
@@ -175,6 +175,88 @@ router.get('/api/me/employee', async (req, res) => {
   } catch (error) {
     console.error("Error fetching user's employee profile:", error);
     res.status(500).json({ error: "Failed to fetch employee profile" });
+  }
+});
+
+// Work Locations routes - Admin only
+router.get('/api/work-locations', async (req, res) => {
+  try {
+    const locations = await storage.getAllWorkLocations(req.tenantId);
+    res.json(locations);
+  } catch (error) {
+    console.error('Error fetching work locations:', error);
+    res.status(500).json({ error: 'Failed to fetch work locations' });
+  }
+});
+
+router.get('/api/work-locations/:id', async (req, res) => {
+  try {
+    const location = await storage.getWorkLocation(req.params.id, req.tenantId);
+    if (!location) {
+      return res.status(404).json({ error: 'Work location not found' });
+    }
+    res.json(location);
+  } catch (error) {
+    console.error('Error fetching work location:', error);
+    res.status(500).json({ error: 'Failed to fetch work location' });
+  }
+});
+
+router.post('/api/work-locations', isAdmin, async (req, res) => {
+  try {
+    const result = insertWorkLocationSchema.safeParse({
+      ...req.body,
+      tenantId: req.tenantId,
+    });
+    
+    if (!result.success) {
+      return res.status(400).json({ error: result.error.message });
+    }
+    
+    const location = await storage.createWorkLocation(result.data);
+    await logAction(req, 'create', 'work_location', location.id, location.name, `Created work location: ${location.name} (${location.latitude}, ${location.longitude})`);
+    res.status(201).json(location);
+  } catch (error: any) {
+    console.error('Error creating work location:', error);
+    if (error.message?.includes('duplicate key') || error.message?.includes('unique constraint')) {
+      return res.status(400).json({ error: 'A location with this name already exists' });
+    }
+    res.status(500).json({ error: 'Failed to create work location' });
+  }
+});
+
+router.patch('/api/work-locations/:id', isAdmin, async (req, res) => {
+  try {
+    const existingLocation = await storage.getWorkLocation(req.params.id, req.tenantId);
+    if (!existingLocation) {
+      return res.status(404).json({ error: 'Work location not found' });
+    }
+    
+    const location = await storage.updateWorkLocation(req.params.id, req.body, req.tenantId);
+    await logAction(req, 'update', 'work_location', location.id, location.name, `Updated work location: ${location.name}`);
+    res.json(location);
+  } catch (error: any) {
+    console.error('Error updating work location:', error);
+    if (error.message?.includes('duplicate key') || error.message?.includes('unique constraint')) {
+      return res.status(400).json({ error: 'A location with this name already exists' });
+    }
+    res.status(500).json({ error: 'Failed to update work location' });
+  }
+});
+
+router.delete('/api/work-locations/:id', isAdmin, async (req, res) => {
+  try {
+    const location = await storage.getWorkLocation(req.params.id, req.tenantId);
+    if (!location) {
+      return res.status(404).json({ error: 'Work location not found' });
+    }
+    
+    await storage.deleteWorkLocation(req.params.id, req.tenantId);
+    await logAction(req, 'delete', 'work_location', req.params.id, location.name, `Deleted work location: ${location.name}`);
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error deleting work location:', error);
+    res.status(500).json({ error: 'Failed to delete work location' });
   }
 });
 
