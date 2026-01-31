@@ -4,6 +4,13 @@ import { useState, useEffect } from "react";
 import { apiRequest } from "../lib/queryClient";
 import { useTenant } from "../contexts/TenantContext";
 
+interface WorkLocation {
+  id: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+}
+
 export default function EditEmployee() {
   const [match, params] = useRoute("/t/:slug/employees/:id/edit");
   const [location, setLocation] = useLocation();
@@ -18,6 +25,7 @@ export default function EditEmployee() {
     joinDate: "",
     isDogwalker: false,
     weeklyOffEntitled: false,
+    workLocationId: "",
     customLocationLat: "",
     customLocationLng: "",
     customLocationName: ""
@@ -27,6 +35,11 @@ export default function EditEmployee() {
   const { data: employee, isLoading } = useQuery({
     queryKey: [`/api/employees/${params?.id}`],
     enabled: !!params?.id,
+  });
+
+  // Fetch work locations for dropdown
+  const { data: workLocations } = useQuery<WorkLocation[]>({
+    queryKey: ['/api/work-locations'],
   });
 
   // Update form when employee data loads
@@ -40,6 +53,7 @@ export default function EditEmployee() {
         joinDate: employee.joinDate || "",
         isDogwalker: employee.isDogwalker || false,
         weeklyOffEntitled: employee.weeklyOffEntitled || false,
+        workLocationId: employee.workLocationId || "",
         customLocationLat: employee.customLocationLat?.toString() || "",
         customLocationLng: employee.customLocationLng?.toString() || "",
         customLocationName: employee.customLocationName || ""
@@ -54,6 +68,7 @@ export default function EditEmployee() {
         ...data,
         grossMonthlySalary: parseFloat(data.grossMonthlySalary),
         overtimeRate: data.overtimeRate ? parseFloat(data.overtimeRate) : 0,
+        workLocationId: data.workLocationId || null,
         customLocationLat: data.customLocationLat ? parseFloat(data.customLocationLat) : null,
         customLocationLng: data.customLocationLng ? parseFloat(data.customLocationLng) : null,
         customLocationName: data.customLocationName || null,
@@ -242,54 +257,34 @@ export default function EditEmployee() {
             </div>
 
             <div className="border-t pt-4 mt-4">
-              <h3 className="text-sm font-semibold text-gray-700 mb-3">Custom Attendance Location (optional)</h3>
+              <h3 className="text-sm font-semibold text-gray-700 mb-3">Work Location</h3>
               <p className="text-xs text-gray-500 mb-3">
-                If this employee works at a different location than the main office, enter the GPS coordinates here. Leave blank to use default Dolphin Building location.
+                Select the work location for this employee. This determines where their GPS attendance will be verified.
               </p>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="customLocationLat" className="block text-sm font-medium text-gray-700 mb-1">
-                    Latitude
-                  </label>
-                  <input
-                    type="text"
-                    id="customLocationLat"
-                    name="customLocationLat"
-                    value={formData.customLocationLat}
-                    onChange={handleChange}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    placeholder="e.g., 18.7457345"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="customLocationLng" className="block text-sm font-medium text-gray-700 mb-1">
-                    Longitude
-                  </label>
-                  <input
-                    type="text"
-                    id="customLocationLng"
-                    name="customLocationLng"
-                    value={formData.customLocationLng}
-                    onChange={handleChange}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    placeholder="e.g., 72.9026321"
-                  />
-                </div>
-              </div>
-              <div className="mt-3">
-                <label htmlFor="customLocationName" className="block text-sm font-medium text-gray-700 mb-1">
-                  Location Name
+              <div>
+                <label htmlFor="workLocationId" className="block text-sm font-medium text-gray-700 mb-1">
+                  Select Location
                 </label>
-                <input
-                  type="text"
-                  id="customLocationName"
-                  name="customLocationName"
-                  value={formData.customLocationName}
+                <select
+                  id="workLocationId"
+                  name="workLocationId"
+                  value={formData.workLocationId}
                   onChange={handleChange}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  placeholder="e.g., Shambhala, Zirad"
-                />
+                >
+                  <option value="">Dolphin Building (Default)</option>
+                  {workLocations?.map((loc) => (
+                    <option key={loc.id} value={loc.id}>
+                      {loc.name} ({loc.latitude}, {loc.longitude})
+                    </option>
+                  ))}
+                </select>
               </div>
+              {workLocations && workLocations.length === 0 && (
+                <p className="text-xs text-amber-600 mt-2">
+                  No custom locations defined. Go to Locations page to add work locations.
+                </p>
+              )}
             </div>
           </div>
 

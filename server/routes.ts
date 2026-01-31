@@ -1444,13 +1444,32 @@ router.post('/api/attendance', isAuthenticated, async (req, res) => {
       locationValid = true;
       console.log(`[POST /api/attendance] Weekly off marked for employee ${employeeId}`);
     } else {
-      // Get employee's custom location if set
+      // Get employee's location - first check workLocationId, then custom location, finally default
       const employee = await storage.getEmployee(employeeId, req.tenantId);
-      const customLocation = employee?.customLocationLat && employee?.customLocationLng
-        ? { latitude: employee.customLocationLat, longitude: employee.customLocationLng, name: employee.customLocationName || undefined }
-        : null;
+      let customLocation: { latitude: number; longitude: number; name?: string } | null = null;
       
-      // Verify location against employee's custom location or default Dolphin building
+      // Priority 1: workLocationId (references work_locations table)
+      if (employee?.workLocationId) {
+        const workLocation = await storage.getWorkLocation(employee.workLocationId, req.tenantId);
+        if (workLocation) {
+          customLocation = {
+            latitude: workLocation.latitude,
+            longitude: workLocation.longitude,
+            name: workLocation.name
+          };
+        }
+      }
+      
+      // Priority 2: Custom location fields (legacy support)
+      if (!customLocation && employee?.customLocationLat && employee?.customLocationLng) {
+        customLocation = {
+          latitude: employee.customLocationLat,
+          longitude: employee.customLocationLng,
+          name: employee.customLocationName || undefined
+        };
+      }
+      
+      // Verify location against employee's location or default Dolphin building
       const locationResult = verifyLocation(validatedData.latitude || null, validatedData.longitude || null, customLocation);
       locationValid = locationResult.isValid;
       approvalStatus = locationValid ? 'approved' : 'pending';
