@@ -26,6 +26,26 @@ export const organizations = pgTable("organizations", {
   index("idx_organizations_slug").on(table.slug),
 ]);
 
+// Work Locations table - stores predefined attendance locations per tenant
+export const workLocations = pgTable("work_locations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => organizations.id),
+  name: varchar("name").notNull(),
+  latitude: real("latitude").notNull(),
+  longitude: real("longitude").notNull(),
+  isDefault: boolean("is_default").notNull().default(false),
+  active: boolean("active").notNull().default(true),
+}, (table) => [
+  index("idx_work_locations_tenant_id").on(table.tenantId),
+  unique("work_locations_name_tenant_unique").on(table.name, table.tenantId),
+]);
+
+export const insertWorkLocationSchema = createInsertSchema(workLocations).omit({
+  id: true,
+});
+export type InsertWorkLocation = z.infer<typeof insertWorkLocationSchema>;
+export type WorkLocation = typeof workLocations.$inferSelect;
+
 // Users table for authentication and role management
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -61,6 +81,7 @@ export const employees = pgTable("employees", {
   customLocationLat: real("custom_location_lat"), // Custom attendance location latitude (if null, use default Dolphin building)
   customLocationLng: real("custom_location_lng"), // Custom attendance location longitude
   customLocationName: varchar("custom_location_name"), // Name of custom location
+  workLocationId: varchar("work_location_id").references(() => workLocations.id), // Reference to predefined work location
 }, (table) => [
   // Composite unique constraint - email must be unique per tenant
   unique("employees_email_tenant_unique").on(table.email, table.tenantId),
