@@ -28,6 +28,7 @@ interface Employee {
   name: string;
   email: string;
   weeklyOffEntitled?: boolean;
+  attendanceRequired?: boolean;
 }
 
 // Dolphin building coordinates
@@ -640,80 +641,156 @@ export default function Attendance() {
               : `${employees.find(e => e.id === selectedEmployeeId)?.name || 'Employee'} - ${getCurrentMonthName()}`
             : `My Attendance - ${getCurrentMonthName()}`}
         </h2>
-        {Object.keys(groupedRecords).length === 0 ? (
-          <p className="text-gray-500 text-center py-4">No attendance records this month</p>
+        
+        {/* Spreadsheet-style table for All Employees view */}
+        {isAdmin && selectedEmployeeId === "all" ? (
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-sm border-collapse">
+              <thead>
+                <tr className="bg-gray-100">
+                  <th className="border border-gray-300 px-2 py-1 text-left font-semibold">Date</th>
+                  {employees.filter(e => e.attendanceRequired).map((emp) => (
+                    <th key={emp.id} colSpan={2} className="border border-gray-300 px-2 py-1 text-center font-semibold">
+                      {emp.name.split(' ')[0]}
+                    </th>
+                  ))}
+                </tr>
+                <tr className="bg-gray-50">
+                  <th className="border border-gray-300 px-2 py-1"></th>
+                  {employees.filter(e => e.attendanceRequired).flatMap((emp) => [
+                    <th key={`${emp.id}-in`} className="border border-gray-300 px-1 py-1 text-center text-xs font-medium text-gray-600">In</th>,
+                    <th key={`${emp.id}-out`} className="border border-gray-300 px-1 py-1 text-center text-xs font-medium text-gray-600">Out</th>
+                  ])}
+                </tr>
+              </thead>
+              <tbody>
+                {(() => {
+                  const now = new Date();
+                  const year = now.getFullYear();
+                  const month = now.getMonth();
+                  const daysInMonth = new Date(year, month + 1, 0).getDate();
+                  const attendanceEmployees = employees.filter(e => e.attendanceRequired);
+                  
+                  return Array.from({ length: daysInMonth }, (_, i) => i + 1).map((day) => {
+                    const dateStr = `${String(day).padStart(2, '0')}-${getCurrentMonthName().slice(0, 3)}-${year}`;
+                    
+                    return (
+                      <tr key={day} className={day % 2 === 0 ? 'bg-gray-50' : 'bg-white'}>
+                        <td className="border border-gray-300 px-2 py-1 font-medium">{day}</td>
+                        {attendanceEmployees.map((emp) => {
+                          const dayRecords = records.filter(r => {
+                            const recordDate = new Date(r.timestamp);
+                            return r.employeeId === emp.id && 
+                                   recordDate.getDate() === day && 
+                                   recordDate.getMonth() === month && 
+                                   recordDate.getFullYear() === year;
+                          });
+                          
+                          const clockIn = dayRecords.find(r => r.clockType === 'clock_in');
+                          const clockOut = dayRecords.find(r => r.clockType === 'clock_out');
+                          const weeklyOff = dayRecords.find(r => r.clockType === 'weekly_off');
+                          
+                          if (weeklyOff) {
+                            return (
+                              <td key={`${emp.id}-${day}-wo`} colSpan={2} className="border border-gray-300 px-1 py-1 text-center bg-purple-100 text-purple-700 font-medium">
+                                WO
+                              </td>
+                            );
+                          }
+                          
+                          return [
+                            <td key={`${emp.id}-${day}-in`} className={`border border-gray-300 px-1 py-1 text-center text-xs ${clockIn ? 'text-green-700' : 'text-gray-400'}`}>
+                              {clockIn ? formatTime(clockIn.timestamp) : '-'}
+                            </td>,
+                            <td key={`${emp.id}-${day}-out`} className={`border border-gray-300 px-1 py-1 text-center text-xs ${clockOut ? 'text-red-700' : 'text-gray-400'}`}>
+                              {clockOut ? formatTime(clockOut.timestamp) : '-'}
+                            </td>
+                          ];
+                        })}
+                      </tr>
+                    );
+                  });
+                })()}
+              </tbody>
+            </table>
+          </div>
         ) : (
-          <div className="space-y-4">
-            {Object.entries(groupedRecords)
-              .sort(([a], [b]) => new Date(b.split('-').reverse().join('-')).getTime() - new Date(a.split('-').reverse().join('-')).getTime())
-              .map(([date, dayRecords]) => (
-                <div key={date} className="border rounded-lg overflow-hidden">
-                  <div className="bg-gray-50 px-4 py-2 font-medium text-sm text-gray-700">{date}</div>
-                  <div className="divide-y">
-                    {dayRecords.map((record) => (
-                      <div key={record.id} className="px-4 py-3 flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <div className={`p-2 rounded-full ${
-                            record.clockType === 'clock_in' ? 'bg-green-100' : 
-                            record.clockType === 'clock_out' ? 'bg-red-100' : 'bg-purple-100'
-                          }`}>
-                            {record.clockType === 'clock_in' ? (
-                              <LogIn className="h-4 w-4 text-green-600" />
-                            ) : record.clockType === 'clock_out' ? (
-                              <LogOut className="h-4 w-4 text-red-600" />
-                            ) : (
-                              <Calendar className="h-4 w-4 text-purple-600" />
-                            )}
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className="font-medium">
-                                {record.clockType === 'clock_in' ? 'Clock In' : 
-                                 record.clockType === 'clock_out' ? 'Clock Out' : 'Weekly Off'}
-                              </span>
-                              <span className="text-gray-500 text-sm">{formatTime(record.timestamp)}</span>
-                              {record.approvalStatus === 'pending' && (
-                                <span className="px-2 py-0.5 text-xs bg-yellow-100 text-yellow-800 rounded-full">Pending</span>
-                              )}
-                              {record.dolphinDetected && record.clockType !== 'weekly_off' && (
-                                <span className="px-2 py-0.5 text-xs bg-blue-100 text-blue-800 rounded-full flex items-center gap-1">
-                                  <MapPin className="h-3 w-3" /> At Office
-                                </span>
+          /* Original card-style view for single employee */
+          Object.keys(groupedRecords).length === 0 ? (
+            <p className="text-gray-500 text-center py-4">No attendance records this month</p>
+          ) : (
+            <div className="space-y-4">
+              {Object.entries(groupedRecords)
+                .sort(([a], [b]) => new Date(b.split('-').reverse().join('-')).getTime() - new Date(a.split('-').reverse().join('-')).getTime())
+                .map(([date, dayRecords]) => (
+                  <div key={date} className="border rounded-lg overflow-hidden">
+                    <div className="bg-gray-50 px-4 py-2 font-medium text-sm text-gray-700">{date}</div>
+                    <div className="divide-y">
+                      {dayRecords.map((record) => (
+                        <div key={record.id} className="px-4 py-3 flex items-center justify-between">
+                          <div className="flex items-center gap-3">
+                            <div className={`p-2 rounded-full ${
+                              record.clockType === 'clock_in' ? 'bg-green-100' : 
+                              record.clockType === 'clock_out' ? 'bg-red-100' : 'bg-purple-100'
+                            }`}>
+                              {record.clockType === 'clock_in' ? (
+                                <LogIn className="h-4 w-4 text-green-600" />
+                              ) : record.clockType === 'clock_out' ? (
+                                <LogOut className="h-4 w-4 text-red-600" />
+                              ) : (
+                                <Calendar className="h-4 w-4 text-purple-600" />
                               )}
                             </div>
-                            {record.notes && (
-                              <div className="text-sm text-gray-500">{record.notes}</div>
-                            )}
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium">
+                                  {record.clockType === 'clock_in' ? 'Clock In' : 
+                                   record.clockType === 'clock_out' ? 'Clock Out' : 'Weekly Off'}
+                                </span>
+                                <span className="text-gray-500 text-sm">{formatTime(record.timestamp)}</span>
+                                {record.approvalStatus === 'pending' && (
+                                  <span className="px-2 py-0.5 text-xs bg-yellow-100 text-yellow-800 rounded-full">Pending</span>
+                                )}
+                                {record.dolphinDetected && record.clockType !== 'weekly_off' && (
+                                  <span className="px-2 py-0.5 text-xs bg-blue-100 text-blue-800 rounded-full flex items-center gap-1">
+                                    <MapPin className="h-3 w-3" /> At Office
+                                  </span>
+                                )}
+                              </div>
+                              {record.notes && (
+                                <div className="text-sm text-gray-500">{record.notes}</div>
+                              )}
+                              {isAdmin && (
+                                <div className="text-xs text-gray-700 font-medium">{getEmployeeName(record.employeeId)}</div>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => {
+                                setEditingRecord(record);
+                                setEditNotes(record.notes || "");
+                              }}
+                              className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded"
+                            >
+                              <Edit className="h-4 w-4" />
+                            </button>
                             {isAdmin && (
-                              <div className="text-xs text-gray-700 font-medium">{getEmployeeName(record.employeeId)}</div>
+                              <button
+                                onClick={() => setDeleteConfirmId(record.id)}
+                                className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
                             )}
                           </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => {
-                              setEditingRecord(record);
-                              setEditNotes(record.notes || "");
-                            }}
-                            className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded"
-                          >
-                            <Edit className="h-4 w-4" />
-                          </button>
-                          {isAdmin && (
-                            <button
-                              onClick={() => setDeleteConfirmId(record.id)}
-                              className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
-                </div>
-              ))}
-          </div>
+                ))}
+            </div>
+          )
         )}
       </div>
 
