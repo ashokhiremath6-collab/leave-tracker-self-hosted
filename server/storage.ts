@@ -519,13 +519,16 @@ export class MemStorage implements IStorage {
     const approvedRequests = allLeaveRequests.filter(req => req.status === 'approved');
     
     // Group leave requests by fiscal year (including penalty days)
+    // Formula: sanctioned days + overstay penalty + intimation penalty
+    // (NOT actual days - that would double count the overstay)
     const leaveByFiscalYear = new Map<number, number>();
     const penaltiesByFiscalYear = new Map<number, number>();
     for (const req of approvedRequests) {
       const fy = req.year;
-      const baseDays = req.actualDaysCount || req.daysCount;
+      // Use sanctioned days (daysCount), NOT actual days
+      const sanctionedDays = req.daysCount;
       const penaltyDays = (req.overstayPenaltyDays || 0) + (req.intimationPenaltyDays || 0);
-      leaveByFiscalYear.set(fy, (leaveByFiscalYear.get(fy) || 0) + baseDays + penaltyDays);
+      leaveByFiscalYear.set(fy, (leaveByFiscalYear.get(fy) || 0) + sanctionedDays + penaltyDays);
       penaltiesByFiscalYear.set(fy, (penaltiesByFiscalYear.get(fy) || 0) + penaltyDays);
     }
     
@@ -1103,16 +1106,17 @@ export class DatabaseStorage implements IStorage {
     const approvedRequests = allLeaveRequests.filter(req => req.status === 'approved');
     
     // Group leave requests by fiscal year (using the year column which stores fiscal year)
-    // Include actual days used + penalty days in the total
+    // Formula: sanctioned days + overstay penalty + intimation penalty
+    // (NOT actual days - that would double count the overstay)
     const leaveByFiscalYear = new Map<number, number>();
     const penaltiesByFiscalYear = new Map<number, number>();
     for (const req of approvedRequests) {
       const fy = req.year; // year column now represents fiscal year
-      // Use actual days if available, otherwise use sanctioned days
-      const baseDays = req.actualDaysCount || calculateLeaveDays(req.startDate, req.endDate);
+      // Use sanctioned days (NOT actual days - to avoid double counting overstay)
+      const sanctionedDays = calculateLeaveDays(req.startDate, req.endDate);
       // Add penalty days (overstay penalty + intimation penalty)
       const penaltyDays = (req.overstayPenaltyDays || 0) + (req.intimationPenaltyDays || 0);
-      leaveByFiscalYear.set(fy, (leaveByFiscalYear.get(fy) || 0) + baseDays + penaltyDays);
+      leaveByFiscalYear.set(fy, (leaveByFiscalYear.get(fy) || 0) + sanctionedDays + penaltyDays);
       penaltiesByFiscalYear.set(fy, (penaltiesByFiscalYear.get(fy) || 0) + penaltyDays);
     }
     
