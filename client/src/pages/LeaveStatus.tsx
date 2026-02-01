@@ -57,6 +57,7 @@ interface LeaveBalance {
   dailySalary: number;
   carryForward: number;
   fiscalYear: number;
+  penaltyDays: number;
 }
 
 function formatFiscalYear(fiscalYear: number): string {
@@ -340,7 +341,12 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
                 </div>
                 <div className="flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-0">
                   <span className="text-sm text-gray-500">Used Leave:</span>
-                  <span className="font-medium">{leaveBalance.usedLeave} days (excl. Sundays)</span>
+                  <span className="font-medium">
+                    {leaveBalance.usedLeave} days (excl. Sundays)
+                    {leaveBalance.penaltyDays > 0 && (
+                      <span className="text-red-600 text-xs ml-1">(incl. {leaveBalance.penaltyDays} penalty days)</span>
+                    )}
+                  </span>
                 </div>
                 <div className="flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-0">
                   <span className="text-sm text-gray-500">Remaining:</span>

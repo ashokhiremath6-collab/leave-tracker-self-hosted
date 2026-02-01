@@ -104,6 +104,7 @@ export interface IStorage {
     dailySalary: number;
     carryForward: number;
     fiscalYear: number;
+    penaltyDays: number;
   }>;
   
   // Overtime methods (tenant-scoped)
@@ -503,6 +504,7 @@ export class MemStorage implements IStorage {
     dailySalary: number;
     carryForward: number;
     fiscalYear: number;
+    penaltyDays: number;
   }> {
     const employee = await this.getEmployee(employeeId, tenantId);
     if (!employee) {
@@ -516,11 +518,15 @@ export class MemStorage implements IStorage {
     const allLeaveRequests = await this.getLeaveRequestsByEmployee(employeeId, tenantId);
     const approvedRequests = allLeaveRequests.filter(req => req.status === 'approved');
     
-    // Group leave requests by fiscal year
+    // Group leave requests by fiscal year (including penalty days)
     const leaveByFiscalYear = new Map<number, number>();
+    const penaltiesByFiscalYear = new Map<number, number>();
     for (const req of approvedRequests) {
       const fy = req.year;
-      leaveByFiscalYear.set(fy, (leaveByFiscalYear.get(fy) || 0) + req.daysCount);
+      const baseDays = req.actualDaysCount || req.daysCount;
+      const penaltyDays = (req.overstayPenaltyDays || 0) + (req.intimationPenaltyDays || 0);
+      leaveByFiscalYear.set(fy, (leaveByFiscalYear.get(fy) || 0) + baseDays + penaltyDays);
+      penaltiesByFiscalYear.set(fy, (penaltiesByFiscalYear.get(fy) || 0) + penaltyDays);
     }
     
     // Determine the starting fiscal year from earliest leave record only
@@ -546,6 +552,9 @@ export class MemStorage implements IStorage {
     const dailySalary = employee.grossMonthlySalary / 26;
     const deductionAmount = excessLeave * dailySalary;
     
+    // Get penalty days for this fiscal year
+    const penaltyDays = penaltiesByFiscalYear.get(requestedFiscalYear) || 0;
+    
     return {
       allowableLeave,
       usedLeave,
@@ -555,6 +564,7 @@ export class MemStorage implements IStorage {
       dailySalary,
       carryForward,
       fiscalYear: requestedFiscalYear,
+      penaltyDays,
     };
   }
   
@@ -1078,6 +1088,7 @@ export class DatabaseStorage implements IStorage {
     dailySalary: number;
     carryForward: number;
     fiscalYear: number;
+    penaltyDays: number;
   }> {
     const employee = await this.getEmployee(employeeId, tenantId);
     if (!employee) {
@@ -1092,11 +1103,17 @@ export class DatabaseStorage implements IStorage {
     const approvedRequests = allLeaveRequests.filter(req => req.status === 'approved');
     
     // Group leave requests by fiscal year (using the year column which stores fiscal year)
+    // Include actual days used + penalty days in the total
     const leaveByFiscalYear = new Map<number, number>();
+    const penaltiesByFiscalYear = new Map<number, number>();
     for (const req of approvedRequests) {
       const fy = req.year; // year column now represents fiscal year
-      const days = calculateLeaveDays(req.startDate, req.endDate);
-      leaveByFiscalYear.set(fy, (leaveByFiscalYear.get(fy) || 0) + days);
+      // Use actual days if available, otherwise use sanctioned days
+      const baseDays = req.actualDaysCount || calculateLeaveDays(req.startDate, req.endDate);
+      // Add penalty days (overstay penalty + intimation penalty)
+      const penaltyDays = (req.overstayPenaltyDays || 0) + (req.intimationPenaltyDays || 0);
+      leaveByFiscalYear.set(fy, (leaveByFiscalYear.get(fy) || 0) + baseDays + penaltyDays);
+      penaltiesByFiscalYear.set(fy, (penaltiesByFiscalYear.get(fy) || 0) + penaltyDays);
     }
     
     // Determine the starting fiscal year from earliest leave record only
@@ -1122,6 +1139,9 @@ export class DatabaseStorage implements IStorage {
     const dailySalary = employee.grossMonthlySalary / 26;
     const deductionAmount = excessLeave * dailySalary;
     
+    // Get penalty days for this fiscal year
+    const penaltyDays = penaltiesByFiscalYear.get(requestedFiscalYear) || 0;
+    
     return {
       allowableLeave,
       usedLeave,
@@ -1131,6 +1151,7 @@ export class DatabaseStorage implements IStorage {
       dailySalary,
       carryForward,
       fiscalYear: requestedFiscalYear,
+      penaltyDays,
     };
   }
 
