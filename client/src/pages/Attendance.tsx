@@ -645,21 +645,21 @@ export default function Attendance() {
         {/* Spreadsheet-style table for All Employees view */}
         {isAdmin && selectedEmployeeId === "all" ? (
           <div className="overflow-x-auto">
-            <table className="min-w-full text-sm border-collapse">
+            <table className="text-sm border-collapse table-fixed">
               <thead>
                 <tr className="bg-gray-100">
-                  <th className="border border-gray-300 px-2 py-1 text-left font-semibold">Date</th>
+                  <th className="border border-gray-300 px-2 py-1 text-center font-semibold w-12">Date</th>
                   {employees.filter(e => e.attendanceRequired).map((emp) => (
-                    <th key={emp.id} colSpan={2} className="border border-gray-300 px-2 py-1 text-center font-semibold">
+                    <th key={emp.id} colSpan={2} className="border border-gray-300 px-2 py-1 text-center font-semibold w-28">
                       {emp.name.split(' ')[0]}
                     </th>
                   ))}
                 </tr>
                 <tr className="bg-gray-50">
-                  <th className="border border-gray-300 px-2 py-1"></th>
+                  <th className="border border-gray-300 px-2 py-1 w-12"></th>
                   {employees.filter(e => e.attendanceRequired).flatMap((emp) => [
-                    <th key={`${emp.id}-in`} className="border border-gray-300 px-1 py-1 text-center text-xs font-medium text-gray-600">In</th>,
-                    <th key={`${emp.id}-out`} className="border border-gray-300 px-1 py-1 text-center text-xs font-medium text-gray-600">Out</th>
+                    <th key={`${emp.id}-in`} className="border border-gray-300 px-1 py-1 text-center text-xs font-medium text-gray-600 w-14">In</th>,
+                    <th key={`${emp.id}-out`} className="border border-gray-300 px-1 py-1 text-center text-xs font-medium text-gray-600 w-14">Out</th>
                   ])}
                 </tr>
               </thead>
@@ -676,7 +676,7 @@ export default function Attendance() {
                     
                     return (
                       <tr key={day} className={day % 2 === 0 ? 'bg-gray-50' : 'bg-white'}>
-                        <td className="border border-gray-300 px-2 py-1 font-medium">{day}</td>
+                        <td className="border border-gray-300 px-2 py-1 font-medium text-center w-12">{day}</td>
                         {attendanceEmployees.map((emp) => {
                           const dayRecords = records.filter(r => {
                             const recordDate = new Date(r.timestamp);
@@ -692,17 +692,17 @@ export default function Attendance() {
                           
                           if (weeklyOff) {
                             return (
-                              <td key={`${emp.id}-${day}-wo`} colSpan={2} className="border border-gray-300 px-1 py-1 text-center bg-purple-100 text-purple-700 font-medium">
+                              <td key={`${emp.id}-${day}-wo`} colSpan={2} className="border border-gray-300 px-1 py-1 text-center bg-purple-100 text-purple-700 font-medium w-28">
                                 WO
                               </td>
                             );
                           }
                           
                           return [
-                            <td key={`${emp.id}-${day}-in`} className={`border border-gray-300 px-1 py-1 text-center text-xs ${clockIn ? 'text-green-700' : 'text-gray-400'}`}>
+                            <td key={`${emp.id}-${day}-in`} className={`border border-gray-300 px-1 py-1 text-center text-xs w-14 ${clockIn ? 'text-green-700' : 'text-gray-400'}`}>
                               {clockIn ? formatTime(clockIn.timestamp) : '-'}
                             </td>,
-                            <td key={`${emp.id}-${day}-out`} className={`border border-gray-300 px-1 py-1 text-center text-xs ${clockOut ? 'text-red-700' : 'text-gray-400'}`}>
+                            <td key={`${emp.id}-${day}-out`} className={`border border-gray-300 px-1 py-1 text-center text-xs w-14 ${clockOut ? 'text-red-700' : 'text-gray-400'}`}>
                               {clockOut ? formatTime(clockOut.timestamp) : '-'}
                             </td>
                           ];
