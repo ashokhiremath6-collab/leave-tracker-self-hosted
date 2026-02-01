@@ -176,21 +176,27 @@ export default function AttendanceHistory() {
       return date.getDate();
     }));
     
-    const days: { date: number; dayName: string; fullDate: string; status: 'present' | 'absent' | 'holiday'; isSunday: boolean }[] = [];
+    const days: { date: number; dayName: string; fullDate: string; status: 'present' | 'absent' | 'holiday' | 'no_data'; isSunday: boolean }[] = [];
     const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    
+    // Go-live date: February 1st, 2026 - before this date, show "No Data" instead of "Absent"
+    const goLiveDate = new Date(2026, 1, 1); // Feb 1, 2026
     
     for (let day = 1; day <= daysInMonth; day++) {
       const date = new Date(selectedYear, selectedMonth, day);
       const dayOfWeek = date.getDay();
       const isSunday = dayOfWeek === 0;
       const isPresent = presentDatesSet.has(day);
+      const isBeforeGoLive = date < goLiveDate;
       
-      let status: 'present' | 'absent' | 'holiday';
+      let status: 'present' | 'absent' | 'holiday' | 'no_data';
       if (isSunday) {
         status = 'holiday';
       } else if (isPresent) {
         status = 'present';
+      } else if (isBeforeGoLive) {
+        status = 'no_data';
       } else {
         status = 'absent';
       }
@@ -212,12 +218,13 @@ export default function AttendanceHistory() {
     const clockOuts = filteredRecords.filter(r => r.clockType === 'clock_out').length;
     const uniqueDays = new Set(filteredRecords.map(r => formatDate(r.timestamp))).size;
     
-    // Calculate working days, holidays, present, absent
+    // Calculate working days, holidays, present, absent, no_data
     const totalDays = monthlyCalendar.length;
     const weeklyHolidays = monthlyCalendar.filter(d => d.isSunday).length;
     const workingDays = totalDays - weeklyHolidays;
     const daysPresent = monthlyCalendar.filter(d => d.status === 'present').length;
     const daysAbsent = monthlyCalendar.filter(d => d.status === 'absent').length;
+    const daysNoData = monthlyCalendar.filter(d => d.status === 'no_data').length;
     
     return { 
       clockIns, 
@@ -228,6 +235,7 @@ export default function AttendanceHistory() {
       weeklyHolidays,
       presentDays: daysPresent,
       absentDays: daysAbsent,
+      noDataDays: daysNoData,
     };
   }, [filteredRecords, monthlyCalendar]);
 
@@ -416,6 +424,12 @@ export default function AttendanceHistory() {
                 <div className="text-2xl font-bold text-red-600">{monthlySummary.absentDays}</div>
                 <div className="text-sm text-gray-500">Days Absent</div>
               </div>
+              {monthlySummary.noDataDays > 0 && (
+                <div className="bg-white rounded-lg p-4 text-center shadow-sm">
+                  <div className="text-2xl font-bold text-gray-500">{monthlySummary.noDataDays}</div>
+                  <div className="text-sm text-gray-500">No Data</div>
+                </div>
+              )}
               <div className="bg-white rounded-lg p-4 text-center shadow-sm">
                 <div className="text-2xl font-bold text-blue-600">{monthlySummary.weeklyHolidays}</div>
                 <div className="text-sm text-gray-500">Weekly Holidays</div>
@@ -452,6 +466,10 @@ export default function AttendanceHistory() {
                         ) : day.status === 'holiday' ? (
                           <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
                             Holiday
+                          </span>
+                        ) : day.status === 'no_data' ? (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600">
+                            No Data
                           </span>
                         ) : (
                           <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
