@@ -675,7 +675,7 @@ export default function Attendance() {
                               {record.approvalStatus === 'pending' && (
                                 <span className="px-2 py-0.5 text-xs bg-yellow-100 text-yellow-800 rounded-full">Pending</span>
                               )}
-                              {record.dolphinDetected && (
+                              {record.dolphinDetected && record.clockType !== 'weekly_off' && (
                                 <span className="px-2 py-0.5 text-xs bg-blue-100 text-blue-800 rounded-full flex items-center gap-1">
                                   <MapPin className="h-3 w-3" /> At Office
                                 </span>
