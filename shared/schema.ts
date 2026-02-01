@@ -95,11 +95,17 @@ export const leaveRequests = pgTable("leave_requests", {
   employeeId: varchar("employee_id").notNull().references(() => employees.id),
   year: integer("year").notNull(),
   startDate: varchar("start_date").notNull(), // DD/MM/YYYY format
-  endDate: varchar("end_date").notNull(), // DD/MM/YYYY format
-  daysCount: integer("days_count").notNull(),
+  endDate: varchar("end_date").notNull(), // DD/MM/YYYY format - this is now the SANCTIONED end date
+  actualEndDate: varchar("actual_end_date"), // DD/MM/YYYY format - when they actually returned (null if same as endDate)
+  daysCount: integer("days_count").notNull(), // Based on sanctioned dates
+  actualDaysCount: integer("actual_days_count"), // Based on actual dates (null if same as daysCount)
   leaveType: varchar("leave_type").notNull().default("annual"), // 'annual', 'sick', 'casual'
   reason: varchar("reason"),
   status: varchar("status").notNull().default("pending"), // 'pending', 'approved', 'rejected'
+  intimatedInTime: boolean("intimated_in_time").default(true), // Whether arrival/extension was intimated 1 day in advance
+  overstayDays: integer("overstay_days").default(0), // Actual days - Sanctioned days (excess days)
+  overstayPenaltyDays: real("overstay_penalty_days").default(0), // overstayDays * 1.5
+  intimationPenaltyDays: integer("intimation_penalty_days").default(0), // 3 days if not intimated in time
 }, (table) => [
   index("idx_leave_requests_tenant_id").on(table.tenantId),
   index("idx_leave_requests_employee_id").on(table.employeeId),
@@ -321,12 +327,18 @@ export const insertLeaveRequestSchema = createInsertSchema(leaveRequests).omit({
   id: true,
   tenantId: true, // Will be injected by middleware
   status: true, // Defaults to pending
+  overstayDays: true, // Calculated server-side
+  overstayPenaltyDays: true, // Calculated server-side
+  intimationPenaltyDays: true, // Calculated server-side
 }).extend({
   startDate: z.string().regex(/^\d{2}\/\d{2}\/\d{4}$/, "Date must be in DD/MM/YYYY format"),
-  endDate: z.string().regex(/^\d{2}\/\d{2}\/\d{4}$/, "Date must be in DD/MM/YYYY format"),
+  endDate: z.string().regex(/^\d{2}\/\d{2}\/\d{4}$/, "Date must be in DD/MM/YYYY format"), // Sanctioned end date
+  actualEndDate: z.string().regex(/^\d{2}\/\d{2}\/\d{4}$/, "Date must be in DD/MM/YYYY format").optional().nullable(), // Actual return date
   year: z.number().int().min(2020).max(2030),
-  daysCount: z.number().int().positive(),
+  daysCount: z.number().int().positive(), // Sanctioned days
+  actualDaysCount: z.number().int().positive().optional().nullable(), // Actual days taken
   leaveType: z.enum(["annual", "sick", "casual"]).default("annual"),
+  intimatedInTime: z.boolean().optional().default(true), // Whether arrival/extension was intimated 1 day in advance
 });
 
 export const insertOvertimeEntrySchema = createInsertSchema(overtimeEntries).omit({

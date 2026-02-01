@@ -502,7 +502,7 @@ router.get('/api/employees/:employeeId/leave-requests', async (req, res) => {
 // Employee-scoped leave request creation - employeeId comes from URL params (not form data)
 router.post('/api/employees/:employeeId/leave-requests', isAdmin, async (req, res) => {
   try {
-    const { getFiscalYearFromDateString } = await import('@shared/leave-utils');
+    const { getFiscalYearFromDateString, calculateLeaveDays } = await import('@shared/leave-utils');
     
     // Validate request body without status, year, and employeeId fields (employeeId comes from URL)
     const validatedData = insertLeaveRequestSchema.omit({ status: true, year: true, employeeId: true }).parse(req.body);
@@ -521,12 +521,37 @@ router.post('/api/employees/:employeeId/leave-requests', isAdmin, async (req, re
       return res.status(400).json({ error: 'Invalid startDate format or calculated fiscal year', details: error });
     }
     
+    // Calculate penalties based on actual vs sanctioned dates
+    let overstayDays = 0;
+    let overstayPenaltyDays = 0;
+    let intimationPenaltyDays = 0;
+    let actualDaysCount = validatedData.actualDaysCount;
+    
+    // If actualEndDate is provided and different from endDate, calculate overstay
+    if (validatedData.actualEndDate && validatedData.actualEndDate !== validatedData.endDate) {
+      // Calculate actual days if not provided
+      if (!actualDaysCount) {
+        actualDaysCount = calculateLeaveDays(validatedData.startDate, validatedData.actualEndDate);
+      }
+      overstayDays = Math.max(0, actualDaysCount - validatedData.daysCount);
+      overstayPenaltyDays = overstayDays * 1.5; // 1.5x penalty for overstay
+    }
+    
+    // If not intimated in time, add 3 days penalty
+    if (validatedData.intimatedInTime === false) {
+      intimationPenaltyDays = 3;
+    }
+    
     const request = await storage.createLeaveRequest({ 
       ...validatedData, 
       employeeId,  // Use employeeId from URL params
       year,  // Now stores fiscal year (e.g., 2025 for FY 2025-26)
       status: 'approved',
-      tenantId: req.tenantId 
+      tenantId: req.tenantId,
+      actualDaysCount: actualDaysCount || null,
+      overstayDays,
+      overstayPenaltyDays,
+      intimationPenaltyDays
     });
     
     const employee = await storage.getEmployee(employeeId, req.tenantId);
@@ -540,13 +565,13 @@ router.post('/api/employees/:employeeId/leave-requests', isAdmin, async (req, re
 // Only admins can edit leave requests
 router.put('/api/leave-requests/:id', isAdmin, async (req, res) => {
   try {
-    const { getFiscalYearFromDateString } = await import('@shared/leave-utils');
+    const { getFiscalYearFromDateString, calculateLeaveDays } = await import('@shared/leave-utils');
     
     // Allow partial updates but omit status and year fields from validation
     const validatedData = insertLeaveRequestSchema.omit({ status: true, year: true }).partial().parse(req.body);
     
     // If startDate is being updated, recalculate FISCAL year server-side
-    let updateData = { ...validatedData };
+    let updateData: any = { ...validatedData };
     if (validatedData.startDate) {
       try {
         const year = getFiscalYearFromDateString(validatedData.startDate);
@@ -558,6 +583,45 @@ router.put('/api/leave-requests/:id', isAdmin, async (req, res) => {
         return res.status(400).json({ error: 'Invalid startDate format or calculated fiscal year', details: error });
       }
     }
+    
+    // Get existing leave request to merge with updates for penalty calculation
+    const existingRequest = await storage.getLeaveRequest(req.params.id, req.tenantId);
+    if (!existingRequest) {
+      return res.status(404).json({ error: 'Leave request not found' });
+    }
+    
+    // Calculate merged values for penalty calculation
+    const startDate = validatedData.startDate || existingRequest.startDate;
+    const endDate = validatedData.endDate || existingRequest.endDate;
+    const daysCount = validatedData.daysCount || existingRequest.daysCount;
+    const actualEndDate = validatedData.actualEndDate !== undefined ? validatedData.actualEndDate : existingRequest.actualEndDate;
+    const intimatedInTime = validatedData.intimatedInTime !== undefined ? validatedData.intimatedInTime : existingRequest.intimatedInTime;
+    
+    // Calculate penalties based on actual vs sanctioned dates
+    let overstayDays = 0;
+    let overstayPenaltyDays = 0;
+    let intimationPenaltyDays = 0;
+    let actualDaysCount = validatedData.actualDaysCount !== undefined ? validatedData.actualDaysCount : existingRequest.actualDaysCount;
+    
+    // If actualEndDate is provided and different from endDate, calculate overstay
+    if (actualEndDate && actualEndDate !== endDate) {
+      // Calculate actual days if not provided
+      if (!actualDaysCount) {
+        actualDaysCount = calculateLeaveDays(startDate, actualEndDate);
+      }
+      overstayDays = Math.max(0, actualDaysCount - daysCount);
+      overstayPenaltyDays = overstayDays * 1.5; // 1.5x penalty for overstay
+    }
+    
+    // If not intimated in time, add 3 days penalty
+    if (intimatedInTime === false) {
+      intimationPenaltyDays = 3;
+    }
+    
+    updateData.actualDaysCount = actualDaysCount || null;
+    updateData.overstayDays = overstayDays;
+    updateData.overstayPenaltyDays = overstayPenaltyDays;
+    updateData.intimationPenaltyDays = intimationPenaltyDays;
     
     const request = await storage.updateLeaveRequest(req.params.id, updateData, req.tenantId);
     if (!request) {
