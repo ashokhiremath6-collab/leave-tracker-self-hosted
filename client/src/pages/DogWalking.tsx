@@ -88,6 +88,7 @@ export default function DogWalking() {
   const [notes, setNotes] = useState("");
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'current' | 'history'>('current');
+  const [historyMonth, setHistoryMonth] = useState<string>(getCurrentMonthYear());
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [photoTakenAt, setPhotoTakenAt] = useState<string | null>(null);
@@ -720,16 +721,48 @@ export default function DogWalking() {
           </div>
 
           <div className="bg-white rounded-lg shadow p-6">
-            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-              <History className="h-5 w-5" />
-              Day-wise Details
-            </h2>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-semibold flex items-center gap-2">
+                <History className="h-5 w-5" />
+                Day-wise Details
+              </h2>
+              <select
+                value={historyMonth}
+                onChange={(e) => setHistoryMonth(e.target.value)}
+                className="px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              >
+                {(() => {
+                  const uniqueMonths = Array.from(new Set(walks.map(w => {
+                    const parts = w.date.split('/');
+                    return `${parts[1]}/${parts[2]}`;
+                  }))).sort((a, b) => {
+                    const [monthA, yearA] = a.split('/').map(Number);
+                    const [monthB, yearB] = b.split('/').map(Number);
+                    if (yearB !== yearA) return yearB - yearA;
+                    return monthB - monthA;
+                  });
+                  return uniqueMonths.map(month => (
+                    <option key={month} value={month}>{formatMonthYear(month)}</option>
+                  ));
+                })()}
+              </select>
+            </div>
             {walks.length === 0 ? (
               <p className="text-gray-500 text-center py-4">No dog walk records yet.</p>
             ) : (
               <div className="space-y-4">
                 {(() => {
-                  const walksByDate = walks.reduce((acc: Record<string, DogWalk[]>, walk) => {
+                  const filteredWalks = walks.filter(walk => {
+                    const parts = walk.date.split('/');
+                    const walkMonth = `${parts[1]}/${parts[2]}`;
+                    return walkMonth === historyMonth;
+                  });
+                  
+                  if (filteredWalks.length === 0) {
+                    return <p className="text-gray-500 text-center py-4">No dog walks for {formatMonthYear(historyMonth)}.</p>;
+                  }
+                  
+                  const walksByDate = filteredWalks.reduce((acc: Record<string, DogWalk[]>, walk) => {
                     if (!acc[walk.date]) {
                       acc[walk.date] = [];
                     }
