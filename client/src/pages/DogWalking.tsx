@@ -718,6 +718,93 @@ export default function DogWalking() {
               </div>
             )}
           </div>
+
+          <div className="bg-white rounded-lg shadow p-6">
+            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <History className="h-5 w-5" />
+              Day-wise Details
+            </h2>
+            {walks.length === 0 ? (
+              <p className="text-gray-500 text-center py-4">No dog walk records yet.</p>
+            ) : (
+              <div className="space-y-4">
+                {(() => {
+                  const walksByDate = walks.reduce((acc: Record<string, DogWalk[]>, walk) => {
+                    if (!acc[walk.date]) {
+                      acc[walk.date] = [];
+                    }
+                    acc[walk.date].push(walk);
+                    return acc;
+                  }, {});
+                  
+                  const sortedDates = Object.keys(walksByDate).sort((a, b) => {
+                    const [dayA, monthA, yearA] = a.split('/').map(Number);
+                    const [dayB, monthB, yearB] = b.split('/').map(Number);
+                    const dateA = new Date(yearA, monthA - 1, dayA);
+                    const dateB = new Date(yearB, monthB - 1, dayB);
+                    return dateB.getTime() - dateA.getTime();
+                  });
+                  
+                  return sortedDates.map((date) => (
+                    <div key={date} className="border rounded-lg overflow-hidden">
+                      <div className="bg-gray-50 px-4 py-2 font-medium text-sm text-gray-700 flex items-center justify-between">
+                        <span>{formatDate(date)}</span>
+                        <span className="text-xs text-gray-500">{walksByDate[date].length} walk{walksByDate[date].length > 1 ? 's' : ''}</span>
+                      </div>
+                      <div className="divide-y">
+                        {walksByDate[date].map((walk) => (
+                          <div key={walk.id} className="px-4 py-3 flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                              <div className={`p-2 rounded-full ${walk.dogwalker === 'Deepak Thakur' ? 'bg-blue-100' : 'bg-green-100'}`}>
+                                <Dog className={`h-4 w-4 ${walk.dogwalker === 'Deepak Thakur' ? 'text-blue-600' : 'text-green-600'}`} />
+                              </div>
+                              <div>
+                                <div className="flex items-center gap-2">
+                                  <span className="font-medium">{walk.dogwalker}</span>
+                                  {walk.walkTime && (
+                                    <span className="text-gray-500 text-sm flex items-center gap-1">
+                                      <Clock className="h-3 w-3" />
+                                      {walk.walkTime}
+                                    </span>
+                                  )}
+                                  {walk.photoUrl && (
+                                    <button
+                                      onClick={() => setViewingPhoto({
+                                        url: walk.photoUrl!,
+                                        takenAt: walk.photoTakenAt,
+                                        latitude: walk.photoLatitude,
+                                        longitude: walk.photoLongitude
+                                      })}
+                                      className="text-indigo-600 hover:text-indigo-800 flex items-center gap-1 text-sm"
+                                    >
+                                      <Image className="h-3 w-3" />
+                                      Photo
+                                    </button>
+                                  )}
+                                </div>
+                                {walk.notes && (
+                                  <div className="text-sm text-gray-500">{walk.notes}</div>
+                                )}
+                              </div>
+                            </div>
+                            {isAdmin && (
+                              <button
+                                onClick={() => setDeleteConfirmId(walk.id)}
+                                className="text-red-600 hover:text-red-800 p-1"
+                                title="Delete"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ));
+                })()}
+              </div>
+            )}
+          </div>
           
         </>
       )}
