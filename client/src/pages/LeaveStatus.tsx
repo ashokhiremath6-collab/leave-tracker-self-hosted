@@ -11,10 +11,13 @@ import { calculateLeaveDays } from "@shared/leave-utils";
 // Simple form schema for client-side - employeeId and year handled server-side
 const leaveFormSchema = z.object({
   startDate: z.string(),
-  endDate: z.string(),
+  endDate: z.string(), // Sanctioned end date
+  actualEndDate: z.string().optional(), // Actual return date
   daysCount: z.number(),
+  actualDaysCount: z.number().optional(),
   leaveType: z.string(),
   reason: z.string(),
+  intimatedInTime: z.boolean().optional().default(true),
 });
 
 type LeaveFormValues = z.infer<typeof leaveFormSchema>;
@@ -33,10 +36,16 @@ interface LeaveRequest {
   employeeId: string;
   startDate: string;
   endDate: string;
+  actualEndDate?: string | null;
   reason: string;
   daysCount: number;
+  actualDaysCount?: number | null;
   year: number;
   leaveType: string;
+  intimatedInTime?: boolean | null;
+  overstayDays?: number | null;
+  overstayPenaltyDays?: number | null;
+  intimationPenaltyDays?: number | null;
 }
 
 interface LeaveBalance {
@@ -121,25 +130,35 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
     defaultValues: {
       startDate: "",
       endDate: "",
+      actualEndDate: "",
       daysCount: 1,
+      actualDaysCount: undefined,
       leaveType: "annual",
       reason: "",
+      intimatedInTime: true,
     },
   });
 
   const createLeave = useMutation({
     mutationFn: (data: LeaveFormValues) => {
       const daysCount = calculateWorkingDays(data.startDate, data.endDate);
-      // Use employee-scoped endpoint - employeeId comes from URL, not form data
+      // Calculate actual days if actual end date is provided
+      const actualDaysCount = data.actualEndDate 
+        ? calculateWorkingDays(data.startDate, data.actualEndDate)
+        : undefined;
       
+      // Use employee-scoped endpoint - employeeId comes from URL, not form data
       return apiRequest(`/api/employees/${employee.id}/leave-requests`, {
         method: "POST",
         body: JSON.stringify({
           startDate: data.startDate,
-          endDate: data.endDate,
+          endDate: data.endDate, // Sanctioned end date
+          actualEndDate: data.actualEndDate || null, // Actual return date
           leaveType: data.leaveType,
           reason: data.reason,
-          daysCount,
+          daysCount, // Sanctioned days
+          actualDaysCount: actualDaysCount || null, // Actual days
+          intimatedInTime: data.intimatedInTime,
           // employeeId and year are handled server-side
         }),
       });
@@ -159,14 +178,17 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
 
   const updateLeave = useMutation({
     mutationFn: ({ id, data }: { id: string; data: Partial<LeaveFormValues> }) => {
-      let updateData = { ...data };
+      let updateData: any = { ...data };
       if (data.startDate && data.endDate) {
         const daysCount = calculateWorkingDays(data.startDate, data.endDate);
-        // Let server calculate year from startDate - don't send year from client
+        const actualDaysCount = data.actualEndDate 
+          ? calculateWorkingDays(data.startDate, data.actualEndDate)
+          : undefined;
         updateData = {
           ...data,
           daysCount,
-          // Remove year - server will calculate it
+          actualDaysCount: actualDaysCount || null,
+          actualEndDate: data.actualEndDate || null,
         };
       }
       return apiRequest(`/api/leave-requests/${id}`, {
@@ -213,13 +235,14 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
     setEditingLeave(leave);
     setShowAddForm(true);
     reset({
-      employeeId: employee.id,
-      year: leave.year,
       startDate: leave.startDate,
       endDate: leave.endDate,
+      actualEndDate: leave.actualEndDate || "",
       daysCount: leave.daysCount,
+      actualDaysCount: leave.actualDaysCount || undefined,
       leaveType: leave.leaveType,
       reason: leave.reason || "",
+      intimatedInTime: leave.intimatedInTime ?? true,
     });
   };
 
@@ -229,17 +252,22 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
     reset({
       startDate: "",
       endDate: "",
+      actualEndDate: "",
       daysCount: 1,
+      actualDaysCount: undefined,
       leaveType: "annual",
       reason: "",
+      intimatedInTime: true,
     });
   };
 
 
-  const handleDateChange = (field: 'startDate' | 'endDate', value: string) => {
+  const handleDateChange = (field: 'startDate' | 'endDate' | 'actualEndDate', value: string) => {
     if (value) {
       const formatted = format(new Date(value), 'dd/MM/yyyy');
       setValue(field, formatted);
+    } else if (field === 'actualEndDate') {
+      setValue(field, "");
     }
   };
 
@@ -373,7 +401,7 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
             {editingLeave ? 'Edit Leave Record' : 'Add Leave Record'}
           </h3>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
                 <input
@@ -386,7 +414,7 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
                 {errors.startDate && <p className="text-red-500 text-xs mt-1">{errors.startDate.message}</p>}
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">End Date</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Sanctioned End Date</label>
                 <input
                   type="date"
                   onChange={(e) => handleDateChange('endDate', e.target.value)}
@@ -395,6 +423,34 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
                   data-testid="input-end-date"
                 />
                 {errors.endDate && <p className="text-red-500 text-xs mt-1">{errors.endDate.message}</p>}
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Actual Return Date <span className="text-gray-400 text-xs">(if different)</span></label>
+                <input
+                  type="date"
+                  onChange={(e) => handleDateChange('actualEndDate', e.target.value)}
+                  value={watch('actualEndDate') ? format(parse(watch('actualEndDate'), 'dd/MM/yyyy', new Date()), 'yyyy-MM-dd') : ''}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  data-testid="input-actual-end-date"
+                />
+                <p className="text-gray-400 text-xs mt-1">Leave empty if returned on sanctioned date</p>
+              </div>
+            </div>
+            
+            {/* Intimation Toggle */}
+            <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
+              <label className="relative inline-flex items-center cursor-pointer">
+                <input
+                  type="checkbox"
+                  {...register("intimatedInTime")}
+                  className="sr-only peer"
+                />
+                <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-100 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-500"></div>
+              </label>
+              <div>
+                <span className="text-sm font-medium text-gray-700">Intimated in Time</span>
+                <p className="text-xs text-gray-500">Did staff inform about arrival at least 1 day in advance?</p>
+                <p className="text-xs text-red-500">If unchecked, 3-day penalty will be applied automatically.</p>
               </div>
             </div>
             
@@ -462,45 +518,80 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
           </div>
         ) : leaveRequests && leaveRequests.length > 0 ? (
           <div className="space-y-4">
-            {leaveRequests.map((leave: LeaveRequest) => (
-              <div key={leave.id} className="border rounded-lg p-3 sm:p-4 space-y-3" data-testid={`card-leave-${leave.id}`}>
-                <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3">
-                  <div className="space-y-2 flex-1">
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                      <span className="font-medium text-sm sm:text-base">
-                        {formatDate(leave.startDate)} to {formatDate(leave.endDate)}
-                      </span>
-                      <div className="flex flex-wrap gap-1 sm:gap-2">
-                        <span className="px-2 py-1 bg-gray-100 text-gray-800 text-xs rounded">{leave.daysCount} days</span>
-                        <span className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded">{leave.leaveType}</span>
+            {leaveRequests.map((leave: LeaveRequest) => {
+              const hasPenalty = (leave.overstayPenaltyDays && leave.overstayPenaltyDays > 0) || 
+                                 (leave.intimationPenaltyDays && leave.intimationPenaltyDays > 0);
+              const totalPenaltyDays = (leave.overstayPenaltyDays || 0) + (leave.intimationPenaltyDays || 0);
+              
+              return (
+                <div key={leave.id} className={`border rounded-lg p-3 sm:p-4 space-y-3 ${hasPenalty ? 'border-red-300 bg-red-50' : ''}`} data-testid={`card-leave-${leave.id}`}>
+                  <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-3">
+                    <div className="space-y-2 flex-1">
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                        <span className="font-medium text-sm sm:text-base">
+                          {formatDate(leave.startDate)} to {formatDate(leave.endDate)}
+                          {leave.actualEndDate && leave.actualEndDate !== leave.endDate && (
+                            <span className="text-red-600 ml-2">(Returned: {formatDate(leave.actualEndDate)})</span>
+                          )}
+                        </span>
+                        <div className="flex flex-wrap gap-1 sm:gap-2">
+                          <span className="px-2 py-1 bg-gray-100 text-gray-800 text-xs rounded">{leave.daysCount} days sanctioned</span>
+                          {leave.actualDaysCount && leave.actualDaysCount !== leave.daysCount && (
+                            <span className="px-2 py-1 bg-orange-100 text-orange-800 text-xs rounded">{leave.actualDaysCount} days actual</span>
+                          )}
+                          <span className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded">{leave.leaveType}</span>
+                        </div>
                       </div>
+                      <p className="text-gray-600 text-sm">{leave.reason}</p>
+                      <p className="text-xs text-gray-500">{formatFiscalYear(leave.year)}</p>
+                      
+                      {/* Penalty Information */}
+                      {hasPenalty && (
+                        <div className="mt-2 p-2 bg-red-100 rounded-lg border border-red-200">
+                          <p className="text-sm font-medium text-red-700">Penalties Applied:</p>
+                          <div className="text-xs text-red-600 space-y-1 mt-1">
+                            {leave.overstayDays && leave.overstayDays > 0 && (
+                              <p>Overstay: {leave.overstayDays} days x 1.5 = <strong>{leave.overstayPenaltyDays} penalty days</strong></p>
+                            )}
+                            {leave.intimationPenaltyDays && leave.intimationPenaltyDays > 0 && (
+                              <p>Late Intimation: <strong>{leave.intimationPenaltyDays} penalty days</strong></p>
+                            )}
+                            <p className="font-bold border-t border-red-300 pt-1 mt-1">Total Penalty: {totalPenaltyDays} days</p>
+                          </div>
+                        </div>
+                      )}
+                      
+                      {/* Intimation Status */}
+                      {leave.intimatedInTime === false && (
+                        <span className="inline-flex items-center px-2 py-1 bg-red-100 text-red-700 text-xs rounded">
+                          Not Intimated in Time
+                        </span>
+                      )}
                     </div>
-                    <p className="text-gray-600 text-sm">{leave.reason}</p>
-                    <p className="text-xs text-gray-500">{formatFiscalYear(leave.year)}</p>
-                  </div>
-                  <div className="flex gap-2 flex-shrink-0 w-full sm:w-auto">
-                    <button 
-                      onClick={() => handleEdit(leave)}
-                      className="bg-blue-100 hover:bg-blue-200 text-blue-700 px-4 py-3 rounded text-xs font-medium flex-1 sm:flex-none touch-manipulation smooth-button min-h-[44px]"
-                      data-testid={`button-edit-${leave.id}`}
-                    >
-                      Edit
-                    </button>
-                    <button 
-                      onClick={() => {
-                        if (confirm('Are you sure you want to delete this leave record?')) {
-                          deleteLeave.mutate(leave.id);
-                        }
-                      }}
-                      className="bg-red-100 hover:bg-red-200 text-red-700 px-4 py-3 rounded text-xs font-medium flex-1 sm:flex-none touch-manipulation smooth-button min-h-[44px]"
-                      data-testid={`button-delete-${leave.id}`}
-                    >
-                      Delete
-                    </button>
+                    <div className="flex gap-2 flex-shrink-0 w-full sm:w-auto">
+                      <button 
+                        onClick={() => handleEdit(leave)}
+                        className="bg-blue-100 hover:bg-blue-200 text-blue-700 px-4 py-3 rounded text-xs font-medium flex-1 sm:flex-none touch-manipulation smooth-button min-h-[44px]"
+                        data-testid={`button-edit-${leave.id}`}
+                      >
+                        Edit
+                      </button>
+                      <button 
+                        onClick={() => {
+                          if (confirm('Are you sure you want to delete this leave record?')) {
+                            deleteLeave.mutate(leave.id);
+                          }
+                        }}
+                        className="bg-red-100 hover:bg-red-200 text-red-700 px-4 py-3 rounded text-xs font-medium flex-1 sm:flex-none touch-manipulation smooth-button min-h-[44px]"
+                        data-testid={`button-delete-${leave.id}`}
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <div className="text-center text-gray-500 py-8">
