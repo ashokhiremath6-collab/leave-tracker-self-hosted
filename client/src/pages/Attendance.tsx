@@ -631,97 +631,6 @@ export default function Attendance() {
         </div>
       )}
 
-      {/* Clear Attendance Data (Super Admin only) */}
-      {isSuperAdmin && (
-        <div className="bg-red-50 border border-red-200 rounded-lg shadow p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-lg font-semibold text-red-800">Clear Attendance Data</h2>
-              <p className="text-sm text-red-600">Delete all attendance records for a specific month (experimental data cleanup)</p>
-            </div>
-            <button
-              onClick={() => setShowClearMonthDialog(true)}
-              className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 flex items-center gap-2"
-            >
-              <Trash2 className="h-4 w-4" />
-              Clear Month
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Clear Month Confirmation Dialog */}
-      {showClearMonthDialog && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setShowClearMonthDialog(false)}>
-          <div className="bg-white rounded-lg p-6 max-w-md w-full" onClick={e => e.stopPropagation()}>
-            <h3 className="text-lg font-semibold mb-4 text-red-800">Clear Attendance Data</h3>
-            <p className="text-sm text-gray-600 mb-4">This will permanently delete all attendance records for the selected month. This action cannot be undone.</p>
-            
-            <div className="flex gap-4 mb-6">
-              <div className="flex-1">
-                <label className="block text-sm font-medium text-gray-700 mb-1">Month</label>
-                <select
-                  value={clearMonth}
-                  onChange={(e) => setClearMonth(parseInt(e.target.value))}
-                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500"
-                >
-                  <option value={1}>January</option>
-                  <option value={2}>February</option>
-                  <option value={3}>March</option>
-                  <option value={4}>April</option>
-                  <option value={5}>May</option>
-                  <option value={6}>June</option>
-                  <option value={7}>July</option>
-                  <option value={8}>August</option>
-                  <option value={9}>September</option>
-                  <option value={10}>October</option>
-                  <option value={11}>November</option>
-                  <option value={12}>December</option>
-                </select>
-              </div>
-              <div className="flex-1">
-                <label className="block text-sm font-medium text-gray-700 mb-1">Year</label>
-                <select
-                  value={clearYear}
-                  onChange={(e) => setClearYear(parseInt(e.target.value))}
-                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500"
-                >
-                  <option value={2025}>2025</option>
-                  <option value={2026}>2026</option>
-                  <option value={2027}>2027</option>
-                </select>
-              </div>
-            </div>
-            
-            <div className="flex justify-end gap-2">
-              <button
-                onClick={() => setShowClearMonthDialog(false)}
-                className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => clearMonthMutation.mutate({ year: clearYear, month: clearMonth })}
-                disabled={clearMonthMutation.isPending}
-                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 flex items-center gap-2"
-              >
-                {clearMonthMutation.isPending ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Deleting...
-                  </>
-                ) : (
-                  <>
-                    <Trash2 className="h-4 w-4" />
-                    Delete All Records
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Current Month Attendance Records */}
       <div className="bg-white rounded-lg shadow p-6">
         <h2 className="text-lg font-semibold mb-4">
@@ -998,6 +907,97 @@ export default function Attendance() {
                 className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-blue-300"
               >
                 {updateRecordMutation.isPending ? 'Saving...' : 'Save'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Clear Attendance Data (Super Admin only) */}
+      {isSuperAdmin && (
+        <div className="bg-red-50 border border-red-200 rounded-lg shadow p-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-lg font-semibold text-red-800">Clear Attendance Data</h2>
+              <p className="text-sm text-red-600">Delete all attendance records for a specific month (experimental data cleanup)</p>
+            </div>
+            <button
+              onClick={() => setShowClearMonthDialog(true)}
+              className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 flex items-center gap-2"
+            >
+              <Trash2 className="h-4 w-4" />
+              Clear Month
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Clear Month Confirmation Dialog */}
+      {showClearMonthDialog && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setShowClearMonthDialog(false)}>
+          <div className="bg-white rounded-lg p-6 max-w-md w-full" onClick={e => e.stopPropagation()}>
+            <h3 className="text-lg font-semibold mb-4 text-red-800">Clear Attendance Data</h3>
+            <p className="text-sm text-gray-600 mb-4">This will permanently delete all attendance records for the selected month. This action cannot be undone.</p>
+            
+            <div className="flex gap-4 mb-6">
+              <div className="flex-1">
+                <label className="block text-sm font-medium text-gray-700 mb-1">Month</label>
+                <select
+                  value={clearMonth}
+                  onChange={(e) => setClearMonth(parseInt(e.target.value))}
+                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500"
+                >
+                  <option value={1}>January</option>
+                  <option value={2}>February</option>
+                  <option value={3}>March</option>
+                  <option value={4}>April</option>
+                  <option value={5}>May</option>
+                  <option value={6}>June</option>
+                  <option value={7}>July</option>
+                  <option value={8}>August</option>
+                  <option value={9}>September</option>
+                  <option value={10}>October</option>
+                  <option value={11}>November</option>
+                  <option value={12}>December</option>
+                </select>
+              </div>
+              <div className="flex-1">
+                <label className="block text-sm font-medium text-gray-700 mb-1">Year</label>
+                <select
+                  value={clearYear}
+                  onChange={(e) => setClearYear(parseInt(e.target.value))}
+                  className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500"
+                >
+                  <option value={2025}>2025</option>
+                  <option value={2026}>2026</option>
+                  <option value={2027}>2027</option>
+                </select>
+              </div>
+            </div>
+            
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => setShowClearMonthDialog(false)}
+                className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => clearMonthMutation.mutate({ year: clearYear, month: clearMonth })}
+                disabled={clearMonthMutation.isPending}
+                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 flex items-center gap-2"
+              >
+                {clearMonthMutation.isPending ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Deleting...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="h-4 w-4" />
+                    Delete All Records
+                  </>
+                )}
               </button>
             </div>
           </div>
