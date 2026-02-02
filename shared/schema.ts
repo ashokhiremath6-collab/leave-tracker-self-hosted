@@ -274,6 +274,23 @@ export const attendanceRecords = pgTable("attendance_records", {
   index("idx_attendance_records_approval_status").on(table.approvalStatus),
 ]);
 
+// Absence records table for tracking employee absences (with/without intimation)
+export const absenceRecords = pgTable("absence_records", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => organizations.id),
+  employeeId: varchar("employee_id").notNull().references(() => employees.id),
+  date: varchar("date").notNull(), // DD/MM/YYYY format
+  absenceType: varchar("absence_type").notNull(), // 'with_intimation' or 'without_intimation'
+  notes: varchar("notes"),
+  markedBy: varchar("marked_by").references(() => users.id), // Admin who marked the absence
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("idx_absence_records_tenant_id").on(table.tenantId),
+  index("idx_absence_records_employee_id").on(table.employeeId),
+  index("idx_absence_records_date").on(table.date),
+  unique("absence_records_employee_date_unique").on(table.employeeId, table.date),
+]);
+
 // Validation schemas
 export const insertOrganizationSchema = createInsertSchema(organizations).omit({
   id: true,
@@ -446,6 +463,15 @@ export const insertAttendanceRecordSchema = createInsertSchema(attendanceRecords
   notes: z.string().optional(),
 });
 
+export const insertAbsenceRecordSchema = createInsertSchema(absenceRecords).omit({
+  id: true,
+  tenantId: true, // Will be injected by middleware
+  createdAt: true,
+}).extend({
+  absenceType: z.enum(["with_intimation", "without_intimation"]),
+  notes: z.string().optional(),
+});
+
 // Types
 export type Organization = typeof organizations.$inferSelect;
 export type User = typeof users.$inferSelect;
@@ -459,6 +485,7 @@ export type DogWalk = typeof dogWalks.$inferSelect;
 export type AuditLog = typeof auditLogs.$inferSelect;
 export type Penalty = typeof penalties.$inferSelect;
 export type AttendanceRecord = typeof attendanceRecords.$inferSelect;
+export type AbsenceRecord = typeof absenceRecords.$inferSelect;
 export type InsertOrganization = z.infer<typeof insertOrganizationSchema>;
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type InsertEmployee = z.infer<typeof insertEmployeeSchema>;
@@ -471,6 +498,7 @@ export type InsertDogWalk = z.infer<typeof insertDogWalkSchema>;
 export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
 export type InsertPenalty = z.infer<typeof insertPenaltySchema>;
 export type InsertAttendanceRecord = z.infer<typeof insertAttendanceRecordSchema>;
+export type InsertAbsenceRecord = z.infer<typeof insertAbsenceRecordSchema>;
 
 // API Response types
 export type LeaveBalance = {
@@ -623,5 +651,20 @@ export const attendanceRecordsRelations = relations(attendanceRecords, ({ one })
   employee: one(employees, {
     fields: [attendanceRecords.employeeId],
     references: [employees.id],
+  }),
+}));
+
+export const absenceRecordsRelations = relations(absenceRecords, ({ one }) => ({
+  organization: one(organizations, {
+    fields: [absenceRecords.tenantId],
+    references: [organizations.id],
+  }),
+  employee: one(employees, {
+    fields: [absenceRecords.employeeId],
+    references: [employees.id],
+  }),
+  markedByUser: one(users, {
+    fields: [absenceRecords.markedBy],
+    references: [users.id],
   }),
 }));

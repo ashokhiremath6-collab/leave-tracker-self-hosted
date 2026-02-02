@@ -1653,4 +1653,72 @@ router.delete('/api/attendance/clear-month/:year/:month', isSuperAdmin, async (r
   }
 });
 
+// Absence Records routes
+router.get('/api/absence-records', isAdmin, async (req, res) => {
+  try {
+    const records = await storage.getAbsenceRecords(req.tenantId);
+    res.json(records);
+  } catch (error) {
+    console.error('Failed to get absence records:', error);
+    res.status(500).json({ error: 'Failed to get absence records' });
+  }
+});
+
+router.get('/api/absence-records/employee/:employeeId', isAdmin, async (req, res) => {
+  try {
+    const records = await storage.getAbsenceRecordsByEmployee(req.params.employeeId, req.tenantId);
+    res.json(records);
+  } catch (error) {
+    console.error('Failed to get employee absence records:', error);
+    res.status(500).json({ error: 'Failed to get absence records' });
+  }
+});
+
+router.post('/api/absence-records', isAdmin, async (req, res) => {
+  try {
+    const { employeeId, date, absenceType, notes } = req.body;
+    
+    if (!employeeId || !date || !absenceType) {
+      return res.status(400).json({ error: 'Missing required fields: employeeId, date, absenceType' });
+    }
+    
+    if (!['with_intimation', 'without_intimation'].includes(absenceType)) {
+      return res.status(400).json({ error: 'absenceType must be "with_intimation" or "without_intimation"' });
+    }
+    
+    const record = await storage.createAbsenceRecord({
+      employeeId,
+      date,
+      absenceType,
+      notes: notes || null,
+      markedBy: req.user?.id || null,
+      tenantId: req.tenantId,
+    });
+    
+    await logAction(req, 'create', 'absence', record.id, `${date}`, `Marked ${absenceType === 'without_intimation' ? 'absent without intimation' : 'absent with intimation'}`);
+    
+    res.json(record);
+  } catch (error: any) {
+    console.error('Failed to create absence record:', error);
+    if (error.code === '23505') {
+      return res.status(409).json({ error: 'An absence record already exists for this employee on this date' });
+    }
+    res.status(500).json({ error: 'Failed to create absence record' });
+  }
+});
+
+router.delete('/api/absence-records/:id', isAdmin, async (req, res) => {
+  try {
+    const deleted = await storage.deleteAbsenceRecord(req.params.id, req.tenantId);
+    if (!deleted) {
+      return res.status(404).json({ error: 'Absence record not found' });
+    }
+    await logAction(req, 'delete', 'absence', req.params.id, '', 'Deleted absence record');
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Failed to delete absence record:', error);
+    res.status(500).json({ error: 'Failed to delete absence record' });
+  }
+});
+
 export default router;

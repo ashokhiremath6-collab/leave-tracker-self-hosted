@@ -18,7 +18,6 @@ const leaveFormSchema = z.object({
   leaveType: z.string(),
   reason: z.string(),
   intimatedInTime: z.boolean().optional().default(true),
-  absenceWithoutPermission: z.boolean().optional().default(false),
 });
 
 type LeaveFormValues = z.infer<typeof leaveFormSchema>;
@@ -47,7 +46,6 @@ interface LeaveRequest {
   overstayDays?: number | null;
   overstayPenaltyDays?: number | null;
   intimationPenaltyDays?: number | null;
-  absenceWithoutPermission?: boolean | null;
 }
 
 interface LeaveBalance {
@@ -139,7 +137,6 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
       leaveType: "annual",
       reason: "",
       intimatedInTime: true,
-      absenceWithoutPermission: false,
     },
   });
 
@@ -163,7 +160,6 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
           daysCount, // Sanctioned days
           actualDaysCount: actualDaysCount || null, // Actual days
           intimatedInTime: data.intimatedInTime,
-          absenceWithoutPermission: data.absenceWithoutPermission,
           // employeeId and year are handled server-side
         }),
       });
@@ -248,7 +244,6 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
       leaveType: leave.leaveType,
       reason: leave.reason || "",
       intimatedInTime: leave.intimatedInTime ?? true,
-      absenceWithoutPermission: leave.absenceWithoutPermission ?? false,
     });
   };
 
@@ -264,7 +259,6 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
       leaveType: "annual",
       reason: "",
       intimatedInTime: true,
-      absenceWithoutPermission: false,
     });
   };
 
@@ -413,25 +407,8 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
             {editingLeave ? 'Edit Leave Record' : 'Add Leave Record'}
           </h3>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            {/* Absence Without Permission Toggle - Show first so it controls form layout */}
-            <div className="flex items-center gap-3 p-3 bg-red-50 rounded-lg border border-red-200">
-              <label className="relative inline-flex items-center cursor-pointer">
-                <input
-                  type="checkbox"
-                  {...register("absenceWithoutPermission")}
-                  className="sr-only peer"
-                />
-                <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-red-100 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-red-500"></div>
-              </label>
-              <div>
-                <span className="text-sm font-medium text-red-700">Absence Without Permission</span>
-                <p className="text-xs text-gray-600">Mark if employee was absent without prior approval.</p>
-                <p className="text-xs text-red-600 font-medium">If checked, leave days will count as DOUBLE (2x) in deductions.</p>
-              </div>
-            </div>
-            
-            {/* Date fields - simplified when absence without permission */}
-            <div className={`grid grid-cols-1 ${watch('absenceWithoutPermission') ? 'md:grid-cols-2' : 'md:grid-cols-3'} gap-4`}>
+            {/* Date fields */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
                 <input
@@ -444,9 +421,7 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
                 {errors.startDate && <p className="text-red-500 text-xs mt-1">{errors.startDate.message}</p>}
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  {watch('absenceWithoutPermission') ? 'End Date' : 'Sanctioned End Date'}
-                </label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Sanctioned End Date</label>
                 <input
                   type="date"
                   onChange={(e) => handleDateChange('endDate', e.target.value)}
@@ -456,40 +431,35 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
                 />
                 {errors.endDate && <p className="text-red-500 text-xs mt-1">{errors.endDate.message}</p>}
               </div>
-              {/* Only show Actual Return Date when NOT absence without permission */}
-              {!watch('absenceWithoutPermission') && (
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Actual Return Date <span className="text-gray-400 text-xs">(if different)</span></label>
-                  <input
-                    type="date"
-                    onChange={(e) => handleDateChange('actualEndDate', e.target.value)}
-                    value={watch('actualEndDate') ? format(parse(watch('actualEndDate'), 'dd/MM/yyyy', new Date()), 'yyyy-MM-dd') : ''}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    data-testid="input-actual-end-date"
-                  />
-                  <p className="text-gray-400 text-xs mt-1">Leave empty if returned on sanctioned date</p>
-                </div>
-              )}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Actual Return Date <span className="text-gray-400 text-xs">(if different)</span></label>
+                <input
+                  type="date"
+                  onChange={(e) => handleDateChange('actualEndDate', e.target.value)}
+                  value={watch('actualEndDate') ? format(parse(watch('actualEndDate'), 'dd/MM/yyyy', new Date()), 'yyyy-MM-dd') : ''}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  data-testid="input-actual-end-date"
+                />
+                <p className="text-gray-400 text-xs mt-1">Leave empty if returned on sanctioned date</p>
+              </div>
             </div>
             
-            {/* Intimation Toggle - Only show when NOT absence without permission */}
-            {!watch('absenceWithoutPermission') && (
-              <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
-                <label className="relative inline-flex items-center cursor-pointer">
-                  <input
-                    type="checkbox"
-                    {...register("intimatedInTime")}
-                    className="sr-only peer"
-                  />
-                  <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-100 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-500"></div>
-                </label>
-                <div>
-                  <span className="text-sm font-medium text-gray-700">Intimated in Time</span>
-                  <p className="text-xs text-gray-500">Did staff inform about arrival at least 1 day in advance?</p>
-                  <p className="text-xs text-red-500">If unchecked, 3-day penalty will be applied automatically.</p>
-                </div>
+            {/* Intimation Toggle */}
+            <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
+              <label className="relative inline-flex items-center cursor-pointer">
+                <input
+                  type="checkbox"
+                  {...register("intimatedInTime")}
+                  className="sr-only peer"
+                />
+                <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-100 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-500"></div>
+              </label>
+              <div>
+                <span className="text-sm font-medium text-gray-700">Intimated in Time</span>
+                <p className="text-xs text-gray-500">Did staff inform about arrival at least 1 day in advance?</p>
+                <p className="text-xs text-red-500">If unchecked, 3-day penalty will be applied automatically.</p>
               </div>
-            )}
+            </div>
             
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Leave Type</label>
@@ -572,10 +542,10 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
                           )}
                         </span>
                         <div className="flex flex-wrap gap-1 sm:gap-2">
-                          <span className={`px-2 py-1 text-xs rounded ${leave.absenceWithoutPermission ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-800'}`}>
-                            {leave.daysCount} {leave.absenceWithoutPermission ? 'days absent' : 'days sanctioned'}
+                          <span className="px-2 py-1 text-xs rounded bg-gray-100 text-gray-800">
+                            {leave.daysCount} days sanctioned
                           </span>
-                          {!leave.absenceWithoutPermission && leave.actualDaysCount && leave.actualDaysCount !== leave.daysCount && (
+                          {leave.actualDaysCount && leave.actualDaysCount !== leave.daysCount && (
                             <span className="px-2 py-1 bg-orange-100 text-orange-800 text-xs rounded">{leave.actualDaysCount} days actual</span>
                           )}
                           <span className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded">{leave.leaveType}</span>
@@ -604,13 +574,6 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
                       {leave.intimatedInTime === false && (
                         <span className="inline-flex items-center px-2 py-1 bg-red-100 text-red-700 text-xs rounded">
                           Not Intimated in Time
-                        </span>
-                      )}
-                      
-                      {/* Absence Without Permission Status */}
-                      {leave.absenceWithoutPermission && (
-                        <span className="inline-flex items-center px-2 py-1 bg-red-600 text-white text-xs rounded font-medium">
-                          Absence Without Permission (2x days)
                         </span>
                       )}
                     </div>

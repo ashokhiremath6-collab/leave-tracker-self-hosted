@@ -13,6 +13,7 @@ import {
   penalties,
   attendanceRecords,
   workLocations,
+  absenceRecords,
   type Organization,
   type User,
   type Employee,
@@ -26,6 +27,7 @@ import {
   type Penalty,
   type AttendanceRecord,
   type WorkLocation,
+  type AbsenceRecord,
   type InsertOrganization,
   type InsertUser,
   type InsertEmployee,
@@ -39,6 +41,7 @@ import {
   type InsertPenalty,
   type InsertAttendanceRecord,
   type InsertWorkLocation,
+  type InsertAbsenceRecord,
   type OvertimeMonthlySummary,
   type DogWalkMonthlySummary
 } from "@shared/schema";
@@ -163,6 +166,12 @@ export interface IStorage {
   createWorkLocation(location: InsertWorkLocation & { tenantId: string }): Promise<WorkLocation>;
   updateWorkLocation(id: string, location: Partial<InsertWorkLocation>, tenantId: string): Promise<WorkLocation>;
   deleteWorkLocation(id: string, tenantId: string): Promise<boolean>;
+  
+  // Absence record methods (tenant-scoped)
+  getAbsenceRecords(tenantId: string): Promise<AbsenceRecord[]>;
+  getAbsenceRecordsByEmployee(employeeId: string, tenantId: string): Promise<AbsenceRecord[]>;
+  createAbsenceRecord(record: InsertAbsenceRecord & { tenantId: string }): Promise<AbsenceRecord>;
+  deleteAbsenceRecord(id: string, tenantId: string): Promise<boolean>;
 }
 
 // In-memory storage implementation for development
@@ -781,6 +790,22 @@ export class MemStorage implements IStorage {
   async deleteAttendanceRecordsByMonth(year: number, month: number, tenantId: string): Promise<number> {
     return 0;
   }
+
+  async getAbsenceRecords(tenantId: string): Promise<AbsenceRecord[]> {
+    return [];
+  }
+
+  async getAbsenceRecordsByEmployee(employeeId: string, tenantId: string): Promise<AbsenceRecord[]> {
+    return [];
+  }
+
+  async createAbsenceRecord(record: InsertAbsenceRecord & { tenantId: string }): Promise<AbsenceRecord> {
+    throw new Error("Not implemented");
+  }
+
+  async deleteAbsenceRecord(id: string, tenantId: string): Promise<boolean> {
+    return false;
+  }
 }
 
 // Database storage implementation using PostgreSQL
@@ -1103,31 +1128,42 @@ export class DatabaseStorage implements IStorage {
       throw new Error('Employee not found');
     }
     
-    const { getCurrentFiscalYear, ANNUAL_LEAVE_ENTITLEMENT } = await import('@shared/leave-utils');
+    const { getCurrentFiscalYear, ANNUAL_LEAVE_ENTITLEMENT, getFiscalYearFromDateString } = await import('@shared/leave-utils');
     const requestedFiscalYear = fiscalYear || getCurrentFiscalYear();
     
     // Fetch ALL leave requests for this employee to calculate cumulative carry-forward
     const allLeaveRequests = await this.getLeaveRequestsByEmployee(employeeId, tenantId);
     const approvedRequests = allLeaveRequests.filter(req => req.status === 'approved');
     
+    // Fetch absence records for this employee
+    const allAbsenceRecords = await this.getAbsenceRecordsByEmployee(employeeId, tenantId);
+    
     // Group leave requests by fiscal year (using the year column which stores fiscal year)
     // Formula: sanctioned days + overstay penalty + intimation penalty
     // (NOT actual days - that would double count the overstay)
-    // If absence without permission, days count as 2x
     const leaveByFiscalYear = new Map<number, number>();
     const penaltiesByFiscalYear = new Map<number, number>();
     for (const req of approvedRequests) {
       const fy = req.year; // year column now represents fiscal year
       // Use sanctioned days (NOT actual days - to avoid double counting overstay)
       let sanctionedDays = calculateLeaveDays(req.startDate, req.endDate);
-      // If absence without permission, double the days
-      if (req.absenceWithoutPermission) {
-        sanctionedDays = sanctionedDays * 2;
-      }
       // Add penalty days (overstay penalty + intimation penalty)
       const penaltyDays = (req.overstayPenaltyDays || 0) + (req.intimationPenaltyDays || 0);
       leaveByFiscalYear.set(fy, (leaveByFiscalYear.get(fy) || 0) + sanctionedDays + penaltyDays);
       penaltiesByFiscalYear.set(fy, (penaltiesByFiscalYear.get(fy) || 0) + penaltyDays);
+    }
+    
+    // Add absence records to leave calculation
+    // Each absence counts as 1 day, or 2 days if without intimation
+    for (const absence of allAbsenceRecords) {
+      const fy = getFiscalYearFromDateString(absence.date);
+      // If absence without intimation, it counts as 2x (1 for absence + 1 penalty)
+      const absenceDays = absence.absenceType === 'without_intimation' ? 2 : 1;
+      leaveByFiscalYear.set(fy, (leaveByFiscalYear.get(fy) || 0) + absenceDays);
+      // Track penalty days separately for without_intimation absences
+      if (absence.absenceType === 'without_intimation') {
+        penaltiesByFiscalYear.set(fy, (penaltiesByFiscalYear.get(fy) || 0) + 1);
+      }
     }
     
     // Determine the starting fiscal year from earliest leave record only
@@ -1820,6 +1856,26 @@ export class DatabaseStorage implements IStorage {
   async deleteWorkLocation(id: string, tenantId: string): Promise<boolean> {
     const result = await db.delete(workLocations)
       .where(and(eq(workLocations.id, id), eq(workLocations.tenantId, tenantId)));
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  // Absence Record methods
+  async getAbsenceRecords(tenantId: string): Promise<AbsenceRecord[]> {
+    return db.select().from(absenceRecords).where(eq(absenceRecords.tenantId, tenantId));
+  }
+
+  async getAbsenceRecordsByEmployee(employeeId: string, tenantId: string): Promise<AbsenceRecord[]> {
+    return db.select().from(absenceRecords).where(and(eq(absenceRecords.employeeId, employeeId), eq(absenceRecords.tenantId, tenantId)));
+  }
+
+  async createAbsenceRecord(record: InsertAbsenceRecord & { tenantId: string }): Promise<AbsenceRecord> {
+    const [result] = await db.insert(absenceRecords).values(record).returning();
+    return result;
+  }
+
+  async deleteAbsenceRecord(id: string, tenantId: string): Promise<boolean> {
+    const result = await db.delete(absenceRecords)
+      .where(and(eq(absenceRecords.id, id), eq(absenceRecords.tenantId, tenantId)));
     return (result.rowCount ?? 0) > 0;
   }
 }

@@ -31,6 +31,17 @@ interface Employee {
   attendanceRequired?: boolean;
 }
 
+interface AbsenceRecord {
+  id: string;
+  tenantId: string;
+  employeeId: string;
+  date: string;
+  absenceType: 'with_intimation' | 'without_intimation';
+  notes: string | null;
+  markedBy: string | null;
+  createdAt: string;
+}
+
 // Dolphin building coordinates
 const DOLPHIN_LAT = 18.903319;
 const DOLPHIN_LNG = 72.817428;
@@ -110,6 +121,9 @@ export default function Attendance() {
   const [editNotes, setEditNotes] = useState("");
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>("all");
   const [recordForEmployeeId, setRecordForEmployeeId] = useState<string>("");
+  const [absenceModal, setAbsenceModal] = useState<{ employeeId: string; date: string; day: number } | null>(null);
+  const [absenceType, setAbsenceType] = useState<'with_intimation' | 'without_intimation'>('with_intimation');
+  const [absenceNotes, setAbsenceNotes] = useState("");
   
   // Check if user is at Dolphin building
   const isAtDolphin = useMemo(() => {
@@ -164,6 +178,11 @@ export default function Attendance() {
 
   const { data: employees = [] } = useQuery<Employee[]>({
     queryKey: ['/api/employees'],
+    enabled: isAdmin,
+  });
+
+  const { data: absenceRecords = [] } = useQuery<AbsenceRecord[]>({
+    queryKey: ['/api/absence-records'],
     enabled: isAdmin,
   });
 
@@ -379,6 +398,30 @@ export default function Attendance() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/attendance'] });
       queryClient.invalidateQueries({ queryKey: ['/api/attendance/pending'] });
+    },
+  });
+
+  const createAbsenceMutation = useMutation({
+    mutationFn: async (data: { employeeId: string; date: string; absenceType: 'with_intimation' | 'without_intimation'; notes?: string }) => {
+      return apiRequest('/api/absence-records', { 
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/absence-records'] });
+      setAbsenceModal(null);
+      setAbsenceNotes("");
+      setAbsenceType('with_intimation');
+    },
+  });
+
+  const deleteAbsenceMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return apiRequest(`/api/absence-records/${id}`, { method: 'DELETE' });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/absence-records'] });
     },
   });
 
@@ -690,6 +733,10 @@ export default function Attendance() {
                           const clockOut = dayRecords.find(r => r.clockType === 'clock_out');
                           const weeklyOff = dayRecords.find(r => r.clockType === 'weekly_off');
                           
+                          // Check for absence record
+                          const dateForAbsence = `${String(day).padStart(2, '0')}/${String(month + 1).padStart(2, '0')}/${year}`;
+                          const absence = absenceRecords.find(a => a.employeeId === emp.id && a.date === dateForAbsence);
+                          
                           if (weeklyOff) {
                             return (
                               <td key={`${emp.id}-${day}-wo`} colSpan={2} className="border border-gray-300 px-1 py-1 text-center bg-purple-100 text-purple-700 font-medium w-28">
@@ -698,11 +745,53 @@ export default function Attendance() {
                             );
                           }
                           
+                          // Show absence if marked
+                          if (absence) {
+                            return (
+                              <td 
+                                key={`${emp.id}-${day}-absence`} 
+                                colSpan={2} 
+                                className={`border border-gray-300 px-1 py-1 text-center font-medium w-28 cursor-pointer ${
+                                  absence.absenceType === 'without_intimation' 
+                                    ? 'bg-red-200 text-red-800' 
+                                    : 'bg-orange-100 text-orange-700'
+                                }`}
+                                title={`Click to remove. ${absence.absenceType === 'without_intimation' ? 'Absent Without Intimation (2x penalty)' : 'Absent With Intimation'}`}
+                                onClick={() => {
+                                  if (confirm(`Remove ${absence.absenceType === 'without_intimation' ? 'Absent Without Intimation' : 'Absent With Intimation'} for ${emp.name} on ${dateForAbsence}?`)) {
+                                    deleteAbsenceMutation.mutate(absence.id);
+                                  }
+                                }}
+                              >
+                                {absence.absenceType === 'without_intimation' ? 'AWOI' : 'AWI'}
+                              </td>
+                            );
+                          }
+                          
+                          // If no clock in/out records, show clickable cells for marking absence
+                          const hasNoRecords = !clockIn && !clockOut;
+                          
                           return [
-                            <td key={`${emp.id}-${day}-in`} className={`border border-gray-300 px-1 py-1 text-center text-xs w-14 ${clockIn ? 'text-green-700' : 'text-gray-400'}`}>
+                            <td 
+                              key={`${emp.id}-${day}-in`} 
+                              className={`border border-gray-300 px-1 py-1 text-center text-xs w-14 ${clockIn ? 'text-green-700' : 'text-gray-400'} ${hasNoRecords ? 'cursor-pointer hover:bg-gray-100' : ''}`}
+                              onClick={() => {
+                                if (hasNoRecords) {
+                                  setAbsenceModal({ employeeId: emp.id, date: dateForAbsence, day });
+                                }
+                              }}
+                            >
                               {clockIn ? formatTime(clockIn.timestamp) : '-'}
                             </td>,
-                            <td key={`${emp.id}-${day}-out`} className={`border border-gray-300 px-1 py-1 text-center text-xs w-14 ${clockOut ? 'text-red-700' : 'text-gray-400'}`}>
+                            <td 
+                              key={`${emp.id}-${day}-out`} 
+                              className={`border border-gray-300 px-1 py-1 text-center text-xs w-14 ${clockOut ? 'text-red-700' : 'text-gray-400'} ${hasNoRecords ? 'cursor-pointer hover:bg-gray-100' : ''}`}
+                              onClick={() => {
+                                if (hasNoRecords) {
+                                  setAbsenceModal({ employeeId: emp.id, date: dateForAbsence, day });
+                                }
+                              }}
+                            >
                               {clockOut ? formatTime(clockOut.timestamp) : '-'}
                             </td>
                           ];
@@ -1100,6 +1189,96 @@ export default function Attendance() {
                 className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:bg-red-300"
               >
                 {deleteRecordMutation.isPending ? 'Deleting...' : 'Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mark Absence Modal */}
+      {absenceModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setAbsenceModal(null)}>
+          <div className="bg-white rounded-lg p-6 max-w-md w-full" onClick={e => e.stopPropagation()}>
+            <h3 className="text-lg font-semibold mb-2">Mark Absence</h3>
+            <p className="text-gray-600 mb-4">
+              Mark <strong>{employees.find(e => e.id === absenceModal.employeeId)?.name}</strong> as absent on <strong>{absenceModal.date}</strong>
+            </p>
+            
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Absence Type</label>
+                <div className="space-y-2">
+                  <label className="flex items-center gap-3 p-3 border rounded-lg cursor-pointer hover:bg-gray-50">
+                    <input
+                      type="radio"
+                      name="absenceType"
+                      value="with_intimation"
+                      checked={absenceType === 'with_intimation'}
+                      onChange={() => setAbsenceType('with_intimation')}
+                      className="w-4 h-4"
+                    />
+                    <div>
+                      <span className="font-medium text-orange-700">Absent With Intimation (AWI)</span>
+                      <p className="text-xs text-gray-500">Employee informed about the absence in advance</p>
+                    </div>
+                  </label>
+                  <label className="flex items-center gap-3 p-3 border border-red-200 rounded-lg cursor-pointer hover:bg-red-50 bg-red-50/50">
+                    <input
+                      type="radio"
+                      name="absenceType"
+                      value="without_intimation"
+                      checked={absenceType === 'without_intimation'}
+                      onChange={() => setAbsenceType('without_intimation')}
+                      className="w-4 h-4"
+                    />
+                    <div>
+                      <span className="font-medium text-red-700">Absent Without Intimation (AWOI)</span>
+                      <p className="text-xs text-red-600 font-medium">2x penalty applied - days count as double in leave deduction</p>
+                    </div>
+                  </label>
+                </div>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Notes (optional)</label>
+                <textarea
+                  value={absenceNotes}
+                  onChange={(e) => setAbsenceNotes(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  rows={2}
+                  placeholder="Add any notes..."
+                />
+              </div>
+            </div>
+            
+            <div className="flex justify-end gap-2 mt-6">
+              <button
+                onClick={() => {
+                  setAbsenceModal(null);
+                  setAbsenceNotes("");
+                  setAbsenceType('with_intimation');
+                }}
+                className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  createAbsenceMutation.mutate({
+                    employeeId: absenceModal.employeeId,
+                    date: absenceModal.date,
+                    absenceType: absenceType,
+                    notes: absenceNotes || undefined,
+                  });
+                }}
+                disabled={createAbsenceMutation.isPending}
+                className={`px-4 py-2 text-white rounded-lg disabled:opacity-50 ${
+                  absenceType === 'without_intimation' 
+                    ? 'bg-red-600 hover:bg-red-700' 
+                    : 'bg-orange-600 hover:bg-orange-700'
+                }`}
+              >
+                {createAbsenceMutation.isPending ? 'Saving...' : 'Mark as Absent'}
               </button>
             </div>
           </div>
