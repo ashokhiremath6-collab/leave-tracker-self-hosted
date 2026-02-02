@@ -234,21 +234,27 @@ export default function Attendance() {
       return date.getDate();
     }));
     
-    const days: { date: number; dayName: string; fullDate: string; status: 'present' | 'absent' | 'holiday'; isSunday: boolean }[] = [];
+    const days: { date: number; dayName: string; fullDate: string; status: 'present' | 'absent' | 'holiday' | 'future'; isSunday: boolean }[] = [];
     const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
     
     for (let day = 1; day <= daysInMonth; day++) {
       const date = new Date(currentYear, currentMonth, day);
+      date.setHours(0, 0, 0, 0);
       const dayOfWeek = date.getDay();
       const isSunday = dayOfWeek === 0;
       const isPresent = presentDatesSet.has(day);
+      const isFuture = date > today;
       
-      let status: 'present' | 'absent' | 'holiday';
+      let status: 'present' | 'absent' | 'holiday' | 'future';
       if (isSunday) {
         status = 'holiday';
       } else if (isPresent) {
         status = 'present';
+      } else if (isFuture) {
+        status = 'future';
       } else {
         status = 'absent';
       }
@@ -569,6 +575,10 @@ export default function Attendance() {
                         ) : day.status === 'holiday' ? (
                           <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
                             Holiday
+                          </span>
+                        ) : day.status === 'future' ? (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-500">
+                            —
                           </span>
                         ) : (
                           <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
