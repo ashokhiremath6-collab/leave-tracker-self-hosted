@@ -229,10 +229,17 @@ export default function Attendance() {
     const currentYear = now.getFullYear();
     const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
     
-    const presentDatesSet = new Set(currentMonthRecords.map(r => {
-      const date = new Date(r.timestamp);
-      return date.getDate();
-    }));
+    // Track days with clock_in/clock_out (actual attendance)
+    const presentDatesSet = new Set(currentMonthRecords
+      .filter(r => r.clockType === 'clock_in' || r.clockType === 'clock_out')
+      .map(r => new Date(r.timestamp).getDate())
+    );
+    
+    // Track days with weekly_off marked
+    const weeklyOffDatesSet = new Set(currentMonthRecords
+      .filter(r => r.clockType === 'weekly_off')
+      .map(r => new Date(r.timestamp).getDate())
+    );
     
     const days: { date: number; dayName: string; fullDate: string; status: 'present' | 'absent' | 'holiday' | 'future'; isSunday: boolean }[] = [];
     const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -246,11 +253,12 @@ export default function Attendance() {
       const dayOfWeek = date.getDay();
       const isSunday = dayOfWeek === 0;
       const isPresent = presentDatesSet.has(day);
+      const isWeeklyOff = weeklyOffDatesSet.has(day);
       const isFuture = date > today;
       
       let status: 'present' | 'absent' | 'holiday' | 'future';
-      if (isSunday) {
-        status = 'holiday';
+      if (isWeeklyOff) {
+        status = 'holiday'; // Weekly off marked by employee
       } else if (isPresent) {
         status = 'present';
       } else if (isFuture) {
@@ -574,8 +582,8 @@ export default function Attendance() {
                             Present
                           </span>
                         ) : day.status === 'holiday' ? (
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                            Holiday
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
+                            Weekly Off
                           </span>
                         ) : day.status === 'future' ? (
                           <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-500">
