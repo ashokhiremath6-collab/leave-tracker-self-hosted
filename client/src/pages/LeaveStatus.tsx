@@ -556,8 +556,8 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
         ) : leaveRequests && leaveRequests.length > 0 ? (
           <div className="space-y-4">
             {leaveRequests.map((leave: LeaveRequest) => {
-              const hasPenalty = (leave.overstayPenaltyDays && leave.overstayPenaltyDays > 0) || 
-                                 (leave.intimationPenaltyDays && leave.intimationPenaltyDays > 0);
+              const hasPenalty = Boolean((leave.overstayPenaltyDays && leave.overstayPenaltyDays > 0) || 
+                                 (leave.intimationPenaltyDays && leave.intimationPenaltyDays > 0));
               const totalPenaltyDays = (leave.overstayPenaltyDays || 0) + (leave.intimationPenaltyDays || 0);
               
               return (
