@@ -572,8 +572,10 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
                           )}
                         </span>
                         <div className="flex flex-wrap gap-1 sm:gap-2">
-                          <span className="px-2 py-1 bg-gray-100 text-gray-800 text-xs rounded">{leave.daysCount} days sanctioned</span>
-                          {leave.actualDaysCount && leave.actualDaysCount !== leave.daysCount && (
+                          <span className={`px-2 py-1 text-xs rounded ${leave.absenceWithoutPermission ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-800'}`}>
+                            {leave.daysCount} {leave.absenceWithoutPermission ? 'days absent' : 'days sanctioned'}
+                          </span>
+                          {!leave.absenceWithoutPermission && leave.actualDaysCount && leave.actualDaysCount !== leave.daysCount && (
                             <span className="px-2 py-1 bg-orange-100 text-orange-800 text-xs rounded">{leave.actualDaysCount} days actual</span>
                           )}
                           <span className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded">{leave.leaveType}</span>
