@@ -685,26 +685,24 @@ export default function LeaveStatus() {
         <p className="mt-1 text-gray-600">Manage employee leave records and track balances</p>
       </div>
 
-      {/* Employee Tabs - Mobile Optimized */}
-      <div className="border-b border-gray-200 mb-6">
-        <nav className="-mb-px flex overflow-x-auto scrollbar-hide momentum-scroll">
-          <div className="flex space-x-1 sm:space-x-4 min-w-full">
-            {employees.map((employee) => (
-              <button
-                key={employee.id}
-                onClick={() => setActiveTab(employee.id)}
-                className={`py-3 px-3 sm:px-4 border-b-2 font-medium text-sm whitespace-nowrap flex-shrink-0 min-w-0 touch-manipulation smooth-tab ${
-                  activeTab === employee.id
-                    ? 'border-blue-500 text-blue-600 bg-blue-50'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 hover:bg-gray-50'
-                }`}
-                data-testid={`tab-employee-${employee.id}`}
-              >
-                <span className="truncate max-w-[120px] sm:max-w-none">{employee.name}</span>
-              </button>
-            ))}
-          </div>
-        </nav>
+      {/* Employee Selector Dropdown */}
+      <div className="mb-6">
+        <label htmlFor="employee-select" className="block text-sm font-medium text-gray-700 mb-2">
+          Select Employee
+        </label>
+        <select
+          id="employee-select"
+          value={activeTab || ''}
+          onChange={(e) => setActiveTab(e.target.value)}
+          className="block w-full max-w-md px-4 py-3 text-base border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
+          data-testid="select-employee"
+        >
+          {employees.map((employee) => (
+            <option key={employee.id} value={employee.id}>
+              {employee.name}
+            </option>
+          ))}
+        </select>
       </div>
 
       {/* Active Employee Content */}
