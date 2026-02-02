@@ -18,6 +18,7 @@ const leaveFormSchema = z.object({
   leaveType: z.string(),
   reason: z.string(),
   intimatedInTime: z.boolean().optional().default(true),
+  absenceWithoutPermission: z.boolean().optional().default(false),
 });
 
 type LeaveFormValues = z.infer<typeof leaveFormSchema>;
@@ -46,6 +47,7 @@ interface LeaveRequest {
   overstayDays?: number | null;
   overstayPenaltyDays?: number | null;
   intimationPenaltyDays?: number | null;
+  absenceWithoutPermission?: boolean | null;
 }
 
 interface LeaveBalance {
@@ -137,6 +139,7 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
       leaveType: "annual",
       reason: "",
       intimatedInTime: true,
+      absenceWithoutPermission: false,
     },
   });
 
@@ -160,6 +163,7 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
           daysCount, // Sanctioned days
           actualDaysCount: actualDaysCount || null, // Actual days
           intimatedInTime: data.intimatedInTime,
+          absenceWithoutPermission: data.absenceWithoutPermission,
           // employeeId and year are handled server-side
         }),
       });
@@ -244,6 +248,7 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
       leaveType: leave.leaveType,
       reason: leave.reason || "",
       intimatedInTime: leave.intimatedInTime ?? true,
+      absenceWithoutPermission: leave.absenceWithoutPermission ?? false,
     });
   };
 
@@ -259,6 +264,7 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
       leaveType: "annual",
       reason: "",
       intimatedInTime: true,
+      absenceWithoutPermission: false,
     });
   };
 
@@ -460,6 +466,23 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
               </div>
             </div>
             
+            {/* Absence Without Permission Toggle */}
+            <div className="flex items-center gap-3 p-3 bg-red-50 rounded-lg border border-red-200">
+              <label className="relative inline-flex items-center cursor-pointer">
+                <input
+                  type="checkbox"
+                  {...register("absenceWithoutPermission")}
+                  className="sr-only peer"
+                />
+                <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-red-100 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-red-500"></div>
+              </label>
+              <div>
+                <span className="text-sm font-medium text-red-700">Absence Without Permission</span>
+                <p className="text-xs text-gray-600">Mark if employee was absent without prior approval.</p>
+                <p className="text-xs text-red-600 font-medium">If checked, leave days will count as DOUBLE (2x) in deductions.</p>
+              </div>
+            </div>
+            
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Leave Type</label>
               <select 
@@ -571,6 +594,13 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
                       {leave.intimatedInTime === false && (
                         <span className="inline-flex items-center px-2 py-1 bg-red-100 text-red-700 text-xs rounded">
                           Not Intimated in Time
+                        </span>
+                      )}
+                      
+                      {/* Absence Without Permission Status */}
+                      {leave.absenceWithoutPermission && (
+                        <span className="inline-flex items-center px-2 py-1 bg-red-600 text-white text-xs rounded font-medium">
+                          Absence Without Permission (2x days)
                         </span>
                       )}
                     </div>

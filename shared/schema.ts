@@ -106,6 +106,7 @@ export const leaveRequests = pgTable("leave_requests", {
   overstayDays: integer("overstay_days").default(0), // Actual days - Sanctioned days (excess days)
   overstayPenaltyDays: real("overstay_penalty_days").default(0), // overstayDays * 1.5
   intimationPenaltyDays: integer("intimation_penalty_days").default(0), // 3 days if not intimated in time
+  absenceWithoutPermission: boolean("absence_without_permission").default(false), // If true, days count as 2x in leave balance
 }, (table) => [
   index("idx_leave_requests_tenant_id").on(table.tenantId),
   index("idx_leave_requests_employee_id").on(table.employeeId),
