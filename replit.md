@@ -107,6 +107,15 @@ Preferred communication style: Simple, everyday language.
 - Clock In/Clock Out functionality with monthly calendar view
 - Admin can view all employee attendance and approve/reject pending requests
 
+**Absence Tracking (on Attendance Page)**:
+- Admins can mark employees as absent by clicking empty cells in the attendance grid
+- Two absence types available:
+  - **AWI (Absent With Intimation)**: Counts as 1 day of leave (orange badge)
+  - **AWOI (Absent Without Intimation)**: Counts as 2x days (1 absence + 1 penalty day) in leave balance (red badge)
+- Absence records stored separately in absence_records table with date format DD/MM/YYYY
+- Leave balance calculation automatically incorporates absence records
+- Click on existing absence badges to delete them
+
 ## External Dependencies
 
 **UI Framework**: Radix UI primitives for accessible, unstyled components
