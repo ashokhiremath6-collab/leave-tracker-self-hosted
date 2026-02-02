@@ -413,60 +413,7 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
             {editingLeave ? 'Edit Leave Record' : 'Add Leave Record'}
           </h3>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
-                <input
-                  type="date"
-                  onChange={(e) => handleDateChange('startDate', e.target.value)}
-                  value={watch('startDate') ? format(parse(watch('startDate'), 'dd/MM/yyyy', new Date()), 'yyyy-MM-dd') : ''}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  data-testid="input-start-date"
-                />
-                {errors.startDate && <p className="text-red-500 text-xs mt-1">{errors.startDate.message}</p>}
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Sanctioned End Date</label>
-                <input
-                  type="date"
-                  onChange={(e) => handleDateChange('endDate', e.target.value)}
-                  value={watch('endDate') ? format(parse(watch('endDate'), 'dd/MM/yyyy', new Date()), 'yyyy-MM-dd') : ''}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  data-testid="input-end-date"
-                />
-                {errors.endDate && <p className="text-red-500 text-xs mt-1">{errors.endDate.message}</p>}
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Actual Return Date <span className="text-gray-400 text-xs">(if different)</span></label>
-                <input
-                  type="date"
-                  onChange={(e) => handleDateChange('actualEndDate', e.target.value)}
-                  value={watch('actualEndDate') ? format(parse(watch('actualEndDate'), 'dd/MM/yyyy', new Date()), 'yyyy-MM-dd') : ''}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  data-testid="input-actual-end-date"
-                />
-                <p className="text-gray-400 text-xs mt-1">Leave empty if returned on sanctioned date</p>
-              </div>
-            </div>
-            
-            {/* Intimation Toggle */}
-            <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
-              <label className="relative inline-flex items-center cursor-pointer">
-                <input
-                  type="checkbox"
-                  {...register("intimatedInTime")}
-                  className="sr-only peer"
-                />
-                <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-100 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-500"></div>
-              </label>
-              <div>
-                <span className="text-sm font-medium text-gray-700">Intimated in Time</span>
-                <p className="text-xs text-gray-500">Did staff inform about arrival at least 1 day in advance?</p>
-                <p className="text-xs text-red-500">If unchecked, 3-day penalty will be applied automatically.</p>
-              </div>
-            </div>
-            
-            {/* Absence Without Permission Toggle */}
+            {/* Absence Without Permission Toggle - Show first so it controls form layout */}
             <div className="flex items-center gap-3 p-3 bg-red-50 rounded-lg border border-red-200">
               <label className="relative inline-flex items-center cursor-pointer">
                 <input
@@ -482,6 +429,67 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
                 <p className="text-xs text-red-600 font-medium">If checked, leave days will count as DOUBLE (2x) in deductions.</p>
               </div>
             </div>
+            
+            {/* Date fields - simplified when absence without permission */}
+            <div className={`grid grid-cols-1 ${watch('absenceWithoutPermission') ? 'md:grid-cols-2' : 'md:grid-cols-3'} gap-4`}>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
+                <input
+                  type="date"
+                  onChange={(e) => handleDateChange('startDate', e.target.value)}
+                  value={watch('startDate') ? format(parse(watch('startDate'), 'dd/MM/yyyy', new Date()), 'yyyy-MM-dd') : ''}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  data-testid="input-start-date"
+                />
+                {errors.startDate && <p className="text-red-500 text-xs mt-1">{errors.startDate.message}</p>}
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  {watch('absenceWithoutPermission') ? 'End Date' : 'Sanctioned End Date'}
+                </label>
+                <input
+                  type="date"
+                  onChange={(e) => handleDateChange('endDate', e.target.value)}
+                  value={watch('endDate') ? format(parse(watch('endDate'), 'dd/MM/yyyy', new Date()), 'yyyy-MM-dd') : ''}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  data-testid="input-end-date"
+                />
+                {errors.endDate && <p className="text-red-500 text-xs mt-1">{errors.endDate.message}</p>}
+              </div>
+              {/* Only show Actual Return Date when NOT absence without permission */}
+              {!watch('absenceWithoutPermission') && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Actual Return Date <span className="text-gray-400 text-xs">(if different)</span></label>
+                  <input
+                    type="date"
+                    onChange={(e) => handleDateChange('actualEndDate', e.target.value)}
+                    value={watch('actualEndDate') ? format(parse(watch('actualEndDate'), 'dd/MM/yyyy', new Date()), 'yyyy-MM-dd') : ''}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    data-testid="input-actual-end-date"
+                  />
+                  <p className="text-gray-400 text-xs mt-1">Leave empty if returned on sanctioned date</p>
+                </div>
+              )}
+            </div>
+            
+            {/* Intimation Toggle - Only show when NOT absence without permission */}
+            {!watch('absenceWithoutPermission') && (
+              <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    {...register("intimatedInTime")}
+                    className="sr-only peer"
+                  />
+                  <div className="w-11 h-6 bg-gray-300 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-100 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-500"></div>
+                </label>
+                <div>
+                  <span className="text-sm font-medium text-gray-700">Intimated in Time</span>
+                  <p className="text-xs text-gray-500">Did staff inform about arrival at least 1 day in advance?</p>
+                  <p className="text-xs text-red-500">If unchecked, 3-day penalty will be applied automatically.</p>
+                </div>
+              </div>
+            )}
             
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Leave Type</label>
