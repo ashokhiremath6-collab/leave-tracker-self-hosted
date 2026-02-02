@@ -444,7 +444,8 @@ export default function Attendance() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!latitude || !longitude) {
+    // Clock in requires location, clock out can proceed without it (will go to pending approval)
+    if (clockType === 'clock_in' && (!latitude || !longitude)) {
       alert("Please wait for location to be captured, or refresh your location.");
       return;
     }
@@ -457,8 +458,8 @@ export default function Attendance() {
     createRecordMutation.mutate({
       clockType,
       photoUrl: "", // No photo required for GPS-based attendance
-      latitude,
-      longitude,
+      latitude: latitude || undefined,
+      longitude: longitude || undefined,
       notes: notes || undefined,
       employeeId: isAdmin ? selectedEmployeeId : undefined,
     });
@@ -983,6 +984,13 @@ export default function Attendance() {
             </button>
           </div>
 
+          {/* Clock out without location note */}
+          {clockType === 'clock_out' && (!latitude || !longitude || locationError) && (
+            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm text-amber-800">
+              <strong>Note:</strong> Clock out without location will be submitted for admin approval.
+            </div>
+          )}
+
           {/* Admin message - use filter dropdown above */}
           {isAdmin && selectedEmployeeId === "all" && (
             <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 text-sm text-yellow-800">
@@ -1011,7 +1019,7 @@ export default function Attendance() {
 
           <button
             type="submit"
-            disabled={!latitude || !longitude || createRecordMutation.isPending || isCapturingLocation || (isAdmin && selectedEmployeeId === "all")}
+            disabled={(clockType === 'clock_in' && (!latitude || !longitude)) || createRecordMutation.isPending || isCapturingLocation || (isAdmin && selectedEmployeeId === "all")}
             className={`w-full py-4 px-4 rounded-lg font-medium flex items-center justify-center gap-2 text-lg ${
               clockType === 'clock_in'
                 ? 'bg-green-600 hover:bg-green-700 text-white disabled:bg-green-300'
