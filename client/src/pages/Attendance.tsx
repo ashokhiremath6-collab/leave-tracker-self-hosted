@@ -527,13 +527,13 @@ export default function Attendance() {
         </div>
       )}
 
-      {/* Monthly Summary - Show detailed view when employee is selected */}
-      {isAdmin && selectedEmployeeId !== "all" ? (
+      {/* Monthly Summary - Show detailed view for employees and when admin selects specific employee */}
+      {!isAdmin || (isAdmin && selectedEmployeeId !== "all") ? (
         <>
           {/* Employee Summary Cards */}
           <div className="bg-gray-100 rounded-lg p-6">
             <h3 className="text-sm font-medium text-gray-600 mb-3">
-              {getCurrentMonthName()} {getCurrentYear()} Summary - {employees.find(e => e.id === selectedEmployeeId)?.name}
+              {getCurrentMonthName()} {getCurrentYear()} Summary {isAdmin && selectedEmployeeId !== "all" ? `- ${employees.find(e => e.id === selectedEmployeeId)?.name}` : ''}
             </h3>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div className="bg-white rounded-lg p-4 text-center shadow-sm">
