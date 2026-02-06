@@ -1261,8 +1261,6 @@ router.put('/api/loans/account/:employeeId', isAdmin, async (req, res) => {
     const dbUser = req.dbUser as any;
     const isSuperAdmin = dbUser?.role === 'super_admin';
     
-    console.log('[LOAN UPDATE] employeeId:', req.params.employeeId, 'body:', JSON.stringify(req.body), 'role:', dbUser?.role, 'isSuperAdmin:', isSuperAdmin);
-    
     const updateData: any = {};
     
     // Monthly deduction can be updated by any admin
