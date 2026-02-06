@@ -124,27 +124,28 @@ export default function LoansAndAdvances() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/loans/account/${activeEmployeeId}`] });
       setMonthlyDeductionAmount("");
+      alert("Monthly deduction updated successfully");
+    },
+    onError: (error: any) => {
+      alert(`Failed to update monthly deduction: ${error.message || 'Unknown error'}`);
     },
   });
 
   // Update opening balance mutation (super admin only)
   const updateOpeningBalance = useMutation({
     mutationFn: (data: { openingBalance: number; openingBalanceDate?: string; employeeId: string }) => {
-      console.log('[DEBUG] Mutation sending to:', `/api/loans/account/${data.employeeId}`, 'with data:', data);
       return apiRequest(`/api/loans/account/${data.employeeId}`, {
         method: "PUT",
         body: JSON.stringify({ openingBalance: data.openingBalance, openingBalanceDate: data.openingBalanceDate }),
       });
     },
     onSuccess: (_, variables) => {
-      console.log('[DEBUG] Mutation succeeded for employee:', variables.employeeId);
       queryClient.invalidateQueries({ queryKey: [`/api/loans/account/${variables.employeeId}`] });
       queryClient.invalidateQueries({ queryKey: [`/api/loans/transactions/${variables.employeeId}`] });
       setOpeningBalanceForm({ openingBalance: "", openingBalanceDate: "" });
       alert("Opening balance updated successfully");
     },
     onError: (error: any) => {
-      console.error('[DEBUG] Mutation failed:', error);
       alert(`Failed to update opening balance: ${error.message || 'Unknown error'}`);
     },
   });
@@ -226,7 +227,6 @@ export default function LoansAndAdvances() {
 
   const handleUpdateOpeningBalance = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('[DEBUG] handleUpdateOpeningBalance called', { activeEmployeeId, openingBalanceForm });
     
     if (!activeEmployeeId) {
       alert('Please select an employee first');
@@ -247,7 +247,6 @@ export default function LoansAndAdvances() {
       updateData.openingBalanceDate = `${day}/${month}/${year}`;
     }
 
-    console.log('[DEBUG] Calling updateOpeningBalance mutation with:', updateData, 'for employee:', activeEmployeeId);
     updateOpeningBalance.mutate(updateData);
   };
 
@@ -425,9 +424,6 @@ export default function LoansAndAdvances() {
                           Edit Opening Balance (Super Admin Only)
                         </h3>
                         <form onSubmit={handleUpdateOpeningBalance} className="space-y-4">
-                          <p className="text-xs text-gray-500 bg-gray-100 p-2 rounded">
-                            Debug: Input value="{openingBalanceForm.openingBalance}" | Employee ID={activeEmployeeId || 'NONE'} | Button disabled={(!openingBalanceForm.openingBalance).toString()}
-                          </p>
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
                               <label htmlFor="editOpeningBalance" className="block text-sm font-medium text-gray-700 mb-1">
@@ -467,9 +463,7 @@ export default function LoansAndAdvances() {
                           <button
                             type="submit"
                             disabled={updateOpeningBalance.isPending || !openingBalanceForm.openingBalance}
-                            onClick={() => console.log('[DEBUG] Button clicked! Form state:', openingBalanceForm, 'Active employee:', activeEmployeeId)}
                             className="px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
-                            data-testid="button-update-opening-balance"
                           >
                             {updateOpeningBalance.isPending ? 'Updating...' : 'Update Opening Balance'}
                           </button>
@@ -496,7 +490,7 @@ export default function LoansAndAdvances() {
                           className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
                           data-testid="button-update-monthly-deduction"
                         >
-                          Update
+                          {updateMonthlyDeduction.isPending ? 'Updating...' : 'Update'}
                         </button>
                       </form>
                     </div>
