@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "../lib/queryClient";
 import { useAuth } from "../hooks/useAuth";
-import { useToast } from "@/hooks/use-toast";
 import { Users, IndianRupee, Plus, Trash2, Edit2, Save, X, GraduationCap, Baby, Loader2 } from "lucide-react";
 
 interface Employee {
@@ -54,7 +53,6 @@ const FIXED_COMPONENTS = [
 
 export default function SalaryStructure() {
   const { user } = useAuth();
-  const { toast } = useToast();
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>("");
   const [isEditing, setIsEditing] = useState(false);
   const [editForm, setEditForm] = useState<Record<string, number>>({});
@@ -102,10 +100,10 @@ export default function SalaryStructure() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/salary-structure", activeEmployeeId] });
       setIsEditing(false);
-      toast({ title: "Salary structure updated" });
+      alert("Salary structure updated");
     },
     onError: () => {
-      toast({ title: "Failed to update", variant: "destructive" });
+      alert("Failed to update salary structure");
     },
   });
 
@@ -117,10 +115,10 @@ export default function SalaryStructure() {
       queryClient.invalidateQueries({ queryKey: ["/api/salary-structure", activeEmployeeId] });
       setChildForm({ childName: "", schoolName: "", annualFees: "" });
       setShowChildForm(false);
-      toast({ title: "Child added" });
+      alert("Child added");
     },
     onError: () => {
-      toast({ title: "Failed to add child", variant: "destructive" });
+      alert("Failed to add child");
     },
   });
 
@@ -131,10 +129,10 @@ export default function SalaryStructure() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/salary-structure", activeEmployeeId] });
       setEditingChildId(null);
-      toast({ title: "Child updated" });
+      alert("Child updated");
     },
     onError: () => {
-      toast({ title: "Failed to update child", variant: "destructive" });
+      alert("Failed to update child");
     },
   });
 
@@ -144,10 +142,10 @@ export default function SalaryStructure() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/salary-structure", activeEmployeeId] });
-      toast({ title: "Child removed" });
+      alert("Child removed");
     },
     onError: () => {
-      toast({ title: "Failed to remove child", variant: "destructive" });
+      alert("Failed to remove child");
     },
   });
 
@@ -159,10 +157,10 @@ export default function SalaryStructure() {
       queryClient.invalidateQueries({ queryKey: ["/api/salary-structure", activeEmployeeId] });
       setCustomForm({ componentName: "", monthlyAmount: "" });
       setShowCustomForm(false);
-      toast({ title: "Component added" });
+      alert("Component added");
     },
     onError: () => {
-      toast({ title: "Failed to add component", variant: "destructive" });
+      alert("Failed to add component");
     },
   });
 
@@ -173,10 +171,10 @@ export default function SalaryStructure() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/salary-structure", activeEmployeeId] });
       setEditingCustomId(null);
-      toast({ title: "Component updated" });
+      alert("Component updated");
     },
     onError: () => {
-      toast({ title: "Failed to update component", variant: "destructive" });
+      alert("Failed to update component");
     },
   });
 
@@ -186,10 +184,10 @@ export default function SalaryStructure() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/salary-structure", activeEmployeeId] });
-      toast({ title: "Component removed" });
+      alert("Component removed");
     },
     onError: () => {
-      toast({ title: "Failed to remove component", variant: "destructive" });
+      alert("Failed to remove component");
     },
   });
 
