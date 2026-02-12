@@ -668,3 +668,97 @@ export const absenceRecordsRelations = relations(absenceRecords, ({ one }) => ({
     references: [users.id],
   }),
 }));
+
+// Salary Structures table - fixed salary components per employee
+export const salaryStructures = pgTable("salary_structures", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => organizations.id),
+  employeeId: varchar("employee_id").notNull().references(() => employees.id),
+  basicSalary: real("basic_salary").notNull().default(0),
+  railwayPass: real("railway_pass").notNull().default(0),
+  dogWalkingFees: real("dog_walking_fees").notNull().default(0),
+  carWashingFees: real("car_washing_fees").notNull().default(0),
+  otherActivityFees: real("other_activity_fees").notNull().default(0),
+  medicalInsurance: real("medical_insurance").notNull().default(0),
+  uniforms: real("uniforms").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => [
+  unique("salary_structures_employee_tenant_unique").on(table.employeeId, table.tenantId),
+  index("idx_salary_structures_tenant_id").on(table.tenantId),
+  index("idx_salary_structures_employee_id").on(table.employeeId),
+]);
+
+// Salary Children table - children school fees
+export const salaryChildren = pgTable("salary_children", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => organizations.id),
+  employeeId: varchar("employee_id").notNull().references(() => employees.id),
+  childName: varchar("child_name").notNull(),
+  schoolName: varchar("school_name").notNull().default(''),
+  annualFees: real("annual_fees").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("idx_salary_children_tenant_id").on(table.tenantId),
+  index("idx_salary_children_employee_id").on(table.employeeId),
+]);
+
+// Salary Custom Components table - additional categories
+export const salaryCustomComponents = pgTable("salary_custom_components", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => organizations.id),
+  employeeId: varchar("employee_id").notNull().references(() => employees.id),
+  componentName: varchar("component_name").notNull(),
+  monthlyAmount: real("monthly_amount").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("idx_salary_custom_components_tenant_id").on(table.tenantId),
+  index("idx_salary_custom_components_employee_id").on(table.employeeId),
+]);
+
+// Insert schemas
+export const insertSalaryStructureSchema = createInsertSchema(salaryStructures).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertSalaryChildSchema = createInsertSchema(salaryChildren).omit({ id: true, createdAt: true });
+export const insertSalaryCustomComponentSchema = createInsertSchema(salaryCustomComponents).omit({ id: true, createdAt: true });
+
+// Types
+export type SalaryStructure = typeof salaryStructures.$inferSelect;
+export type InsertSalaryStructure = z.infer<typeof insertSalaryStructureSchema>;
+export type SalaryChild = typeof salaryChildren.$inferSelect;
+export type InsertSalaryChild = z.infer<typeof insertSalaryChildSchema>;
+export type SalaryCustomComponent = typeof salaryCustomComponents.$inferSelect;
+export type InsertSalaryCustomComponent = z.infer<typeof insertSalaryCustomComponentSchema>;
+
+// Relations
+export const salaryStructuresRelations = relations(salaryStructures, ({ one }) => ({
+  organization: one(organizations, {
+    fields: [salaryStructures.tenantId],
+    references: [organizations.id],
+  }),
+  employee: one(employees, {
+    fields: [salaryStructures.employeeId],
+    references: [employees.id],
+  }),
+}));
+
+export const salaryChildrenRelations = relations(salaryChildren, ({ one }) => ({
+  organization: one(organizations, {
+    fields: [salaryChildren.tenantId],
+    references: [organizations.id],
+  }),
+  employee: one(employees, {
+    fields: [salaryChildren.employeeId],
+    references: [employees.id],
+  }),
+}));
+
+export const salaryCustomComponentsRelations = relations(salaryCustomComponents, ({ one }) => ({
+  organization: one(organizations, {
+    fields: [salaryCustomComponents.tenantId],
+    references: [organizations.id],
+  }),
+  employee: one(employees, {
+    fields: [salaryCustomComponents.employeeId],
+    references: [employees.id],
+  }),
+}));

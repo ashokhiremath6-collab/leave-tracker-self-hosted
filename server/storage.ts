@@ -43,7 +43,16 @@ import {
   type InsertWorkLocation,
   type InsertAbsenceRecord,
   type OvertimeMonthlySummary,
-  type DogWalkMonthlySummary
+  type DogWalkMonthlySummary,
+  salaryStructures,
+  salaryChildren,
+  salaryCustomComponents,
+  type SalaryStructure,
+  type InsertSalaryStructure,
+  type SalaryChild,
+  type InsertSalaryChild,
+  type SalaryCustomComponent,
+  type InsertSalaryCustomComponent,
 } from "@shared/schema";
 import { db } from "./db";
 import { calculateLeaveBalance, calculateLeaveDays } from "@shared/leave-utils";
@@ -172,6 +181,18 @@ export interface IStorage {
   getAbsenceRecordsByEmployee(employeeId: string, tenantId: string): Promise<AbsenceRecord[]>;
   createAbsenceRecord(record: InsertAbsenceRecord & { tenantId: string }): Promise<AbsenceRecord>;
   deleteAbsenceRecord(id: string, tenantId: string): Promise<boolean>;
+  
+  // Salary structure methods (tenant-scoped)
+  getSalaryStructure(employeeId: string, tenantId: string): Promise<SalaryStructure | undefined>;
+  upsertSalaryStructure(data: InsertSalaryStructure): Promise<SalaryStructure>;
+  getSalaryChildren(employeeId: string, tenantId: string): Promise<SalaryChild[]>;
+  createSalaryChild(child: InsertSalaryChild): Promise<SalaryChild>;
+  updateSalaryChild(id: string, data: Partial<InsertSalaryChild>, tenantId: string): Promise<SalaryChild | undefined>;
+  deleteSalaryChild(id: string, tenantId: string): Promise<boolean>;
+  getSalaryCustomComponents(employeeId: string, tenantId: string): Promise<SalaryCustomComponent[]>;
+  createSalaryCustomComponent(component: InsertSalaryCustomComponent): Promise<SalaryCustomComponent>;
+  updateSalaryCustomComponent(id: string, data: Partial<InsertSalaryCustomComponent>, tenantId: string): Promise<SalaryCustomComponent | undefined>;
+  deleteSalaryCustomComponent(id: string, tenantId: string): Promise<boolean>;
 }
 
 // In-memory storage implementation for development
@@ -804,6 +825,37 @@ export class MemStorage implements IStorage {
   }
 
   async deleteAbsenceRecord(id: string, tenantId: string): Promise<boolean> {
+    return false;
+  }
+
+  async getSalaryStructure(employeeId: string, tenantId: string): Promise<SalaryStructure | undefined> {
+    return undefined;
+  }
+  async upsertSalaryStructure(data: InsertSalaryStructure): Promise<SalaryStructure> {
+    throw new Error("Not implemented");
+  }
+  async getSalaryChildren(employeeId: string, tenantId: string): Promise<SalaryChild[]> {
+    return [];
+  }
+  async createSalaryChild(child: InsertSalaryChild): Promise<SalaryChild> {
+    throw new Error("Not implemented");
+  }
+  async updateSalaryChild(id: string, data: Partial<InsertSalaryChild>, tenantId: string): Promise<SalaryChild | undefined> {
+    return undefined;
+  }
+  async deleteSalaryChild(id: string, tenantId: string): Promise<boolean> {
+    return false;
+  }
+  async getSalaryCustomComponents(employeeId: string, tenantId: string): Promise<SalaryCustomComponent[]> {
+    return [];
+  }
+  async createSalaryCustomComponent(component: InsertSalaryCustomComponent): Promise<SalaryCustomComponent> {
+    throw new Error("Not implemented");
+  }
+  async updateSalaryCustomComponent(id: string, data: Partial<InsertSalaryCustomComponent>, tenantId: string): Promise<SalaryCustomComponent | undefined> {
+    return undefined;
+  }
+  async deleteSalaryCustomComponent(id: string, tenantId: string): Promise<boolean> {
     return false;
   }
 }
@@ -1876,6 +1928,74 @@ export class DatabaseStorage implements IStorage {
   async deleteAbsenceRecord(id: string, tenantId: string): Promise<boolean> {
     const result = await db.delete(absenceRecords)
       .where(and(eq(absenceRecords.id, id), eq(absenceRecords.tenantId, tenantId)));
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  async getSalaryStructure(employeeId: string, tenantId: string): Promise<SalaryStructure | undefined> {
+    const result = await db.select().from(salaryStructures)
+      .where(and(eq(salaryStructures.employeeId, employeeId), eq(salaryStructures.tenantId, tenantId)))
+      .limit(1);
+    return result[0];
+  }
+
+  async upsertSalaryStructure(data: InsertSalaryStructure): Promise<SalaryStructure> {
+    const existing = await this.getSalaryStructure(data.employeeId, data.tenantId);
+    if (existing) {
+      const [result] = await db.update(salaryStructures)
+        .set({ ...data, updatedAt: new Date() })
+        .where(and(eq(salaryStructures.employeeId, data.employeeId), eq(salaryStructures.tenantId, data.tenantId)))
+        .returning();
+      return result;
+    }
+    const [result] = await db.insert(salaryStructures).values(data).returning();
+    return result;
+  }
+
+  async getSalaryChildren(employeeId: string, tenantId: string): Promise<SalaryChild[]> {
+    return db.select().from(salaryChildren)
+      .where(and(eq(salaryChildren.employeeId, employeeId), eq(salaryChildren.tenantId, tenantId)));
+  }
+
+  async createSalaryChild(child: InsertSalaryChild): Promise<SalaryChild> {
+    const [result] = await db.insert(salaryChildren).values(child).returning();
+    return result;
+  }
+
+  async updateSalaryChild(id: string, data: Partial<InsertSalaryChild>, tenantId: string): Promise<SalaryChild | undefined> {
+    const [result] = await db.update(salaryChildren)
+      .set(data)
+      .where(and(eq(salaryChildren.id, id), eq(salaryChildren.tenantId, tenantId)))
+      .returning();
+    return result;
+  }
+
+  async deleteSalaryChild(id: string, tenantId: string): Promise<boolean> {
+    const result = await db.delete(salaryChildren)
+      .where(and(eq(salaryChildren.id, id), eq(salaryChildren.tenantId, tenantId)));
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  async getSalaryCustomComponents(employeeId: string, tenantId: string): Promise<SalaryCustomComponent[]> {
+    return db.select().from(salaryCustomComponents)
+      .where(and(eq(salaryCustomComponents.employeeId, employeeId), eq(salaryCustomComponents.tenantId, tenantId)));
+  }
+
+  async createSalaryCustomComponent(component: InsertSalaryCustomComponent): Promise<SalaryCustomComponent> {
+    const [result] = await db.insert(salaryCustomComponents).values(component).returning();
+    return result;
+  }
+
+  async updateSalaryCustomComponent(id: string, data: Partial<InsertSalaryCustomComponent>, tenantId: string): Promise<SalaryCustomComponent | undefined> {
+    const [result] = await db.update(salaryCustomComponents)
+      .set(data)
+      .where(and(eq(salaryCustomComponents.id, id), eq(salaryCustomComponents.tenantId, tenantId)))
+      .returning();
+    return result;
+  }
+
+  async deleteSalaryCustomComponent(id: string, tenantId: string): Promise<boolean> {
+    const result = await db.delete(salaryCustomComponents)
+      .where(and(eq(salaryCustomComponents.id, id), eq(salaryCustomComponents.tenantId, tenantId)));
     return (result.rowCount ?? 0) > 0;
   }
 }

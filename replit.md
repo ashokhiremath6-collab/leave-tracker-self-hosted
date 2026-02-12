@@ -62,6 +62,15 @@ Preferred communication style: Simple, everyday language.
 - Admin-only access for recording and managing penalties
 - History tracking with penalty type, date, and calculated penalty days
 
+**Salary Structure**:
+- Per-employee total salary breakdown visible to admin and the employee
+- Fixed monthly components: Basic Salary, Railway Pass, Dog Walking Fees, Car Washing Fees, Other Activity Fees, Medical Insurance, Uniforms
+- Children school fees tracking: list of children with school name and annual fees, auto-calculated monthly cost (annual / 12)
+- Custom additional components: admin can add any extra salary components with monthly amounts
+- Grand total calculation combining all fixed, children, and custom components
+- Admin can edit all fields; employees can only view their own salary structure
+- Data stored in salary_structures, salary_children, and salary_custom_components tables with tenant isolation
+
 **Loans and Advances System**:
 - Track loan and advance accounts for each employee with opening balance and date
 - Support for multiple transaction types: new loans, new advances, monthly deductions, manual deductions, and salary payments

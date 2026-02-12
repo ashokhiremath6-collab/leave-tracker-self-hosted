@@ -1721,4 +1721,156 @@ router.delete('/api/absence-records/:id', isAdmin, async (req, res) => {
   }
 });
 
+// ===== Salary Structure Routes =====
+
+router.get('/api/salary-structure/:employeeId', isAuthenticated, async (req, res) => {
+  try {
+    const dbUser = req.dbUser as any;
+    const reqEmployee = (req as any).employee;
+    const userIsAdmin = dbUser?.role === 'admin' || dbUser?.role === 'super_admin';
+    
+    const isOwnRecord = reqEmployee?.id === req.params.employeeId || dbUser?.employeeId === req.params.employeeId;
+    if (!userIsAdmin && !isOwnRecord) {
+      return res.status(403).json({ error: 'You can only view your own salary structure' });
+    }
+    
+    const structure = await storage.getSalaryStructure(req.params.employeeId, req.tenantId);
+    const children = await storage.getSalaryChildren(req.params.employeeId, req.tenantId);
+    const customComponents = await storage.getSalaryCustomComponents(req.params.employeeId, req.tenantId);
+    
+    res.json({ structure: structure || null, children, customComponents });
+  } catch (error) {
+    console.error('Failed to get salary structure:', error);
+    res.status(500).json({ error: 'Failed to get salary structure' });
+  }
+});
+
+router.put('/api/salary-structure/:employeeId', isAdmin, async (req, res) => {
+  try {
+    const employee = await storage.getEmployee(req.params.employeeId, req.tenantId);
+    if (!employee) {
+      return res.status(404).json({ error: 'Employee not found in this organization' });
+    }
+    
+    const { basicSalary, railwayPass, dogWalkingFees, carWashingFees, otherActivityFees, medicalInsurance, uniforms } = req.body;
+    
+    const result = await storage.upsertSalaryStructure({
+      tenantId: req.tenantId,
+      employeeId: req.params.employeeId,
+      basicSalary: basicSalary ?? 0,
+      railwayPass: railwayPass ?? 0,
+      dogWalkingFees: dogWalkingFees ?? 0,
+      carWashingFees: carWashingFees ?? 0,
+      otherActivityFees: otherActivityFees ?? 0,
+      medicalInsurance: medicalInsurance ?? 0,
+      uniforms: uniforms ?? 0,
+    });
+    
+    await logAction(req, 'update', 'salary_structure', req.params.employeeId, '', 'Updated salary structure');
+    res.json(result);
+  } catch (error) {
+    console.error('Failed to update salary structure:', error);
+    res.status(500).json({ error: 'Failed to update salary structure' });
+  }
+});
+
+router.post('/api/salary-structure/:employeeId/children', isAdmin, async (req, res) => {
+  try {
+    const employee = await storage.getEmployee(req.params.employeeId, req.tenantId);
+    if (!employee) {
+      return res.status(404).json({ error: 'Employee not found in this organization' });
+    }
+    const { childName, schoolName, annualFees } = req.body;
+    const result = await storage.createSalaryChild({
+      tenantId: req.tenantId,
+      employeeId: req.params.employeeId,
+      childName,
+      schoolName: schoolName || '',
+      annualFees: annualFees ?? 0,
+    });
+    await logAction(req, 'create', 'salary_child', result.id, '', `Added child: ${childName}`);
+    res.json(result);
+  } catch (error) {
+    console.error('Failed to add salary child:', error);
+    res.status(500).json({ error: 'Failed to add child' });
+  }
+});
+
+router.put('/api/salary-structure/children/:id', isAdmin, async (req, res) => {
+  try {
+    const { childName, schoolName, annualFees } = req.body;
+    const result = await storage.updateSalaryChild(req.params.id, { childName, schoolName, annualFees }, req.tenantId);
+    if (!result) {
+      return res.status(404).json({ error: 'Child record not found' });
+    }
+    res.json(result);
+  } catch (error) {
+    console.error('Failed to update salary child:', error);
+    res.status(500).json({ error: 'Failed to update child' });
+  }
+});
+
+router.delete('/api/salary-structure/children/:id', isAdmin, async (req, res) => {
+  try {
+    const deleted = await storage.deleteSalaryChild(req.params.id, req.tenantId);
+    if (!deleted) {
+      return res.status(404).json({ error: 'Child record not found' });
+    }
+    await logAction(req, 'delete', 'salary_child', req.params.id, '', 'Deleted child record');
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Failed to delete salary child:', error);
+    res.status(500).json({ error: 'Failed to delete child' });
+  }
+});
+
+router.post('/api/salary-structure/:employeeId/custom-components', isAdmin, async (req, res) => {
+  try {
+    const employee = await storage.getEmployee(req.params.employeeId, req.tenantId);
+    if (!employee) {
+      return res.status(404).json({ error: 'Employee not found in this organization' });
+    }
+    const { componentName, monthlyAmount } = req.body;
+    const result = await storage.createSalaryCustomComponent({
+      tenantId: req.tenantId,
+      employeeId: req.params.employeeId,
+      componentName,
+      monthlyAmount: monthlyAmount ?? 0,
+    });
+    await logAction(req, 'create', 'salary_custom_component', result.id, '', `Added custom component: ${componentName}`);
+    res.json(result);
+  } catch (error) {
+    console.error('Failed to add custom component:', error);
+    res.status(500).json({ error: 'Failed to add custom component' });
+  }
+});
+
+router.put('/api/salary-structure/custom-components/:id', isAdmin, async (req, res) => {
+  try {
+    const { componentName, monthlyAmount } = req.body;
+    const result = await storage.updateSalaryCustomComponent(req.params.id, { componentName, monthlyAmount }, req.tenantId);
+    if (!result) {
+      return res.status(404).json({ error: 'Custom component not found' });
+    }
+    res.json(result);
+  } catch (error) {
+    console.error('Failed to update custom component:', error);
+    res.status(500).json({ error: 'Failed to update custom component' });
+  }
+});
+
+router.delete('/api/salary-structure/custom-components/:id', isAdmin, async (req, res) => {
+  try {
+    const deleted = await storage.deleteSalaryCustomComponent(req.params.id, req.tenantId);
+    if (!deleted) {
+      return res.status(404).json({ error: 'Custom component not found' });
+    }
+    await logAction(req, 'delete', 'salary_custom_component', req.params.id, '', 'Deleted custom component');
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Failed to delete custom component:', error);
+    res.status(500).json({ error: 'Failed to delete custom component' });
+  }
+});
+
 export default router;

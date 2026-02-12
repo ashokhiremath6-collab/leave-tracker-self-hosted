@@ -25,6 +25,7 @@ import AuditLog from "./pages/AuditLog";
 import Attendance from "./pages/Attendance";
 import AttendanceHistory from "./pages/AttendanceHistory";
 import Locations from "./pages/Locations";
+import SalaryStructure from "./pages/SalaryStructure";
 
 function Landing() {
   const { login } = useAuth();
@@ -104,6 +105,9 @@ function AdminNavigation() {
                   Organizations
                 </Link>
               )}
+              <Link href={tenantPath("/salary-structure")} className="text-gray-600 hover:text-gray-900 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap" data-testid="nav-salary-structure">
+                Salary
+              </Link>
               <Link href={tenantPath("/audit-log")} className="text-gray-600 hover:text-gray-900 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap" data-testid="nav-audit-log">
                 Activity Log
               </Link>
@@ -256,6 +260,15 @@ function AdminNavigation() {
               </Link>
             )}
             <Link 
+              href={tenantPath("/salary-structure")} 
+              className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
+              data-testid="mobile-nav-salary-structure"
+              onClick={closeMobileMenu}
+              role="menuitem"
+            >
+              Salary Structure
+            </Link>
+            <Link 
               href={tenantPath("/audit-log")} 
               className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
               data-testid="mobile-nav-audit-log"
@@ -361,6 +374,16 @@ function EmployeeNavigation() {
               >
                 Attendance
               </Link>
+              <Link
+                href={tenantPath("/salary-structure")}
+                className={`px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap ${
+                  location.includes('/salary-structure')
+                    ? 'text-indigo-600 bg-indigo-50'
+                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
+                }`}
+              >
+                Salary
+              </Link>
             </div>
           </div>
           
@@ -440,6 +463,14 @@ function EmployeeNavigation() {
             >
               Attendance
             </Link>
+            <Link 
+              href={tenantPath("/salary-structure")} 
+              className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
+              onClick={closeMobileMenu}
+              role="menuitem"
+            >
+              Salary Structure
+            </Link>
             <div className="border-t pt-2">
               <button
                 onClick={() => {
@@ -482,6 +513,7 @@ function AdminApp() {
           <Route path="/t/:slug/user-management" component={UserManagement} />
           <Route path="/t/:slug/audit-log" component={AuditLog} />
           <Route path="/t/:slug/organization-management" component={OrganizationManagement} />
+          <Route path="/t/:slug/salary-structure" component={SalaryStructure} />
         </Switch>
       </main>
     </div>
@@ -501,6 +533,7 @@ function EmployeeApp() {
           <Route path="/t/:slug/dog-walking" component={DogWalking} />
           <Route path="/t/:slug/attendance" component={Attendance} />
           <Route path="/t/:slug/attendance/history" component={AttendanceHistory} />
+          <Route path="/t/:slug/salary-structure" component={SalaryStructure} />
           <Route>
             <EmployeeDashboard />
           </Route>
