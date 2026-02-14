@@ -65,7 +65,7 @@ Preferred communication style: Simple, everyday language.
 **Salary Structure**:
 - Per-employee total salary breakdown visible to admin and the employee
 - Fixed monthly components: Basic Salary, Railway Pass, Dog Walking Fees, Car Washing Fees, Other Activity Fees, Medical Insurance, Uniforms
-- Children school fees tracking: list of children with school name and annual fees, auto-calculated monthly cost (annual / 12)
+- Children school fees tracking: list of children names with total monthly expenditure input (stored in salary_structures.childrenExpenditure)
 - Custom additional components: admin can add any extra salary components with monthly amounts
 - Grand total calculation combining all fixed, children, and custom components
 - Admin can edit all fields; employees can only view their own salary structure
