@@ -681,6 +681,7 @@ export const salaryStructures = pgTable("salary_structures", {
   otherActivityFees: real("other_activity_fees").notNull().default(0),
   medicalInsurance: real("medical_insurance").notNull().default(0),
   uniforms: real("uniforms").notNull().default(0),
+  childrenExpenditure: real("children_expenditure").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => [
@@ -695,8 +696,6 @@ export const salaryChildren = pgTable("salary_children", {
   tenantId: varchar("tenant_id").notNull().references(() => organizations.id),
   employeeId: varchar("employee_id").notNull().references(() => employees.id),
   childName: varchar("child_name").notNull(),
-  schoolName: varchar("school_name").notNull().default(''),
-  annualFees: real("annual_fees").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => [
   index("idx_salary_children_tenant_id").on(table.tenantId),

@@ -20,13 +20,12 @@ interface SalaryStructureData {
   otherActivityFees: number;
   medicalInsurance: number;
   uniforms: number;
+  childrenExpenditure: number;
 }
 
 interface SalaryChild {
   id: string;
   childName: string;
-  schoolName: string;
-  annualFees: number;
 }
 
 interface SalaryCustomComponent {
@@ -56,10 +55,8 @@ export default function SalaryStructure() {
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>("");
   const [isEditing, setIsEditing] = useState(false);
   const [editForm, setEditForm] = useState<Record<string, number>>({});
-  const [childForm, setChildForm] = useState({ childName: "", schoolName: "", annualFees: "" });
+  const [newChildName, setNewChildName] = useState("");
   const [showChildForm, setShowChildForm] = useState(false);
-  const [editingChildId, setEditingChildId] = useState<string | null>(null);
-  const [editChildForm, setEditChildForm] = useState({ childName: "", schoolName: "", annualFees: "" });
   const [customForm, setCustomForm] = useState({ componentName: "", monthlyAmount: "" });
   const [showCustomForm, setShowCustomForm] = useState(false);
   const [editingCustomId, setEditingCustomId] = useState<string | null>(null);
@@ -108,31 +105,17 @@ export default function SalaryStructure() {
   });
 
   const addChild = useMutation({
-    mutationFn: async (data: { childName: string; schoolName: string; annualFees: number }) => {
+    mutationFn: async (data: { childName: string }) => {
       return apiRequest("POST", `/api/salary-structure/${activeEmployeeId}/children`, data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/salary-structure", activeEmployeeId] });
-      setChildForm({ childName: "", schoolName: "", annualFees: "" });
+      setNewChildName("");
       setShowChildForm(false);
       alert("Child added");
     },
     onError: () => {
       alert("Failed to add child");
-    },
-  });
-
-  const updateChild = useMutation({
-    mutationFn: async ({ id, data }: { id: string; data: { childName: string; schoolName: string; annualFees: number } }) => {
-      return apiRequest("PUT", `/api/salary-structure/children/${id}`, data);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/salary-structure", activeEmployeeId] });
-      setEditingChildId(null);
-      alert("Child updated");
-    },
-    onError: () => {
-      alert("Failed to update child");
     },
   });
 
@@ -201,6 +184,7 @@ export default function SalaryStructure() {
       otherActivityFees: s?.otherActivityFees ?? 0,
       medicalInsurance: s?.medicalInsurance ?? 0,
       uniforms: s?.uniforms ?? 0,
+      childrenExpenditure: s?.childrenExpenditure ?? 0,
     });
     setIsEditing(true);
   };
@@ -209,14 +193,14 @@ export default function SalaryStructure() {
   const children = salaryData?.children || [];
   const customComponents = salaryData?.customComponents || [];
 
-  const childrenMonthlyTotal = children.reduce((sum, c) => sum + (c.annualFees / 12), 0);
+  const childrenExpenditure = structure?.childrenExpenditure ?? 0;
   const customMonthlyTotal = customComponents.reduce((sum, c) => sum + c.monthlyAmount, 0);
 
   const fixedTotal = FIXED_COMPONENTS.reduce((sum, comp) => {
     return sum + ((structure as any)?.[comp.key] ?? 0);
   }, 0);
 
-  const grandTotal = fixedTotal + childrenMonthlyTotal + customMonthlyTotal;
+  const grandTotal = fixedTotal + childrenExpenditure + customMonthlyTotal;
 
   return (
     <div className="p-4 md:p-6 max-w-4xl mx-auto">
@@ -343,7 +327,7 @@ export default function SalaryStructure() {
                 <GraduationCap className="h-4 w-4 text-purple-600" />
                 <h3 className="font-semibold dark:text-white">Children School Fees</h3>
               </div>
-              {isAdmin && (
+              {isAdmin && !showChildForm && (
                 <button
                   onClick={() => setShowChildForm(true)}
                   className="flex items-center gap-1 px-3 py-1.5 text-sm bg-purple-500 text-white rounded-md hover:bg-purple-600"
@@ -355,178 +339,86 @@ export default function SalaryStructure() {
 
             {showChildForm && isAdmin && (
               <div className="p-4 bg-purple-50 dark:bg-purple-900/10 border-b dark:border-gray-600">
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <div className="flex gap-3 items-center">
                   <input
                     placeholder="Child Name"
-                    value={childForm.childName}
-                    onChange={(e) => setChildForm(p => ({ ...p, childName: e.target.value }))}
-                    className="p-2 border rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white text-sm"
+                    value={newChildName}
+                    onChange={(e) => setNewChildName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && newChildName.trim()) {
+                        addChild.mutate({ childName: newChildName.trim() });
+                      }
+                    }}
+                    className="flex-1 p-2 border rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white text-sm"
                   />
-                  <input
-                    placeholder="School Name"
-                    value={childForm.schoolName}
-                    onChange={(e) => setChildForm(p => ({ ...p, schoolName: e.target.value }))}
-                    className="p-2 border rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white text-sm"
-                  />
-                  <input
-                    type="number"
-                    placeholder="Annual Fees"
-                    value={childForm.annualFees}
-                    onChange={(e) => setChildForm(p => ({ ...p, annualFees: e.target.value }))}
-                    className="p-2 border rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white text-sm"
-                    min="0"
-                  />
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => {
-                        if (!childForm.childName.trim()) return;
-                        addChild.mutate({
-                          childName: childForm.childName,
-                          schoolName: childForm.schoolName,
-                          annualFees: parseFloat(childForm.annualFees) || 0,
-                        });
-                      }}
-                      disabled={addChild.isPending}
-                      className="px-3 py-2 bg-purple-500 text-white rounded text-sm hover:bg-purple-600 disabled:opacity-50"
-                    >
-                      {addChild.isPending ? "Adding..." : "Add"}
-                    </button>
-                    <button
-                      onClick={() => setShowChildForm(false)}
-                      className="px-3 py-2 bg-gray-300 dark:bg-gray-600 rounded text-sm hover:bg-gray-400 dark:text-white"
-                    >
-                      Cancel
-                    </button>
-                  </div>
+                  <button
+                    onClick={() => {
+                      if (!newChildName.trim()) return;
+                      addChild.mutate({ childName: newChildName.trim() });
+                    }}
+                    disabled={addChild.isPending || !newChildName.trim()}
+                    className="px-3 py-2 bg-purple-500 text-white rounded text-sm hover:bg-purple-600 disabled:opacity-50"
+                  >
+                    {addChild.isPending ? "Adding..." : "Add"}
+                  </button>
+                  <button
+                    onClick={() => { setShowChildForm(false); setNewChildName(""); }}
+                    className="px-3 py-2 bg-gray-300 dark:bg-gray-600 rounded text-sm hover:bg-gray-400 dark:text-white"
+                  >
+                    Cancel
+                  </button>
                 </div>
               </div>
             )}
 
-            {children.length === 0 ? (
-              <div className="p-6 text-center text-gray-500 dark:text-gray-400 text-sm">
-                <Baby className="h-8 w-8 mx-auto mb-2 opacity-40" />
-                No children records added yet
-              </div>
-            ) : (
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b dark:border-gray-600">
-                    <th className="text-left p-3 text-sm font-medium text-gray-600 dark:text-gray-300">Child Name</th>
-                    <th className="text-left p-3 text-sm font-medium text-gray-600 dark:text-gray-300">School</th>
-                    <th className="text-right p-3 text-sm font-medium text-gray-600 dark:text-gray-300">Annual Fees (₹)</th>
-                    <th className="text-right p-3 text-sm font-medium text-gray-600 dark:text-gray-300">Monthly (₹)</th>
-                    {isAdmin && <th className="text-right p-3 text-sm font-medium text-gray-600 dark:text-gray-300">Actions</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {children.map((child) => (
-                    <tr key={child.id} className="border-b dark:border-gray-700 last:border-0">
-                      {editingChildId === child.id ? (
-                        <>
-                          <td className="p-3">
-                            <input
-                              value={editChildForm.childName}
-                              onChange={(e) => setEditChildForm(p => ({ ...p, childName: e.target.value }))}
-                              className="w-full p-1.5 border rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white text-sm"
-                            />
-                          </td>
-                          <td className="p-3">
-                            <input
-                              value={editChildForm.schoolName}
-                              onChange={(e) => setEditChildForm(p => ({ ...p, schoolName: e.target.value }))}
-                              className="w-full p-1.5 border rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white text-sm"
-                            />
-                          </td>
-                          <td className="p-3">
-                            <input
-                              type="number"
-                              value={editChildForm.annualFees}
-                              onChange={(e) => setEditChildForm(p => ({ ...p, annualFees: e.target.value }))}
-                              className="w-24 p-1.5 text-right border rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white text-sm"
-                              min="0"
-                            />
-                          </td>
-                          <td className="p-3 text-right text-sm dark:text-white">
-                            {((parseFloat(editChildForm.annualFees) || 0) / 12).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                          </td>
-                          <td className="p-3 text-right">
-                            <div className="flex justify-end gap-1">
-                              <button
-                                onClick={() => updateChild.mutate({
-                                  id: child.id,
-                                  data: {
-                                    childName: editChildForm.childName,
-                                    schoolName: editChildForm.schoolName,
-                                    annualFees: parseFloat(editChildForm.annualFees) || 0,
-                                  },
-                                })}
-                                disabled={updateChild.isPending}
-                                className="p-1 text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 rounded"
-                              >
-                                <Save className="h-4 w-4" />
-                              </button>
-                              <button
-                                onClick={() => setEditingChildId(null)}
-                                className="p-1 text-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
-                              >
-                                <X className="h-4 w-4" />
-                              </button>
-                            </div>
-                          </td>
-                        </>
-                      ) : (
-                        <>
-                          <td className="p-3 text-sm dark:text-gray-200">{child.childName}</td>
-                          <td className="p-3 text-sm text-gray-600 dark:text-gray-400">{child.schoolName || '-'}</td>
-                          <td className="p-3 text-right text-sm dark:text-white">
-                            {child.annualFees.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                          </td>
-                          <td className="p-3 text-right text-sm font-medium dark:text-white">
-                            {(child.annualFees / 12).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                          </td>
-                          {isAdmin && (
-                            <td className="p-3 text-right">
-                              <div className="flex justify-end gap-1">
-                                <button
-                                  onClick={() => {
-                                    setEditingChildId(child.id);
-                                    setEditChildForm({
-                                      childName: child.childName,
-                                      schoolName: child.schoolName,
-                                      annualFees: String(child.annualFees),
-                                    });
-                                  }}
-                                  className="p-1 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded"
-                                >
-                                  <Edit2 className="h-4 w-4" />
-                                </button>
-                                <button
-                                  onClick={() => {
-                                    if (confirm(`Remove ${child.childName}?`)) {
-                                      deleteChild.mutate(child.id);
-                                    }
-                                  }}
-                                  className="p-1 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </button>
-                              </div>
-                            </td>
-                          )}
-                        </>
+            <div className="p-4">
+              {children.length === 0 ? (
+                <div className="text-center py-4 text-gray-500 dark:text-gray-400 text-sm">
+                  <Baby className="h-8 w-8 mx-auto mb-2 opacity-40" />
+                  No children added yet
+                </div>
+              ) : (
+                <div className="space-y-2 mb-4">
+                  {children.map((child, index) => (
+                    <div key={child.id} className="flex items-center justify-between py-1.5 px-3 bg-purple-50 dark:bg-purple-900/10 rounded">
+                      <span className="text-sm dark:text-gray-200">
+                        {index + 1}. {child.childName}
+                      </span>
+                      {isAdmin && (
+                        <button
+                          onClick={() => {
+                            if (confirm(`Remove ${child.childName}?`)) {
+                              deleteChild.mutate(child.id);
+                            }
+                          }}
+                          className="p-1 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
                       )}
-                    </tr>
+                    </div>
                   ))}
-                  <tr className="bg-gray-50 dark:bg-gray-700/30 font-semibold">
-                    <td colSpan={3} className="p-3 text-sm dark:text-gray-200">Subtotal (Children School Fees)</td>
-                    <td className="p-3 text-right text-sm dark:text-white">
-                      {childrenMonthlyTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                    </td>
-                    {isAdmin && <td></td>}
-                  </tr>
-                </tbody>
-              </table>
-            )}
+                </div>
+              )}
+
+              <div className="flex items-center justify-between pt-3 border-t dark:border-gray-700">
+                <span className="text-sm font-medium dark:text-gray-200">Total Monthly Children Expenditure</span>
+                {isEditing ? (
+                  <input
+                    type="number"
+                    value={editForm.childrenExpenditure ?? 0}
+                    onChange={(e) => setEditForm(prev => ({ ...prev, childrenExpenditure: parseFloat(e.target.value) || 0 }))}
+                    className="w-32 p-1.5 text-right border rounded dark:bg-gray-700 dark:border-gray-600 dark:text-white text-sm"
+                    min="0"
+                    step="0.01"
+                  />
+                ) : (
+                  <span className="text-sm font-bold dark:text-white">
+                    ₹ {childrenExpenditure.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  </span>
+                )}
+              </div>
+            </div>
           </div>
 
           {/* Custom Components */}

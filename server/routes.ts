@@ -1752,7 +1752,7 @@ router.put('/api/salary-structure/:employeeId', isAdmin, async (req, res) => {
       return res.status(404).json({ error: 'Employee not found in this organization' });
     }
     
-    const { basicSalary, railwayPass, dogWalkingFees, carWashingFees, otherActivityFees, medicalInsurance, uniforms } = req.body;
+    const { basicSalary, railwayPass, dogWalkingFees, carWashingFees, otherActivityFees, medicalInsurance, uniforms, childrenExpenditure } = req.body;
     
     const result = await storage.upsertSalaryStructure({
       tenantId: req.tenantId,
@@ -1764,6 +1764,7 @@ router.put('/api/salary-structure/:employeeId', isAdmin, async (req, res) => {
       otherActivityFees: otherActivityFees ?? 0,
       medicalInsurance: medicalInsurance ?? 0,
       uniforms: uniforms ?? 0,
+      childrenExpenditure: childrenExpenditure ?? 0,
     });
     
     await logAction(req, 'update', 'salary_structure', req.params.employeeId, '', 'Updated salary structure');
@@ -1780,33 +1781,20 @@ router.post('/api/salary-structure/:employeeId/children', isAdmin, async (req, r
     if (!employee) {
       return res.status(404).json({ error: 'Employee not found in this organization' });
     }
-    const { childName, schoolName, annualFees } = req.body;
+    const { childName } = req.body;
+    if (!childName || !childName.trim()) {
+      return res.status(400).json({ error: 'Child name is required' });
+    }
     const result = await storage.createSalaryChild({
       tenantId: req.tenantId,
       employeeId: req.params.employeeId,
-      childName,
-      schoolName: schoolName || '',
-      annualFees: annualFees ?? 0,
+      childName: childName.trim(),
     });
     await logAction(req, 'create', 'salary_child', result.id, '', `Added child: ${childName}`);
     res.json(result);
   } catch (error) {
     console.error('Failed to add salary child:', error);
     res.status(500).json({ error: 'Failed to add child' });
-  }
-});
-
-router.put('/api/salary-structure/children/:id', isAdmin, async (req, res) => {
-  try {
-    const { childName, schoolName, annualFees } = req.body;
-    const result = await storage.updateSalaryChild(req.params.id, { childName, schoolName, annualFees }, req.tenantId);
-    if (!result) {
-      return res.status(404).json({ error: 'Child record not found' });
-    }
-    res.json(result);
-  } catch (error) {
-    console.error('Failed to update salary child:', error);
-    res.status(500).json({ error: 'Failed to update child' });
   }
 });
 
