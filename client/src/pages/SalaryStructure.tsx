@@ -77,12 +77,7 @@ export default function SalaryStructure() {
   const activeEmployeeId = isAdmin ? selectedEmployeeId : (myEmployee?.id || "");
 
   const { data: salaryData, isLoading: salaryLoading } = useQuery<SalaryResponse>({
-    queryKey: ["/api/salary-structure", activeEmployeeId],
-    queryFn: async () => {
-      const res = await fetch(`/t/${window.location.pathname.split('/')[2]}/api/salary-structure/${activeEmployeeId}`, { credentials: 'include' });
-      if (!res.ok) throw new Error('Failed to fetch');
-      return res.json();
-    },
+    queryKey: [`/api/salary-structure/${activeEmployeeId}`],
     enabled: !!activeEmployeeId,
   });
 
@@ -98,7 +93,7 @@ export default function SalaryStructure() {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/salary-structure", activeEmployeeId] });
+      queryClient.invalidateQueries({ queryKey: [`/api/salary-structure/${activeEmployeeId}`] });
       setIsEditing(false);
       alert("Salary structure updated");
     },
@@ -115,7 +110,7 @@ export default function SalaryStructure() {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/salary-structure", activeEmployeeId] });
+      queryClient.invalidateQueries({ queryKey: [`/api/salary-structure/${activeEmployeeId}`] });
       setNewChildName("");
       setShowChildForm(false);
       alert("Child added");
@@ -132,7 +127,7 @@ export default function SalaryStructure() {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/salary-structure", activeEmployeeId] });
+      queryClient.invalidateQueries({ queryKey: [`/api/salary-structure/${activeEmployeeId}`] });
       alert("Child removed");
     },
     onError: () => {
@@ -148,7 +143,7 @@ export default function SalaryStructure() {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/salary-structure", activeEmployeeId] });
+      queryClient.invalidateQueries({ queryKey: [`/api/salary-structure/${activeEmployeeId}`] });
       setCustomForm({ componentName: "", monthlyAmount: "" });
       setShowCustomForm(false);
       alert("Component added");
@@ -166,7 +161,7 @@ export default function SalaryStructure() {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/salary-structure", activeEmployeeId] });
+      queryClient.invalidateQueries({ queryKey: [`/api/salary-structure/${activeEmployeeId}`] });
       setEditingCustomId(null);
       alert("Component updated");
     },
@@ -182,7 +177,7 @@ export default function SalaryStructure() {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/salary-structure", activeEmployeeId] });
+      queryClient.invalidateQueries({ queryKey: [`/api/salary-structure/${activeEmployeeId}`] });
       alert("Component removed");
     },
     onError: () => {
@@ -209,13 +204,14 @@ export default function SalaryStructure() {
   const children = salaryData?.children || [];
   const customComponents = salaryData?.customComponents || [];
 
-  const childrenExpenditure = structure?.childrenExpenditure ?? 0;
   const customMonthlyTotal = customComponents.reduce((sum, c) => sum + c.monthlyAmount, 0);
 
   const fixedTotal = FIXED_COMPONENTS.reduce((sum, comp) => {
-    return sum + ((structure as any)?.[comp.key] ?? 0);
+    const val = isEditing ? (editForm[comp.key] ?? 0) : ((structure as any)?.[comp.key] ?? 0);
+    return sum + val;
   }, 0);
 
+  const childrenExpenditure = isEditing ? (editForm.childrenExpenditure ?? 0) : (structure?.childrenExpenditure ?? 0);
   const grandTotal = fixedTotal + childrenExpenditure + customMonthlyTotal;
 
   return (
