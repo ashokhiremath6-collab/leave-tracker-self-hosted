@@ -90,17 +90,21 @@ export async function bootstrapDatabase() {
     await sql`CREATE INDEX IF NOT EXISTS sessions_expire_idx ON sessions(expire)`;
     
     // Check for duplicate users before creating unique constraint
-    const duplicateUsers = await sql`
-      SELECT email, tenant_id, COUNT(*) 
-      FROM users 
-      GROUP BY email, tenant_id 
-      HAVING COUNT(*) > 1
-    `;
-    
-    if (duplicateUsers.length === 0) {
-      await sql`CREATE UNIQUE INDEX IF NOT EXISTS users_email_tenant_unique ON users(email, tenant_id)`;
-    } else {
-      console.log('⚠️ Skipping users unique constraint due to duplicates');
+    try {
+      const duplicateUsers = await sql`
+        SELECT email, tenant_id, COUNT(*) as cnt
+        FROM users 
+        GROUP BY email, tenant_id 
+        HAVING COUNT(*) > 1
+      `;
+      
+      if (!duplicateUsers || duplicateUsers.length === 0) {
+        await sql`CREATE UNIQUE INDEX IF NOT EXISTS users_email_tenant_unique ON users(email, tenant_id)`;
+      } else {
+        console.log('⚠️ Skipping users unique constraint due to duplicates');
+      }
+    } catch (e) {
+      console.log('⚠️ Could not check user duplicates, skipping unique constraint');
     }
     
     // Clean up any existing NULL slugs before creating constraints
