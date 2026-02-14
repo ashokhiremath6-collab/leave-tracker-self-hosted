@@ -257,9 +257,17 @@ export default function SalaryStructure() {
       {activeEmployeeId && !salaryLoading && (
         <div className="space-y-6">
           {activeEmployee && (
-            <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
-              <h2 className="text-lg font-semibold dark:text-white">{activeEmployee.name}</h2>
-              <p className="text-sm text-gray-600 dark:text-gray-400">{activeEmployee.email}</p>
+            <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4 flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-semibold dark:text-white">{activeEmployee.name}</h2>
+                <p className="text-sm text-gray-600 dark:text-gray-400">{activeEmployee.email}</p>
+              </div>
+              <div className="text-right">
+                <p className="text-xs text-gray-500 dark:text-gray-400">Total Monthly Salary</p>
+                <p className="text-xl font-bold text-green-700 dark:text-green-300">
+                  ₹ {grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                </p>
+              </div>
             </div>
           )}
 
