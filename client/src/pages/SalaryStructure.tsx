@@ -92,7 +92,10 @@ export default function SalaryStructure() {
 
   const updateStructure = useMutation({
     mutationFn: async (data: Record<string, number>) => {
-      return apiRequest("PUT", `/api/salary-structure/${activeEmployeeId}`, data);
+      return apiRequest(`/api/salary-structure/${activeEmployeeId}`, {
+        method: "PUT",
+        body: JSON.stringify(data),
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/salary-structure", activeEmployeeId] });
@@ -106,7 +109,10 @@ export default function SalaryStructure() {
 
   const addChild = useMutation({
     mutationFn: async (data: { childName: string }) => {
-      return apiRequest("POST", `/api/salary-structure/${activeEmployeeId}/children`, data);
+      return apiRequest(`/api/salary-structure/${activeEmployeeId}/children`, {
+        method: "POST",
+        body: JSON.stringify(data),
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/salary-structure", activeEmployeeId] });
@@ -121,7 +127,9 @@ export default function SalaryStructure() {
 
   const deleteChild = useMutation({
     mutationFn: async (id: string) => {
-      return apiRequest("DELETE", `/api/salary-structure/children/${id}`);
+      return apiRequest(`/api/salary-structure/children/${id}`, {
+        method: "DELETE",
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/salary-structure", activeEmployeeId] });
@@ -134,7 +142,10 @@ export default function SalaryStructure() {
 
   const addCustom = useMutation({
     mutationFn: async (data: { componentName: string; monthlyAmount: number }) => {
-      return apiRequest("POST", `/api/salary-structure/${activeEmployeeId}/custom-components`, data);
+      return apiRequest(`/api/salary-structure/${activeEmployeeId}/custom-components`, {
+        method: "POST",
+        body: JSON.stringify(data),
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/salary-structure", activeEmployeeId] });
@@ -149,7 +160,10 @@ export default function SalaryStructure() {
 
   const updateCustom = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: { componentName: string; monthlyAmount: number } }) => {
-      return apiRequest("PUT", `/api/salary-structure/custom-components/${id}`, data);
+      return apiRequest(`/api/salary-structure/custom-components/${id}`, {
+        method: "PUT",
+        body: JSON.stringify(data),
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/salary-structure", activeEmployeeId] });
@@ -163,7 +177,9 @@ export default function SalaryStructure() {
 
   const deleteCustom = useMutation({
     mutationFn: async (id: string) => {
-      return apiRequest("DELETE", `/api/salary-structure/custom-components/${id}`);
+      return apiRequest(`/api/salary-structure/custom-components/${id}`, {
+        method: "DELETE",
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/salary-structure", activeEmployeeId] });
