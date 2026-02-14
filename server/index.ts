@@ -49,10 +49,16 @@ async function startServer() {
     // Process any pending monthly deductions on startup
     try {
       const orgs = await storage.getAllOrganizations();
-      for (const org of orgs) {
-        const result = await storage.processMonthlyDeductions(org.id);
-        if (result.processed > 0) {
-          log(`📊 Processed ${result.processed} monthly deductions for ${org.name}`);
+      if (orgs && Array.isArray(orgs)) {
+        for (const org of orgs) {
+          try {
+            const result = await storage.processMonthlyDeductions(org.id);
+            if (result.processed > 0) {
+              log(`📊 Processed ${result.processed} monthly deductions for ${org.name}`);
+            }
+          } catch (orgError) {
+            // Skip individual org errors
+          }
         }
       }
       log('✅ Monthly deduction check completed');
@@ -63,7 +69,12 @@ async function startServer() {
     // Cleanup expired dog walk photos (7 days after approval)
     try {
       const objectStorage = new ObjectStorageService();
-      const expiredWalks = await storage.getWalksWithExpiredPhotos(7);
+      let expiredWalks: any[] = [];
+      try {
+        expiredWalks = await storage.getWalksWithExpiredPhotos(7) || [];
+      } catch (e) {
+        expiredWalks = [];
+      }
       let cleanedCount = 0;
       
       for (const walk of expiredWalks) {

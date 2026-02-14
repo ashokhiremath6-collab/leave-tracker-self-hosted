@@ -80,6 +80,9 @@ function AdminNavigation() {
               <Link href={tenantPath("/loans")} className="text-gray-600 hover:text-gray-900 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap" data-testid="nav-loans">
                 Loans
               </Link>
+              <Link href={tenantPath("/salary-structure")} className="text-gray-600 hover:text-gray-900 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap" data-testid="nav-salary-structure">
+                Salary
+              </Link>
               <Link href={tenantPath("/late-attendance")} className="text-gray-600 hover:text-gray-900 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap" data-testid="nav-late-attendance">
                 Late Attendance
               </Link>
@@ -105,9 +108,6 @@ function AdminNavigation() {
                   Organizations
                 </Link>
               )}
-              <Link href={tenantPath("/salary-structure")} className="text-gray-600 hover:text-gray-900 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap" data-testid="nav-salary-structure">
-                Salary
-              </Link>
               <Link href={tenantPath("/audit-log")} className="text-gray-600 hover:text-gray-900 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap" data-testid="nav-audit-log">
                 Activity Log
               </Link>
@@ -193,6 +193,15 @@ function AdminNavigation() {
               Loans & Advances
             </Link>
             <Link 
+              href={tenantPath("/salary-structure")} 
+              className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
+              data-testid="mobile-nav-salary-structure"
+              onClick={closeMobileMenu}
+              role="menuitem"
+            >
+              Salary Structure
+            </Link>
+            <Link 
               href={tenantPath("/late-attendance")} 
               className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
               data-testid="mobile-nav-late-attendance"
@@ -259,15 +268,6 @@ function AdminNavigation() {
                 Organizations
               </Link>
             )}
-            <Link 
-              href={tenantPath("/salary-structure")} 
-              className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
-              data-testid="mobile-nav-salary-structure"
-              onClick={closeMobileMenu}
-              role="menuitem"
-            >
-              Salary Structure
-            </Link>
             <Link 
               href={tenantPath("/audit-log")} 
               className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
