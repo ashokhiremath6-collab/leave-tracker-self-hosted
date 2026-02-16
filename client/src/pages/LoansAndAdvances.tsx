@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "../lib/queryClient";
 import { useAuth } from "../hooks/useAuth";
-import { Users, DollarSign, Plus, Minus, Calendar, Receipt, RefreshCw } from "lucide-react";
+import { Users, DollarSign, Plus, Minus, Calendar, Receipt, RefreshCw, Trash2 } from "lucide-react";
 
 interface Employee {
   id: string;
@@ -166,6 +166,21 @@ export default function LoansAndAdvances() {
     },
     onError: (error: any) => {
       alert(`Failed to process deductions: ${error.message || 'Unknown error'}`);
+    },
+  });
+
+  const deleteTransaction = useMutation({
+    mutationFn: (transactionId: string) => apiRequest(`/api/loans/transaction/${transactionId}`, {
+      method: "DELETE",
+    }),
+    onSuccess: () => {
+      if (activeEmployeeId) {
+        queryClient.invalidateQueries({ queryKey: [`/api/loans/account/${activeEmployeeId}`] });
+        queryClient.invalidateQueries({ queryKey: [`/api/loans/transactions/${activeEmployeeId}`] });
+      }
+    },
+    onError: (error: any) => {
+      alert(`Failed to delete transaction: ${error.message || 'Unknown error'}`);
     },
   });
 
@@ -620,11 +635,26 @@ export default function LoansAndAdvances() {
                                 <p className="text-sm text-gray-600 mt-1">Salary Paid: ₹{txn.salaryPaid.toFixed(2)}</p>
                               )}
                             </div>
-                            <div className="text-right">
-                              <p className={`text-lg font-semibold ${getTransactionTypeColor(txn.type)}`}>
-                                {txn.amount >= 0 ? '+' : ''}₹{txn.amount.toFixed(2)}
-                              </p>
-                              <p className="text-sm text-gray-500">Balance: ₹{txn.balanceAfter.toFixed(2)}</p>
+                            <div className="flex items-center gap-3">
+                              <div className="text-right">
+                                <p className={`text-lg font-semibold ${getTransactionTypeColor(txn.type)}`}>
+                                  {txn.amount >= 0 ? '+' : ''}₹{txn.amount.toFixed(2)}
+                                </p>
+                                <p className="text-sm text-gray-500">Balance: ₹{txn.balanceAfter.toFixed(2)}</p>
+                              </div>
+                              {isAdmin && (
+                                <button
+                                  onClick={() => {
+                                    if (confirm('Are you sure you want to delete this transaction? The account balance will be adjusted.')) {
+                                      deleteTransaction.mutate(txn.id);
+                                    }
+                                  }}
+                                  className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded"
+                                  title="Delete transaction"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              )}
                             </div>
                           </div>
                         ))}

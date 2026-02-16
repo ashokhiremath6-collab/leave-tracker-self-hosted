@@ -1427,6 +1427,25 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
+  async deleteLoanTransaction(transactionId: string, tenantId: string): Promise<boolean> {
+    const txn = await db.select().from(loanTransactions)
+      .where(and(eq(loanTransactions.id, transactionId), eq(loanTransactions.tenantId, tenantId)));
+    if (txn.length === 0) return false;
+
+    const transaction = txn[0];
+    await db.delete(loanTransactions)
+      .where(and(eq(loanTransactions.id, transactionId), eq(loanTransactions.tenantId, tenantId)));
+
+    const account = await this.getLoanAccount(transaction.employeeId, tenantId);
+    if (account) {
+      await this.updateLoanAccount(transaction.employeeId, {
+        currentBalance: account.currentBalance - transaction.amount,
+      }, tenantId);
+    }
+
+    return true;
+  }
+
   async getAllLoanAccounts(tenantId: string): Promise<LoanAccount[]> {
     return await db.select()
       .from(loanAccounts)

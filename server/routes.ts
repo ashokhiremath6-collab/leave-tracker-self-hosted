@@ -1354,6 +1354,19 @@ router.post('/api/loans/transaction', isAdmin, async (req, res) => {
   }
 });
 
+router.delete('/api/loans/transaction/:id', isAdmin, async (req, res) => {
+  try {
+    const deleted = await storage.deleteLoanTransaction(req.params.id, req.tenantId);
+    if (!deleted) {
+      return res.status(404).json({ error: 'Transaction not found' });
+    }
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Failed to delete loan transaction:', error);
+    res.status(500).json({ error: 'Failed to delete loan transaction' });
+  }
+});
+
 // Process monthly deductions for all loan accounts - Admin/Super Admin only
 router.post('/api/loans/process-monthly-deductions', isSuperAdmin, async (req, res) => {
   try {
