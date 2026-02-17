@@ -7,6 +7,47 @@ import { verifyLocation } from './imageVerification';
 
 const router = Router({ mergeParams: true });
 
+async function autoCreateOvertimeFromClockOut(record: any, tenantId: string) {
+  try {
+    if (record.clockType !== 'clock_out' || record.approvalStatus !== 'approved') {
+      return;
+    }
+    
+    const ts = new Date(record.timestamp);
+    const hours = ts.getHours();
+    const minutes = ts.getMinutes();
+    const totalMinutes = hours * 60 + minutes;
+    const overtimeThreshold = 18 * 60 + 30; // 18:30
+    
+    if (totalMinutes <= overtimeThreshold) {
+      return;
+    }
+    
+    const endTime = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+    const dateStr = `${String(ts.getDate()).padStart(2, '0')}/${String(ts.getMonth() + 1).padStart(2, '0')}/${ts.getFullYear()}`;
+    
+    const existingEntries = await storage.getOvertimeEntries(tenantId, record.employeeId);
+    const alreadyExists = existingEntries.some(e => e.date === dateStr);
+    if (alreadyExists) {
+      console.log(`[Auto-Overtime] Entry already exists for employee ${record.employeeId} on ${dateStr}, skipping`);
+      return;
+    }
+    
+    const entry = await storage.createOvertimeEntry({
+      employeeId: record.employeeId,
+      tenantId,
+      date: dateStr,
+      startTime: '18:30',
+      endTime,
+      hoursWorked: 0,
+      amount: 0,
+    });
+    console.log(`[Auto-Overtime] Created overtime entry for employee ${record.employeeId}: ${dateStr} 18:30-${endTime}, amount=₹${entry.amount}`);
+  } catch (error) {
+    console.error('[Auto-Overtime] Failed to auto-create overtime entry:', error);
+  }
+}
+
 // Helper function to create audit log entries
 async function logAction(
   req: any,
@@ -672,7 +713,7 @@ router.get('/api/employees/:employeeId/leave-balance', async (req, res) => {
 });
 
 // Overtime routes
-router.get('/api/overtime', async (req, res) => {
+router.get('/api/overtime', isAdmin, async (req, res) => {
   try {
     // Check if overtime is enabled for this organization
     const organization = await storage.getOrganizationById(req.tenantId);
@@ -680,33 +721,18 @@ router.get('/api/overtime', async (req, res) => {
       return res.status(403).json({ error: 'Overtime tracking is not enabled for this organization' });
     }
     
-    const dbUser = req.dbUser as any;
-    const reqEmployee = (req as any).employee;
-    const isAdminUser = dbUser?.role === 'admin' || dbUser?.role === 'super_admin';
-    
-    // Admin can see all overtime entries, employees only see their own
-    if (isAdminUser) {
-      const { employeeId } = req.query;
-      const entries = await storage.getOvertimeEntries(
-        req.tenantId,
-        employeeId ? String(employeeId) : undefined
-      );
-      res.json(entries);
-    } else {
-      // Non-admin users can only see their own overtime entries
-      const employeeId = dbUser?.employeeId || reqEmployee?.id;
-      if (!employeeId) {
-        return res.json([]);
-      }
-      const entries = await storage.getOvertimeEntries(req.tenantId, employeeId);
-      res.json(entries);
-    }
+    const { employeeId } = req.query;
+    const entries = await storage.getOvertimeEntries(
+      req.tenantId,
+      employeeId ? String(employeeId) : undefined
+    );
+    res.json(entries);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch overtime entries' });
   }
 });
 
-router.post('/api/overtime', async (req, res) => {
+router.post('/api/overtime', isAdmin, async (req, res) => {
   try {
     // Check if overtime is enabled for this organization
     const organization = await storage.getOrganizationById(req.tenantId);
@@ -714,20 +740,7 @@ router.post('/api/overtime', async (req, res) => {
       return res.status(403).json({ error: 'Overtime tracking is not enabled for this organization' });
     }
     
-    const dbUser = req.dbUser as any;
-    const reqEmployee = (req as any).employee;
-    const isAdminUser = dbUser?.role === 'admin' || dbUser?.role === 'super_admin';
-    
-    // Validate the request body
     const validatedData = insertOvertimeEntrySchema.parse(req.body);
-    
-    // Only admin or the employee themselves can create overtime entries
-    const employeeId = validatedData.employeeId;
-    const isOwnRecord = dbUser?.employeeId === employeeId || reqEmployee?.id === employeeId;
-    
-    if (!isAdminUser && !isOwnRecord) {
-      return res.status(403).json({ error: 'Forbidden: You can only create overtime entries for yourself' });
-    }
     
     const entry = await storage.createOvertimeEntry({
       ...validatedData,
@@ -739,29 +752,12 @@ router.post('/api/overtime', async (req, res) => {
   }
 });
 
-router.delete('/api/overtime/:id', async (req, res) => {
+router.delete('/api/overtime/:id', isAdmin, async (req, res) => {
   try {
     // Check if overtime is enabled for this organization
     const organization = await storage.getOrganizationById(req.tenantId);
     if (!organization?.overtimeEnabled) {
       return res.status(403).json({ error: 'Overtime tracking is not enabled for this organization' });
-    }
-    
-    const dbUser = req.dbUser as any;
-    const reqEmployee = (req as any).employee;
-    const isAdminUser = dbUser?.role === 'admin' || dbUser?.role === 'super_admin';
-    
-    // Check if entry exists and belongs to user
-    const entry = await storage.getOvertimeEntry(req.params.id, req.tenantId);
-    if (!entry) {
-      return res.status(404).json({ error: 'Overtime entry not found' });
-    }
-    
-    // Only admin or the employee themselves can delete their overtime entries
-    const isOwnRecord = dbUser?.employeeId === entry.employeeId || reqEmployee?.id === entry.employeeId;
-    
-    if (!isAdminUser && !isOwnRecord) {
-      return res.status(403).json({ error: 'Forbidden: You can only delete your own overtime entries' });
     }
     
     const deleted = await storage.deleteOvertimeEntry(req.params.id, req.tenantId);
@@ -774,7 +770,7 @@ router.delete('/api/overtime/:id', async (req, res) => {
   }
 });
 
-router.get('/api/overtime/monthly-summary', async (req, res) => {
+router.get('/api/overtime/monthly-summary', isAdmin, async (req, res) => {
   try {
     // Check if overtime is enabled for this organization
     const organization = await storage.getOrganizationById(req.tenantId);
@@ -782,21 +778,10 @@ router.get('/api/overtime/monthly-summary', async (req, res) => {
       return res.status(403).json({ error: 'Overtime tracking is not enabled for this organization' });
     }
     
-    const dbUser = req.dbUser as any;
-    const reqEmployee = (req as any).employee;
-    const isAdminUser = dbUser?.role === 'admin' || dbUser?.role === 'super_admin';
-    
     const { employeeId, month, year } = req.query;
     
     if (!employeeId || !month || !year) {
       return res.status(400).json({ error: 'employeeId, month, and year are required' });
-    }
-    
-    // Only admin or the employee themselves can view their overtime summary
-    const isOwnRecord = dbUser?.employeeId === employeeId || reqEmployee?.id === employeeId;
-    
-    if (!isAdminUser && !isOwnRecord) {
-      return res.status(403).json({ error: 'Forbidden: You can only view your own overtime summary' });
     }
     
     const summary = await storage.getOvertimeMonthlySummary(
@@ -1561,6 +1546,9 @@ router.post('/api/attendance', isAuthenticated, async (req, res) => {
       approvalStatus,
     });
     console.log(`[POST /api/attendance] ✅ Created record: id=${record.id}, employeeId=${record.employeeId}, tenantId=${record.tenantId}`);
+    
+    await autoCreateOvertimeFromClockOut(record, req.tenantId);
+    
     res.status(201).json(record);
   } catch (error) {
     if (error instanceof Error && error.name === 'ZodError') {
@@ -1617,6 +1605,8 @@ router.post('/api/attendance/:id/approve', isAdmin, async (req, res) => {
     // Log the approval action
     const employee = await storage.getEmployee(record.employeeId, req.tenantId);
     await logAction(req, 'approve', 'attendance', record.id, employee?.name || 'Unknown', 'Attendance record approved');
+    
+    await autoCreateOvertimeFromClockOut(record, req.tenantId);
     
     res.json(record);
   } catch (error) {
