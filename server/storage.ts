@@ -1283,14 +1283,23 @@ export class DatabaseStorage implements IStorage {
       throw new Error('Employee not found');
     }
 
-    // Calculate hours worked from start and end times
-    const hoursWorked = this.calculateHoursWorked(entry.startTime, entry.endTime);
+    const startTime = "18:30";
+    const endTime = entry.endTime;
     
-    // Calculate amount based on overtime rate + Rs 200 dinner allowance
-    const amount = (hoursWorked * (employee.overtimeRate || 0)) + 200;
+    const [eh, em] = endTime.split(':').map(Number);
+    const endMinutes = eh * 60 + em;
+    const startMinutes = 18 * 60 + 30;
+    if (endMinutes <= startMinutes) {
+      throw new Error('Clock out time must be after 18:30');
+    }
+    
+    const hoursWorked = (endMinutes - startMinutes) / 60;
+    const hourlyRate = (employee.grossMonthlySalary || 0) / 200;
+    const amount = hoursWorked * hourlyRate;
 
     const newEntry = {
       ...entry,
+      startTime,
       hoursWorked,
       amount,
     };
