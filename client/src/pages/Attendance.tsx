@@ -215,10 +215,10 @@ export default function Attendance() {
     return records.filter(record => record.employeeId === selectedEmployeeId);
   }, [records, isAdmin, selectedEmployeeId]);
 
-  // Filter to current month only and exclude rejected records
+  // Filter to current month only and show only approved records in the grid
   const currentMonthRecords = useMemo(() => {
     return employeeFilteredRecords.filter(record => 
-      isCurrentMonth(record.timestamp) && record.approvalStatus !== 'rejected'
+      isCurrentMonth(record.timestamp) && record.approvalStatus === 'approved'
     );
   }, [employeeFilteredRecords]);
 
