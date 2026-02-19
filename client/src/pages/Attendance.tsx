@@ -42,6 +42,16 @@ interface AbsenceRecord {
   createdAt: string;
 }
 
+interface LeaveRecord {
+  id: string;
+  employeeId: string;
+  startDate: string;
+  endDate: string;
+  actualEndDate: string | null;
+  daysCount: number;
+  reason: string | null;
+}
+
 // Dolphin building coordinates
 const DOLPHIN_LAT = 18.903319;
 const DOLPHIN_LNG = 72.817428;
@@ -195,6 +205,13 @@ export default function Attendance() {
   const records = isAdmin ? allRecords : myRecords;
   const isLoading = isAdmin ? allRecordsLoading : myRecordsLoading;
 
+  const leaveEmployeeId = isAdmin ? (selectedEmployeeId !== "all" ? selectedEmployeeId : "") : (currentEmployee?.id || "");
+  const { data: leaveRecords = [] } = useQuery<LeaveRecord[]>({
+    queryKey: ['/api/employees', leaveEmployeeId, 'leave-requests'],
+    queryFn: () => fetch(`/api/employees/${leaveEmployeeId}/leave-requests`).then(r => r.json()),
+    enabled: !!leaveEmployeeId,
+  });
+
   // Determine if current employee is entitled to weekly off
   const isWeeklyOffEntitled = useMemo(() => {
     if (isAdmin) {
@@ -222,6 +239,28 @@ export default function Attendance() {
     );
   }, [employeeFilteredRecords]);
 
+  const leaveDatesSet = useMemo(() => {
+    const now = new Date();
+    const currentMonth = now.getMonth();
+    const currentYear = now.getFullYear();
+    const set = new Set<number>();
+    
+    for (const lr of leaveRecords) {
+      const [sd, sm, sy] = lr.startDate.split('/').map(Number);
+      const endDateStr = lr.actualEndDate || lr.endDate;
+      const [ed, em, ey] = endDateStr.split('/').map(Number);
+      const start = new Date(sy, sm - 1, sd);
+      const end = new Date(ey, em - 1, ed);
+      
+      for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+        if (d.getMonth() === currentMonth && d.getFullYear() === currentYear) {
+          set.add(d.getDate());
+        }
+      }
+    }
+    return set;
+  }, [leaveRecords]);
+
   // Generate monthly calendar for current month
   const monthlyCalendar = useMemo(() => {
     const now = new Date();
@@ -241,7 +280,7 @@ export default function Attendance() {
       .map(r => new Date(r.timestamp).getDate())
     );
     
-    const days: { date: number; dayName: string; fullDate: string; status: 'present' | 'absent' | 'holiday' | 'future'; isSunday: boolean }[] = [];
+    const days: { date: number; dayName: string; fullDate: string; status: 'present' | 'absent' | 'holiday' | 'future' | 'leave'; isSunday: boolean }[] = [];
     const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const today = new Date();
@@ -254,13 +293,16 @@ export default function Attendance() {
       const isSunday = dayOfWeek === 0;
       const isPresent = presentDatesSet.has(day);
       const isWeeklyOff = weeklyOffDatesSet.has(day);
+      const isOnLeave = leaveDatesSet.has(day);
       const isFuture = date > today;
       
-      let status: 'present' | 'absent' | 'holiday' | 'future';
+      let status: 'present' | 'absent' | 'holiday' | 'future' | 'leave';
       if (isWeeklyOff) {
-        status = 'holiday'; // Weekly off marked by employee
+        status = 'holiday';
       } else if (isPresent) {
         status = 'present';
+      } else if (isOnLeave) {
+        status = 'leave';
       } else if (isFuture) {
         status = 'future';
       } else {
@@ -277,7 +319,7 @@ export default function Attendance() {
     }
     
     return days;
-  }, [currentMonthRecords]);
+  }, [currentMonthRecords, leaveDatesSet]);
 
   // Calculate monthly summary
   const monthlySummary = useMemo(() => {
@@ -294,6 +336,7 @@ export default function Attendance() {
     const workingDays = totalDays - weeklyHolidays;
     const daysPresent = monthlyCalendar.filter(d => d.status === 'present').length;
     const daysAbsent = monthlyCalendar.filter(d => d.status === 'absent').length;
+    const daysOnLeave = monthlyCalendar.filter(d => d.status === 'leave').length;
     
     return { 
       clockIns, 
@@ -305,6 +348,7 @@ export default function Attendance() {
       weeklyHolidays,
       presentDays: daysPresent,
       absentDays: daysAbsent,
+      daysOnLeave,
     };
   }, [currentMonthRecords, monthlyCalendar]);
 
@@ -535,7 +579,7 @@ export default function Attendance() {
             <h3 className="text-sm font-medium text-gray-600 mb-3">
               {getCurrentMonthName()} {getCurrentYear()} Summary {isAdmin && selectedEmployeeId !== "all" ? `- ${employees.find(e => e.id === selectedEmployeeId)?.name}` : ''}
             </h3>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
               <div className="bg-white rounded-lg p-4 text-center shadow-sm">
                 <div className="text-2xl font-bold text-gray-900">{monthlySummary.workingDays}</div>
                 <div className="text-sm text-gray-500">Working Days</div>
@@ -543,6 +587,10 @@ export default function Attendance() {
               <div className="bg-white rounded-lg p-4 text-center shadow-sm">
                 <div className="text-2xl font-bold text-green-600">{monthlySummary.presentDays}</div>
                 <div className="text-sm text-gray-500">Days Attended</div>
+              </div>
+              <div className="bg-white rounded-lg p-4 text-center shadow-sm">
+                <div className="text-2xl font-bold text-yellow-600">{monthlySummary.daysOnLeave}</div>
+                <div className="text-sm text-gray-500">On Leave</div>
               </div>
               <div className="bg-white rounded-lg p-4 text-center shadow-sm">
                 <div className="text-2xl font-bold text-red-600">{monthlySummary.absentDays}</div>
@@ -580,6 +628,10 @@ export default function Attendance() {
                         {day.status === 'present' ? (
                           <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
                             Present
+                          </span>
+                        ) : day.status === 'leave' ? (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                            On Leave
                           </span>
                         ) : day.status === 'holiday' ? (
                           <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
