@@ -212,6 +212,11 @@ export default function Attendance() {
     enabled: !!leaveEmployeeId,
   });
 
+  const { data: allLeaveRecords = [] } = useQuery<LeaveRecord[]>({
+    queryKey: ['/api/leave-requests'],
+    enabled: isAdmin && selectedEmployeeId === "all",
+  });
+
   // Determine if current employee is entitled to weekly off
   const isWeeklyOffEntitled = useMemo(() => {
     if (isAdmin) {
@@ -238,6 +243,31 @@ export default function Attendance() {
       isCurrentMonth(record.timestamp) && record.approvalStatus === 'approved'
     );
   }, [employeeFilteredRecords]);
+
+  const allLeaveDatesMap = useMemo(() => {
+    const now = new Date();
+    const currentMonth = now.getMonth();
+    const currentYear = now.getFullYear();
+    const map = new Map<string, Set<number>>();
+    
+    for (const lr of allLeaveRecords) {
+      const [sd, sm, sy] = lr.startDate.split('/').map(Number);
+      const endDateStr = lr.actualEndDate || lr.endDate;
+      const [ed, em, ey] = endDateStr.split('/').map(Number);
+      const start = new Date(sy, sm - 1, sd);
+      const end = new Date(ey, em - 1, ed);
+      
+      for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+        if (d.getMonth() === currentMonth && d.getFullYear() === currentYear) {
+          if (!map.has(lr.employeeId)) {
+            map.set(lr.employeeId, new Set());
+          }
+          map.get(lr.employeeId)!.add(d.getDate());
+        }
+      }
+    }
+    return map;
+  }, [allLeaveRecords]);
 
   const leaveDatesSet = useMemo(() => {
     const now = new Date();
@@ -795,6 +825,7 @@ export default function Attendance() {
                           const dayRecords = records.filter(r => {
                             const recordDate = new Date(r.timestamp);
                             return r.employeeId === emp.id && 
+                                   r.approvalStatus === 'approved' &&
                                    recordDate.getDate() === day && 
                                    recordDate.getMonth() === month && 
                                    recordDate.getFullYear() === year;
@@ -807,6 +838,8 @@ export default function Attendance() {
                           // Check for absence record
                           const dateForAbsence = `${String(day).padStart(2, '0')}/${String(month + 1).padStart(2, '0')}/${year}`;
                           const absence = absenceRecords.find(a => a.employeeId === emp.id && a.date === dateForAbsence);
+                          
+                          const isOnLeave = allLeaveDatesMap.get(emp.id)?.has(day) ?? false;
                           
                           if (weeklyOff) {
                             return (
@@ -835,6 +868,14 @@ export default function Attendance() {
                                 }}
                               >
                                 {absence.absenceType === 'without_intimation' ? 'AWOI' : 'AWI'}
+                              </td>
+                            );
+                          }
+                          
+                          if (isOnLeave && !clockIn && !clockOut) {
+                            return (
+                              <td key={`${emp.id}-${day}-leave`} colSpan={2} className="border border-gray-300 px-1 py-1 text-center bg-yellow-100 text-yellow-800 font-medium w-28">
+                                Leave
                               </td>
                             );
                           }
