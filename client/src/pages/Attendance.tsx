@@ -179,11 +179,15 @@ export default function Attendance() {
   const { data: myRecords = [], isLoading: myRecordsLoading } = useQuery<AttendanceRecord[]>({
     queryKey: ['/api/attendance/my'],
     enabled: !isAdmin,
+    refetchInterval: 30000,
+    staleTime: 10000,
   });
 
   const { data: allRecords = [], isLoading: allRecordsLoading } = useQuery<AttendanceRecord[]>({
     queryKey: ['/api/attendance'],
     enabled: isAdmin,
+    refetchInterval: 30000,
+    staleTime: 10000,
   });
 
   const { data: employees = [] } = useQuery<Employee[]>({
