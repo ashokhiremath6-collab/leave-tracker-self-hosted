@@ -824,11 +824,20 @@ export default function Attendance() {
                         {attendanceEmployees.map((emp) => {
                           const dayRecords = records.filter(r => {
                             const recordDate = new Date(r.timestamp);
-                            return r.employeeId === emp.id && 
+                            const isSameDay = r.employeeId === emp.id && 
                                    r.approvalStatus === 'approved' &&
                                    recordDate.getDate() === day && 
                                    recordDate.getMonth() === month && 
                                    recordDate.getFullYear() === year;
+                            const nextDay = new Date(year, month, day + 1);
+                            const isEarlyNextDay = r.employeeId === emp.id && 
+                                   r.approvalStatus === 'approved' &&
+                                   r.clockType === 'clock_out' &&
+                                   recordDate.getDate() === nextDay.getDate() && 
+                                   recordDate.getMonth() === nextDay.getMonth() && 
+                                   recordDate.getFullYear() === nextDay.getFullYear() &&
+                                   recordDate.getHours() < 6;
+                            return isSameDay || isEarlyNextDay;
                           });
                           
                           const clockIn = dayRecords.find(r => r.clockType === 'clock_in');
