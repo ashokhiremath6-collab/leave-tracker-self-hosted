@@ -330,8 +330,13 @@ export default function Attendance() {
       const isOnLeave = leaveDatesSet.has(day);
       const isFuture = date > today;
       
+      const isEntitledToWO = isAdmin 
+        ? employees.find(e => e.id === selectedEmployeeId)?.weeklyOffEntitled 
+        : currentEmployee?.weeklyOffEntitled;
+      const isAutoWO = isSunday && isEntitledToWO && !isPresent;
+      
       let status: 'present' | 'absent' | 'holiday' | 'future' | 'leave';
-      if (isWeeklyOff) {
+      if (isWeeklyOff || isAutoWO) {
         status = 'holiday';
       } else if (isPresent) {
         status = 'present';
@@ -353,7 +358,7 @@ export default function Attendance() {
     }
     
     return days;
-  }, [currentMonthRecords, leaveDatesSet]);
+  }, [currentMonthRecords, leaveDatesSet, employees, selectedEmployeeId, currentEmployee, isAdmin]);
 
   // Calculate monthly summary
   const monthlySummary = useMemo(() => {
@@ -854,7 +859,11 @@ export default function Attendance() {
                           
                           const isOnLeave = allLeaveDatesMap.get(emp.id)?.has(day) ?? false;
                           
-                          if (weeklyOff) {
+                          const dayDate = new Date(year, month, day);
+                          const isSunday = dayDate.getDay() === 0;
+                          const isAutoWO = isSunday && emp.weeklyOffEntitled && !clockIn && !clockOut;
+                          
+                          if (weeklyOff || isAutoWO) {
                             return (
                               <td key={`${emp.id}-${day}-wo`} colSpan={2} className="border border-gray-300 px-1 py-1 text-center bg-purple-100 text-purple-700 font-medium w-28">
                                 WO
