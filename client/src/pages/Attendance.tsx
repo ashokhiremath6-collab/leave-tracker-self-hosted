@@ -330,13 +330,8 @@ export default function Attendance() {
       const isOnLeave = leaveDatesSet.has(day);
       const isFuture = date > today;
       
-      const isEntitledToWO = isAdmin 
-        ? employees.find(e => e.id === selectedEmployeeId)?.weeklyOffEntitled 
-        : currentEmployee?.weeklyOffEntitled;
-      const isAutoWO = isSunday && isEntitledToWO && !isPresent;
-      
       let status: 'present' | 'absent' | 'holiday' | 'future' | 'leave';
-      if (isWeeklyOff || isAutoWO) {
+      if (isWeeklyOff) {
         status = 'holiday';
       } else if (isPresent) {
         status = 'present';
@@ -358,7 +353,7 @@ export default function Attendance() {
     }
     
     return days;
-  }, [currentMonthRecords, leaveDatesSet, employees, selectedEmployeeId, currentEmployee, isAdmin]);
+  }, [currentMonthRecords, leaveDatesSet]);
 
   // Calculate monthly summary
   const monthlySummary = useMemo(() => {
@@ -785,6 +780,47 @@ export default function Attendance() {
         </div>
       )}
 
+      {/* Sunday Weekly Off Reminder */}
+      {isAdmin && (() => {
+        const today = new Date();
+        if (today.getDay() !== 0) return null;
+        const todayDate = today.getDate();
+        const todayMonth = today.getMonth();
+        const todayYear = today.getFullYear();
+        const woEntitled = employees.filter(e => e.weeklyOffEntitled && e.attendanceRequired);
+        if (woEntitled.length === 0) return null;
+        const todayRecords = (records as AttendanceRecord[]).filter(r => {
+          const rd = new Date(r.timestamp);
+          return r.approvalStatus === 'approved' && 
+                 rd.getDate() === todayDate && rd.getMonth() === todayMonth && rd.getFullYear() === todayYear;
+        });
+        const clockedIn = woEntitled.filter(emp => 
+          todayRecords.some(r => r.employeeId === emp.id && r.clockType === 'clock_in')
+        );
+        const notClockedIn = woEntitled.filter(emp => 
+          !todayRecords.some(r => r.employeeId === emp.id && r.clockType === 'clock_in')
+        );
+        const hasWOMarked = notClockedIn.filter(emp =>
+          todayRecords.some(r => r.employeeId === emp.id && r.clockType === 'weekly_off')
+        );
+        const needsWOMarking = notClockedIn.filter(emp =>
+          !todayRecords.some(r => r.employeeId === emp.id && r.clockType === 'weekly_off')
+        );
+        if (clockedIn.length === 0 || needsWOMarking.length === 0) return null;
+        return (
+          <div className="bg-amber-50 border border-amber-300 rounded-lg p-4 mb-4 flex items-start gap-3">
+            <AlertCircle className="h-5 w-5 text-amber-600 mt-0.5 flex-shrink-0" />
+            <div>
+              <p className="font-semibold text-amber-800">Sunday Weekly Off Reminder</p>
+              <p className="text-amber-700 text-sm mt-1">
+                {clockedIn.map(e => e.name).join(', ')} {clockedIn.length === 1 ? 'has' : 'have'} clocked in today. 
+                Please mark weekly off for: <strong>{needsWOMarking.map(e => e.name).join(', ')}</strong>
+              </p>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Current Month Attendance Records */}
       <div className="bg-white rounded-lg shadow p-6">
         <h2 className="text-lg font-semibold mb-4">
@@ -859,11 +895,7 @@ export default function Attendance() {
                           
                           const isOnLeave = allLeaveDatesMap.get(emp.id)?.has(day) ?? false;
                           
-                          const dayDate = new Date(year, month, day);
-                          const isSunday = dayDate.getDay() === 0;
-                          const isAutoWO = isSunday && emp.weeklyOffEntitled && !clockIn && !clockOut;
-                          
-                          if (weeklyOff || isAutoWO) {
+                          if (weeklyOff) {
                             return (
                               <td key={`${emp.id}-${day}-wo`} colSpan={2} className="border border-gray-300 px-1 py-1 text-center bg-purple-100 text-purple-700 font-medium w-28">
                                 WO
