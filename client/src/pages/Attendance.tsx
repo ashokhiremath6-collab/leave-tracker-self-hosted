@@ -55,7 +55,7 @@ interface LeaveRecord {
 // Dolphin building coordinates
 const DOLPHIN_LAT = 18.903319;
 const DOLPHIN_LNG = 72.817428;
-const DOLPHIN_RADIUS_METERS = 150;
+const DOLPHIN_RADIUS_METERS = 300;
 
 function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371000; // Earth's radius in meters
@@ -530,10 +530,10 @@ export default function Attendance() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     
-    // Clock in requires location, clock out can proceed without it (will go to pending approval)
-    if (clockType === 'clock_in' && (!latitude || !longitude)) {
-      alert("Please wait for location to be captured, or refresh your location.");
-      return;
+    // If no location at all, warn but still allow submission (will go to pending approval)
+    if (!latitude || !longitude) {
+      const proceed = confirm("Location not available. Your attendance will be sent for admin approval. Continue?");
+      if (!proceed) return;
     }
     
     if (isAdmin && selectedEmployeeId === "all") {
@@ -1139,10 +1139,10 @@ export default function Attendance() {
             </button>
           </div>
 
-          {/* Clock out without location note */}
-          {clockType === 'clock_out' && (!latitude || !longitude || locationError) && (
+          {/* Without location note */}
+          {(!latitude || !longitude || locationError) && (
             <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm text-amber-800">
-              <strong>Note:</strong> Clock out without location will be submitted for admin approval.
+              <strong>Note:</strong> Location not available. Your attendance will be submitted for admin approval.
             </div>
           )}
 
@@ -1174,7 +1174,7 @@ export default function Attendance() {
 
           <button
             type="submit"
-            disabled={(clockType === 'clock_in' && (!latitude || !longitude)) || createRecordMutation.isPending || isCapturingLocation || (isAdmin && selectedEmployeeId === "all")}
+            disabled={createRecordMutation.isPending || isCapturingLocation || (isAdmin && selectedEmployeeId === "all")}
             className={`w-full py-4 px-4 rounded-lg font-medium flex items-center justify-center gap-2 text-lg ${
               clockType === 'clock_in'
                 ? 'bg-green-600 hover:bg-green-700 text-white disabled:bg-green-300'

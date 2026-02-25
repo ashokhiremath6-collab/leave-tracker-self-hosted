@@ -5,7 +5,7 @@ const DOLPHIN_LOCATION = {
 };
 
 // Maximum allowed distance in meters from Dolphin building for valid attendance
-const MAX_DISTANCE_METERS = 150;
+const MAX_DISTANCE_METERS = 300;
 
 // Calculate distance between two GPS coordinates using the Haversine formula
 function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
