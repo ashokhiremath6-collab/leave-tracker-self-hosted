@@ -7,24 +7,46 @@ import { verifyLocation } from './imageVerification';
 
 const router = Router({ mergeParams: true });
 
+// Convert UTC timestamp to IST (UTC+5:30) and extract time/date components
+function toIST(utcDate: Date) {
+  const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+  const ist = new Date(utcDate.getTime() + IST_OFFSET_MS);
+  return {
+    hours: ist.getUTCHours(),
+    minutes: ist.getUTCMinutes(),
+    date: ist.getUTCDate(),
+    month: ist.getUTCMonth() + 1,
+    year: ist.getUTCFullYear(),
+  };
+}
+
 async function autoCreateOvertimeFromClockOut(record: any, tenantId: string) {
   try {
     if (record.clockType !== 'clock_out' || record.approvalStatus !== 'approved') {
       return;
     }
     
+    // Use IST time for overtime calculation (server runs in UTC)
     const ts = new Date(record.timestamp);
-    const hours = ts.getHours();
-    const minutes = ts.getMinutes();
-    const totalMinutes = hours * 60 + minutes;
-    const overtimeThreshold = 18 * 60 + 30; // 18:30
+    const ist = toIST(ts);
+    const totalMinutes = ist.hours * 60 + ist.minutes;
+    const overtimeThreshold = 18 * 60 + 30; // 18:30 IST
     
     if (totalMinutes <= overtimeThreshold) {
       return;
     }
     
-    const endTime = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
-    const dateStr = `${String(ts.getDate()).padStart(2, '0')}/${String(ts.getMonth() + 1).padStart(2, '0')}/${ts.getFullYear()}`;
+    // For cross-midnight shifts: clock-outs before 6 AM IST belong to the previous day
+    let { date, month, year } = ist;
+    if (ist.hours < 6) {
+      const prev = new Date(Date.UTC(year, month - 1, date) - 24 * 60 * 60 * 1000);
+      date = prev.getUTCDate();
+      month = prev.getUTCMonth() + 1;
+      year = prev.getUTCFullYear();
+    }
+    
+    const endTime = `${String(ist.hours).padStart(2, '0')}:${String(ist.minutes).padStart(2, '0')}`;
+    const dateStr = `${String(date).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
     
     const existingEntries = await storage.getOvertimeEntries(tenantId, record.employeeId);
     const alreadyExists = existingEntries.some(e => e.date === dateStr);
@@ -39,8 +61,6 @@ async function autoCreateOvertimeFromClockOut(record: any, tenantId: string) {
       date: dateStr,
       startTime: '18:30',
       endTime,
-      hoursWorked: 0,
-      amount: 0,
     });
     console.log(`[Auto-Overtime] Created overtime entry for employee ${record.employeeId}: ${dateStr} 18:30-${endTime}, amount=₹${entry.amount}`);
   } catch (error) {
@@ -793,6 +813,75 @@ router.get('/api/overtime/monthly-summary', isAdmin, async (req, res) => {
     res.json(summary);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch overtime summary' });
+  }
+});
+
+// Backfill overtime from past clock-out records (admin only)
+router.post('/api/overtime/backfill', isAdmin, async (req, res) => {
+  try {
+    const organization = await storage.getOrganizationById(req.tenantId);
+    if (!organization?.overtimeEnabled) {
+      return res.status(403).json({ error: 'Overtime tracking is not enabled for this organization' });
+    }
+
+    const { since } = req.body; // ISO date string e.g. "2026-02-01"
+    const sinceDate = since ? new Date(since) : new Date('2026-02-01');
+
+    const allRecords = await storage.getAttendanceRecords(req.tenantId);
+    const clockOuts = allRecords.filter(r =>
+      r.clockType === 'clock_out' &&
+      r.approvalStatus === 'approved' &&
+      new Date(r.timestamp) >= sinceDate
+    );
+
+    let created = 0;
+    let skipped = 0;
+
+    for (const record of clockOuts) {
+      const ts = new Date(record.timestamp);
+      const ist = toIST(ts);
+      const totalMinutes = ist.hours * 60 + ist.minutes;
+      const overtimeThreshold = 18 * 60 + 30;
+
+      if (totalMinutes <= overtimeThreshold) {
+        skipped++;
+        continue;
+      }
+
+      let { date, month, year } = ist;
+      if (ist.hours < 6) {
+        const prev = new Date(Date.UTC(year, month - 1, date) - 24 * 60 * 60 * 1000);
+        date = prev.getUTCDate();
+        month = prev.getUTCMonth() + 1;
+        year = prev.getUTCFullYear();
+      }
+
+      const endTime = `${String(ist.hours).padStart(2, '0')}:${String(ist.minutes).padStart(2, '0')}`;
+      const dateStr = `${String(date).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
+
+      const existingEntries = await storage.getOvertimeEntries(req.tenantId, record.employeeId);
+      const alreadyExists = existingEntries.some(e => e.date === dateStr);
+
+      if (alreadyExists) {
+        skipped++;
+        continue;
+      }
+
+      await storage.createOvertimeEntry({
+        employeeId: record.employeeId,
+        tenantId: req.tenantId,
+        date: dateStr,
+        startTime: '18:30',
+        endTime,
+      });
+      created++;
+    }
+
+    console.log(`[Overtime Backfill] Created ${created}, skipped ${skipped} from ${clockOuts.length} clock-outs since ${sinceDate.toISOString()}`);
+    res.json({ created, skipped, total: clockOuts.length });
+  } catch (error) {
+    console.error('[Overtime Backfill] Error:', error);
+    res.status(500).json({ error: 'Failed to backfill overtime entries' });
   }
 });
 

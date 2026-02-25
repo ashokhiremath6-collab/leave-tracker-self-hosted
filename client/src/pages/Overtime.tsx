@@ -3,7 +3,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "../lib/queryClient";
 import { useAuth } from "../hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
-import { Trash2, Clock, DollarSign, Users, ChevronLeft, ChevronRight, History } from "lucide-react";
+import { Trash2, Clock, DollarSign, Users, ChevronLeft, ChevronRight, History, RefreshCw } from "lucide-react";
 
 interface Employee {
   id: string;
@@ -99,6 +99,29 @@ export default function Overtime() {
     },
   });
 
+  const backfillMutation = useMutation({
+    mutationFn: () => apiRequest("/api/overtime/backfill", {
+      method: "POST",
+      body: JSON.stringify({ since: "2026-02-01" }),
+    }),
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ 
+        predicate: (query) => {
+          const queryKey = query.queryKey[0];
+          return typeof queryKey === 'string' && queryKey.startsWith('/api/overtime');
+        }
+      });
+      if (data.created === 0) {
+        toast({ title: "No new entries found", description: `All ${data.total} clock-outs were already imported or under 6:30 PM.` });
+      } else {
+        toast({ title: `Imported ${data.created} overtime entries`, description: `${data.skipped} clock-outs were before 6:30 PM or already existed.` });
+      }
+    },
+    onError: () => {
+      toast({ title: "Import failed", description: "Could not import overtime from attendance records.", variant: "destructive" });
+    },
+  });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeEmployeeId) return;
@@ -176,24 +199,44 @@ export default function Overtime() {
   return (
     <div className="space-y-6">
       {isAdmin && (
-        <div className="bg-white shadow rounded-lg p-6">
-          <label htmlFor="employeeSelect" className="block text-sm font-medium text-gray-700 mb-2">
-            <div className="flex items-center gap-2">
-              <Users className="h-4 w-4" />
-              <span>Select Employee</span>
+        <div className="bg-white shadow rounded-lg p-6 space-y-4">
+          <div>
+            <label htmlFor="employeeSelect" className="block text-sm font-medium text-gray-700 mb-2">
+              <div className="flex items-center gap-2">
+                <Users className="h-4 w-4" />
+                <span>Select Employee</span>
+              </div>
+            </label>
+            <select
+              id="employeeSelect"
+              value={activeEmployeeId}
+              onChange={(e) => setSelectedEmployeeId(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+            >
+              <option value="">Select an employee...</option>
+              {employees.map((emp) => (
+                <option key={emp.id} value={emp.id}>{emp.name}</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-center justify-between border-t pt-4">
+            <div>
+              <p className="text-sm font-medium text-gray-700">Import Overtime from Attendance</p>
+              <p className="text-xs text-gray-500 mt-0.5">Scans all clock-outs after 6:30 PM since 1 Feb 2026 and creates overtime entries automatically.</p>
             </div>
-          </label>
-          <select
-            id="employeeSelect"
-            value={activeEmployeeId}
-            onChange={(e) => setSelectedEmployeeId(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-          >
-            <option value="">Select an employee...</option>
-            {employees.map((emp) => (
-              <option key={emp.id} value={emp.id}>{emp.name}</option>
-            ))}
-          </select>
+            <button
+              onClick={() => {
+                if (confirm("This will scan all approved clock-outs after 6:30 PM since 1st Feb 2026 and create overtime entries. Continue?")) {
+                  backfillMutation.mutate();
+                }
+              }}
+              disabled={backfillMutation.isPending}
+              className="flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 disabled:bg-purple-400 text-white rounded-lg text-sm font-medium transition-colors whitespace-nowrap"
+            >
+              <RefreshCw className={`h-4 w-4 ${backfillMutation.isPending ? 'animate-spin' : ''}`} />
+              {backfillMutation.isPending ? "Importing..." : "Import from Attendance"}
+            </button>
+          </div>
         </div>
       )}
 
