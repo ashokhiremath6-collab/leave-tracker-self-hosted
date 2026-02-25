@@ -15,6 +15,7 @@ export default function AddEmployee() {
     joinDate: "",
     isDogwalker: false,
     weeklyOffEntitled: false,
+    overtimeEligible: false,
   });
 
   const queryClient = useQueryClient();
@@ -32,7 +33,7 @@ export default function AddEmployee() {
       queryClient.invalidateQueries({ queryKey: ["/api/employees"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
       // Reset form
-      setFormData({ name: "", email: "", grossMonthlySalary: "", overtimeRate: "", joinDate: "", isDogwalker: false, weeklyOffEntitled: false });
+      setFormData({ name: "", email: "", grossMonthlySalary: "", overtimeRate: "", joinDate: "", isDogwalker: false, weeklyOffEntitled: false, overtimeEligible: false });
       // Navigate back to employees list
       setLocation(tenantPath("/employees"));
     },
@@ -174,6 +175,20 @@ export default function AddEmployee() {
               />
               <label htmlFor="weeklyOffEntitled" className="ml-2 block text-sm text-gray-700">
                 Entitled to weekly off (can mark weekly offs from home)
+              </label>
+            </div>
+
+            <div className="flex items-center">
+              <input
+                type="checkbox"
+                id="overtimeEligible"
+                name="overtimeEligible"
+                checked={formData.overtimeEligible}
+                onChange={(e) => setFormData({ ...formData, overtimeEligible: e.target.checked })}
+                className="h-4 w-4 text-orange-600 border-gray-300 rounded focus:ring-orange-500"
+              />
+              <label htmlFor="overtimeEligible" className="ml-2 block text-sm text-gray-700">
+                Eligible for overtime (appears in overtime tracker)
               </label>
             </div>
           </div>

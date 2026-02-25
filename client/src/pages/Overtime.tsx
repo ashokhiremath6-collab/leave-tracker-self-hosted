@@ -11,6 +11,7 @@ interface Employee {
   email: string;
   overtimeRate?: number;
   grossMonthlySalary?: number;
+  overtimeEligible?: boolean;
 }
 
 interface OvertimeEntry {
@@ -214,7 +215,7 @@ export default function Overtime() {
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
             >
               <option value="">Select an employee...</option>
-              {employees.filter(emp => (emp.overtimeRate || 0) > 0).map((emp) => (
+              {employees.filter(emp => emp.overtimeEligible).map((emp) => (
                 <option key={emp.id} value={emp.id}>{emp.name}</option>
               ))}
             </select>

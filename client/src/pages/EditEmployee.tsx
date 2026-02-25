@@ -25,6 +25,7 @@ export default function EditEmployee() {
     joinDate: "",
     isDogwalker: false,
     weeklyOffEntitled: false,
+    overtimeEligible: false,
     workLocationId: "",
     customLocationLat: "",
     customLocationLng: "",
@@ -53,6 +54,7 @@ export default function EditEmployee() {
         joinDate: employee.joinDate || "",
         isDogwalker: employee.isDogwalker || false,
         weeklyOffEntitled: employee.weeklyOffEntitled || false,
+        overtimeEligible: employee.overtimeEligible || false,
         workLocationId: employee.workLocationId || "",
         customLocationLat: employee.customLocationLat?.toString() || "",
         customLocationLng: employee.customLocationLng?.toString() || "",
@@ -253,6 +255,20 @@ export default function EditEmployee() {
               />
               <label htmlFor="weeklyOffEntitled" className="ml-2 block text-sm text-gray-700">
                 Entitled to weekly off (can mark weekly offs from home)
+              </label>
+            </div>
+
+            <div className="flex items-center">
+              <input
+                type="checkbox"
+                id="overtimeEligible"
+                name="overtimeEligible"
+                checked={formData.overtimeEligible}
+                onChange={(e) => setFormData({ ...formData, overtimeEligible: e.target.checked })}
+                className="h-4 w-4 text-orange-600 border-gray-300 rounded focus:ring-orange-500"
+              />
+              <label htmlFor="overtimeEligible" className="ml-2 block text-sm text-gray-700">
+                Eligible for overtime (appears in overtime tracker)
               </label>
             </div>
 

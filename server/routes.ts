@@ -48,9 +48,9 @@ async function autoCreateOvertimeFromClockOut(record: any, tenantId: string) {
     const endTime = `${String(ist.hours).padStart(2, '0')}:${String(ist.minutes).padStart(2, '0')}`;
     const dateStr = `${String(date).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
     
-    // Only create overtime for eligible employees (those with an overtime rate set)
+    // Only create overtime for eligible employees
     const employee = await storage.getEmployee(record.employeeId, tenantId);
-    if (!employee || !employee.overtimeRate || employee.overtimeRate <= 0) {
+    if (!employee || !employee.overtimeEligible) {
       return;
     }
 
@@ -847,12 +847,12 @@ router.post('/api/overtime/backfill', isAdmin, async (req, res) => {
     const employeeCache: Record<string, any> = {};
 
     for (const record of clockOuts) {
-      // Only process overtime-eligible employees (overtimeRate > 0)
+      // Only process overtime-eligible employees
       if (!employeeCache[record.employeeId]) {
         employeeCache[record.employeeId] = await storage.getEmployee(record.employeeId, req.tenantId);
       }
       const emp = employeeCache[record.employeeId];
-      if (!emp || !emp.overtimeRate || emp.overtimeRate <= 0) {
+      if (!emp || !emp.overtimeEligible) {
         skipped++;
         continue;
       }

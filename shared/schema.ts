@@ -82,6 +82,7 @@ export const employees = pgTable("employees", {
   customLocationLng: real("custom_location_lng"), // Custom attendance location longitude
   customLocationName: varchar("custom_location_name"), // Name of custom location
   workLocationId: varchar("work_location_id").references(() => workLocations.id), // Reference to predefined work location
+  overtimeEligible: boolean("overtime_eligible").notNull().default(false), // If true, employee appears in overtime tracker
 }, (table) => [
   // Composite unique constraint - email must be unique per tenant
   unique("employees_email_tenant_unique").on(table.email, table.tenantId),
