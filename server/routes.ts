@@ -48,6 +48,12 @@ async function autoCreateOvertimeFromClockOut(record: any, tenantId: string) {
     const endTime = `${String(ist.hours).padStart(2, '0')}:${String(ist.minutes).padStart(2, '0')}`;
     const dateStr = `${String(date).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
     
+    // Only create overtime for eligible employees (those with an overtime rate set)
+    const employee = await storage.getEmployee(record.employeeId, tenantId);
+    if (!employee || !employee.overtimeRate || employee.overtimeRate <= 0) {
+      return;
+    }
+
     const existingEntries = await storage.getOvertimeEntries(tenantId, record.employeeId);
     const alreadyExists = existingEntries.some(e => e.date === dateStr);
     if (alreadyExists) {
@@ -837,7 +843,20 @@ router.post('/api/overtime/backfill', isAdmin, async (req, res) => {
     let created = 0;
     let skipped = 0;
 
+    // Cache employee data to avoid repeated DB calls
+    const employeeCache: Record<string, any> = {};
+
     for (const record of clockOuts) {
+      // Only process overtime-eligible employees (overtimeRate > 0)
+      if (!employeeCache[record.employeeId]) {
+        employeeCache[record.employeeId] = await storage.getEmployee(record.employeeId, req.tenantId);
+      }
+      const emp = employeeCache[record.employeeId];
+      if (!emp || !emp.overtimeRate || emp.overtimeRate <= 0) {
+        skipped++;
+        continue;
+      }
+
       const ts = new Date(record.timestamp);
       const ist = toIST(ts);
       const totalMinutes = ist.hours * 60 + ist.minutes;
