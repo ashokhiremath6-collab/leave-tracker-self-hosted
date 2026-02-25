@@ -103,7 +103,7 @@ export default function Overtime() {
   const backfillMutation = useMutation({
     mutationFn: () => apiRequest("/api/overtime/backfill", {
       method: "POST",
-      body: JSON.stringify({ since: "2026-02-01" }),
+      body: JSON.stringify({ since: "2026-03-01" }),
     }),
     onSuccess: (data: any) => {
       queryClient.invalidateQueries({ 
@@ -223,11 +223,11 @@ export default function Overtime() {
           <div className="flex items-center justify-between border-t pt-4">
             <div>
               <p className="text-sm font-medium text-gray-700">Import Overtime from Attendance</p>
-              <p className="text-xs text-gray-500 mt-0.5">Scans all clock-outs after 6:30 PM since 1 Feb 2026 and creates overtime entries automatically.</p>
+              <p className="text-xs text-gray-500 mt-0.5">Scans all clock-outs after 6:30 PM since 1 Mar 2026 and creates overtime entries automatically.</p>
             </div>
             <button
               onClick={() => {
-                if (confirm("This will scan all approved clock-outs after 6:30 PM since 1st Feb 2026 and create overtime entries. Continue?")) {
+                if (confirm("This will scan all approved clock-outs after 6:30 PM since 1st Mar 2026 and create overtime entries. Continue?")) {
                   backfillMutation.mutate();
                 }
               }}
