@@ -864,6 +864,11 @@ export class DatabaseStorage implements IStorage {
     // Try to get existing default organization
     const result = await db.select().from(organizations).where(eq(organizations.id, defaultOrgId)).limit(1);
     if (result.length > 0) {
+      // Ensure overtime is always enabled for the default org
+      if (!result[0].overtimeEnabled) {
+        await db.update(organizations).set({ overtimeEnabled: true }).where(eq(organizations.id, defaultOrgId));
+        return { ...result[0], overtimeEnabled: true };
+      }
       return result[0];
     }
     
@@ -872,7 +877,8 @@ export class DatabaseStorage implements IStorage {
       id: defaultOrgId,
       name: "Default Organization", 
       slug: "default",
-      active: true
+      active: true,
+      overtimeEnabled: true
     }).returning();
     
     return defaultOrg[0];

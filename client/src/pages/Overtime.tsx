@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "../lib/queryClient";
 import { useAuth } from "../hooks/useAuth";
+import { useToast } from "@/hooks/use-toast";
 import { Trash2, Clock, DollarSign, Users, ChevronLeft, ChevronRight, History } from "lucide-react";
 
 interface Employee {
@@ -29,6 +30,7 @@ const MONTH_NAMES = [
 
 export default function Overtime() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>("");
   const [formData, setFormData] = useState({
     date: "",
@@ -71,6 +73,11 @@ export default function Overtime() {
         }
       });
       setFormData({ date: "", endTime: "" });
+      toast({ title: "Overtime logged successfully" });
+    },
+    onError: (error: any) => {
+      const msg = error?.message || "Failed to log overtime";
+      toast({ title: "Error", description: msg, variant: "destructive" });
     },
   });
 
@@ -85,6 +92,10 @@ export default function Overtime() {
           return typeof queryKey === 'string' && queryKey.startsWith('/api/overtime');
         }
       });
+      toast({ title: "Overtime entry deleted" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete overtime entry", variant: "destructive" });
     },
   });
 
