@@ -831,7 +831,7 @@ router.post('/api/overtime/backfill', isAdmin, async (req, res) => {
     }
 
     const { since } = req.body; // ISO date string e.g. "2026-02-01"
-    const sinceDate = since ? new Date(since) : new Date('2026-02-01');
+    const sinceDate = since ? new Date(since) : new Date('2026-02-01'); // Default: import from Feb 1
 
     const allRecords = await storage.getAttendanceRecords(req.tenantId);
     const clockOuts = allRecords.filter(r =>

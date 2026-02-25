@@ -103,7 +103,7 @@ export default function Overtime() {
   const backfillMutation = useMutation({
     mutationFn: () => apiRequest("/api/overtime/backfill", {
       method: "POST",
-      body: JSON.stringify({ since: "2026-03-01" }),
+      body: JSON.stringify({ since: "2026-02-01" }),
     }),
     onSuccess: (data: any) => {
       queryClient.invalidateQueries({ 
@@ -144,10 +144,20 @@ export default function Overtime() {
     }
   };
 
+  // Employees can only see their overtime from March 2026 onwards; admins see all
+  const EMPLOYEE_VISIBLE_FROM = { year: 2026, month: 3 };
+
   const monthEntries = overtimeEntries.filter((entry) => {
     try {
       const parts = entry.date.split('/');
-      return parseInt(parts[1]) === viewMonth && parseInt(parts[2]) === viewYear;
+      const entryMonth = parseInt(parts[1]);
+      const entryYear = parseInt(parts[2]);
+      // Non-admins: hide entries before March 2026
+      if (!isAdmin) {
+        if (entryYear < EMPLOYEE_VISIBLE_FROM.year) return false;
+        if (entryYear === EMPLOYEE_VISIBLE_FROM.year && entryMonth < EMPLOYEE_VISIBLE_FROM.month) return false;
+      }
+      return entryMonth === viewMonth && entryYear === viewYear;
     } catch {
       return false;
     }
@@ -163,6 +173,9 @@ export default function Overtime() {
   const hourlyRate = activeEmployee ? (activeEmployee.grossMonthlySalary || 0) / 200 : 0;
 
   const goToPrevMonth = () => {
+    // Non-admins cannot navigate before March 2026
+    const atEmployeeLimit = !isAdmin && viewYear === 2026 && viewMonth === 3;
+    if (atEmployeeLimit) return;
     if (viewMonth === 1) { setViewMonth(12); setViewYear(viewYear - 1); }
     else { setViewMonth(viewMonth - 1); }
   };
@@ -223,11 +236,11 @@ export default function Overtime() {
           <div className="flex items-center justify-between border-t pt-4">
             <div>
               <p className="text-sm font-medium text-gray-700">Import Overtime from Attendance</p>
-              <p className="text-xs text-gray-500 mt-0.5">Scans all clock-outs after 6:30 PM since 1 Mar 2026 and creates overtime entries automatically.</p>
+              <p className="text-xs text-gray-500 mt-0.5">Scans all clock-outs after 6:30 PM since 1 Feb 2026 and creates overtime entries automatically.</p>
             </div>
             <button
               onClick={() => {
-                if (confirm("This will scan all approved clock-outs after 6:30 PM since 1st Mar 2026 and create overtime entries. Continue?")) {
+                if (confirm("This will scan all approved clock-outs after 6:30 PM since 1st Feb 2026 and create overtime entries. Continue?")) {
                   backfillMutation.mutate();
                 }
               }}

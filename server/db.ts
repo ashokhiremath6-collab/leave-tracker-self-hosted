@@ -129,6 +129,17 @@ export async function bootstrapDatabase() {
       SET name = EXCLUDED.name, slug = EXCLUDED.slug, active = true
     `;
     
+    // Add new columns to existing tables safely (idempotent ALTER TABLE)
+    await sql`ALTER TABLE employees ADD COLUMN IF NOT EXISTS overtime_rate real NOT NULL DEFAULT 0`;
+    await sql`ALTER TABLE employees ADD COLUMN IF NOT EXISTS is_dogwalker boolean NOT NULL DEFAULT false`;
+    await sql`ALTER TABLE employees ADD COLUMN IF NOT EXISTS weekly_off_entitled boolean NOT NULL DEFAULT false`;
+    await sql`ALTER TABLE employees ADD COLUMN IF NOT EXISTS attendance_required boolean NOT NULL DEFAULT false`;
+    await sql`ALTER TABLE employees ADD COLUMN IF NOT EXISTS work_location_id varchar`;
+    await sql`ALTER TABLE employees ADD COLUMN IF NOT EXISTS custom_location_lat real`;
+    await sql`ALTER TABLE employees ADD COLUMN IF NOT EXISTS custom_location_lng real`;
+    await sql`ALTER TABLE employees ADD COLUMN IF NOT EXISTS custom_location_name varchar`;
+    await sql`ALTER TABLE employees ADD COLUMN IF NOT EXISTS overtime_eligible boolean NOT NULL DEFAULT false`;
+
     console.log('✅ Database bootstrap completed successfully');
   } catch (error) {
     console.error('❌ Database bootstrap failed:', error);
