@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Menu, X } from "lucide-react";
 import { Employee, LeaveRequest, LeaveBalance } from "@shared/schema";
 import { TenantProvider, useTenant } from "./contexts/TenantContext";
+import { Toaster } from "./components/Toaster";
 
 // Import pages
 import Dashboard from "./pages/Dashboard";
@@ -826,6 +827,7 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <TenantProvider>
         <Router />
+        <Toaster />
       </TenantProvider>
     </QueryClientProvider>
   );
