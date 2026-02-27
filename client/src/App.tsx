@@ -300,7 +300,7 @@ function AdminNavigation() {
 
 function EmployeeNavigation() {
   const { logout, user } = useAuth();
-  const { tenantPath } = useTenant();
+  const { tenantPath, overtimeEnabled } = useTenant();
   const [location] = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   
@@ -385,6 +385,18 @@ function EmployeeNavigation() {
               >
                 Salary
               </Link>
+              {overtimeEnabled && (
+                <Link
+                  href={tenantPath("/overtime")}
+                  className={`px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap ${
+                    location.includes('/overtime')
+                      ? 'text-indigo-600 bg-indigo-50'
+                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
+                  }`}
+                >
+                  Overtime
+                </Link>
+              )}
             </div>
           </div>
           
@@ -472,6 +484,16 @@ function EmployeeNavigation() {
             >
               Salary Structure
             </Link>
+            {overtimeEnabled && (
+              <Link 
+                href={tenantPath("/overtime")} 
+                className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
+                onClick={closeMobileMenu}
+                role="menuitem"
+              >
+                Overtime
+              </Link>
+            )}
             <div className="border-t pt-2">
               <button
                 onClick={() => {
@@ -535,6 +557,7 @@ function EmployeeApp() {
           <Route path="/t/:slug/attendance" component={Attendance} />
           <Route path="/t/:slug/attendance/history" component={AttendanceHistory} />
           <Route path="/t/:slug/salary-structure" component={SalaryStructure} />
+          <Route path="/t/:slug/overtime" component={Overtime} />
           <Route>
             <EmployeeDashboard />
           </Route>
