@@ -113,9 +113,9 @@ export default function Overtime() {
         }
       });
       if (data.created === 0) {
-        toast({ title: "No new entries found", description: `All ${data.total} clock-outs were already imported or under 6:30 PM.` });
+        toast({ title: "No new entries found", description: `All ${data.total} clock-outs were already imported or under 6:00 PM.` });
       } else {
-        toast({ title: `Imported ${data.created} overtime entries`, description: `${data.skipped} clock-outs were before 6:30 PM or already existed.` });
+        toast({ title: `Imported ${data.created} overtime entries`, description: `${data.skipped} clock-outs were before 6:00 PM or already existed.` });
       }
     },
     onError: () => {
@@ -133,7 +133,7 @@ export default function Overtime() {
     createEntry.mutate({
       employeeId: activeEmployeeId,
       date: formattedDate,
-      startTime: "18:30",
+      startTime: "18:00",
       endTime: formData.endTime,
     });
   };
@@ -236,11 +236,11 @@ export default function Overtime() {
           <div className="flex items-center justify-between border-t pt-4">
             <div>
               <p className="text-sm font-medium text-gray-700">Import Overtime from Attendance</p>
-              <p className="text-xs text-gray-500 mt-0.5">Scans all clock-outs after 6:30 PM since 1 Feb 2026 and creates overtime entries automatically.</p>
+              <p className="text-xs text-gray-500 mt-0.5">Scans all clock-outs after 6:00 PM since 1 Feb 2026 and creates overtime entries automatically.</p>
             </div>
             <button
               onClick={() => {
-                if (confirm("This will scan all approved clock-outs after 6:30 PM since 1st Feb 2026 and create overtime entries. Continue?")) {
+                if (confirm("This will scan all approved clock-outs after 6:00 PM since 1st Feb 2026 and create overtime entries. Continue?")) {
                   backfillMutation.mutate();
                 }
               }}
@@ -332,7 +332,7 @@ export default function Overtime() {
           {isCurrentMonth && (isAdmin || activeEmployeeId === myEmployee?.id) && (
             <div className="bg-white shadow rounded-lg p-6">
               <h2 className="text-lg font-semibold text-gray-900 mb-4">Log Overtime</h2>
-              <p className="text-sm text-gray-500 mb-4">Overtime starts after 6:30 PM. Enter the date and clock-out time.</p>
+              <p className="text-sm text-gray-500 mb-4">Overtime starts after 6:00 PM. Enter the date and clock-out time.</p>
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
@@ -362,10 +362,10 @@ export default function Overtime() {
                 {formData.endTime && (
                   <div className="bg-purple-50 border border-purple-200 rounded-lg p-3">
                     <p className="text-sm text-purple-800">
-                      Overtime: 18:30 → {formData.endTime} = {(() => {
+                      Overtime: 18:00 → {formData.endTime} = {(() => {
                         const [eh, em] = formData.endTime.split(':').map(Number);
                         const endMin = eh * 60 + em;
-                        const startMin = 18 * 60 + 30;
+                        const startMin = 18 * 60;
                         const diff = Math.max(0, endMin - startMin);
                         const hrs = diff / 60;
                         return `${hrs.toFixed(2)} hrs × ₹${hourlyRate.toFixed(2)} = ₹${(hrs * hourlyRate).toFixed(2)}`;

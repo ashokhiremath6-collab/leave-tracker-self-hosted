@@ -30,7 +30,7 @@ async function autoCreateOvertimeFromClockOut(record: any, tenantId: string) {
     const ts = new Date(record.timestamp);
     const ist = toIST(ts);
     const totalMinutes = ist.hours * 60 + ist.minutes;
-    const overtimeThreshold = 18 * 60 + 30; // 18:30 IST
+    const overtimeThreshold = 18 * 60; // 18:00 IST
     
     if (totalMinutes <= overtimeThreshold) {
       return;
@@ -65,10 +65,10 @@ async function autoCreateOvertimeFromClockOut(record: any, tenantId: string) {
       employeeId: record.employeeId,
       tenantId,
       date: dateStr,
-      startTime: '18:30',
+      startTime: '18:00',
       endTime,
     });
-    console.log(`[Auto-Overtime] Created overtime entry for employee ${record.employeeId}: ${dateStr} 18:30-${endTime}, amount=₹${entry.amount}`);
+    console.log(`[Auto-Overtime] Created overtime entry for employee ${record.employeeId}: ${dateStr} 18:00-${endTime}, amount=₹${entry.amount}`);
   } catch (error) {
     console.error('[Auto-Overtime] Failed to auto-create overtime entry:', error);
   }
@@ -890,7 +890,7 @@ router.post('/api/overtime/backfill', isAdmin, async (req, res) => {
         employeeId: record.employeeId,
         tenantId: req.tenantId,
         date: dateStr,
-        startTime: '18:30',
+        startTime: '18:00',
         endTime,
       });
       created++;
