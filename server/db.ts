@@ -140,6 +140,26 @@ export async function bootstrapDatabase() {
     await sql`ALTER TABLE employees ADD COLUMN IF NOT EXISTS custom_location_name varchar`;
     await sql`ALTER TABLE employees ADD COLUMN IF NOT EXISTS overtime_eligible boolean NOT NULL DEFAULT false`;
 
+    // One-time migration: recalculate overtime entries that used 18:30 start time → 18:00
+    await sql`
+      UPDATE overtime_entries oe
+      SET
+        start_time = '18:00',
+        hours_worked = (
+          (CAST(SPLIT_PART(oe.end_time, ':', 1) AS integer) * 60
+           + CAST(SPLIT_PART(oe.end_time, ':', 2) AS integer)
+           - 1080) / 60.0
+        ),
+        amount = (
+          (CAST(SPLIT_PART(oe.end_time, ':', 1) AS integer) * 60
+           + CAST(SPLIT_PART(oe.end_time, ':', 2) AS integer)
+           - 1080) / 60.0
+        ) * (e.gross_monthly_salary / 200.0)
+      FROM employees e
+      WHERE oe.employee_id = e.id
+        AND oe.start_time = '18:30'
+    `;
+
     console.log('✅ Database bootstrap completed successfully');
   } catch (error) {
     console.error('❌ Database bootstrap failed:', error);

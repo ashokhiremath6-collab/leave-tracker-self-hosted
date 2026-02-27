@@ -1289,14 +1289,14 @@ export class DatabaseStorage implements IStorage {
       throw new Error('Employee not found');
     }
 
-    const startTime = "18:30";
+    const startTime = "18:00";
     const endTime = entry.endTime;
     
     const [eh, em] = endTime.split(':').map(Number);
     const endMinutes = eh * 60 + em;
-    const startMinutes = 18 * 60 + 30;
+    const startMinutes = 18 * 60;
     if (endMinutes <= startMinutes) {
-      throw new Error('Clock out time must be after 18:30');
+      throw new Error('Clock out time must be after 18:00');
     }
     
     const hoursWorked = (endMinutes - startMinutes) / 60;
