@@ -761,6 +761,7 @@ router.get('/api/overtime', isAuthenticated, async (req, res) => {
     }
 
     const entries = await storage.getOvertimeEntries(req.tenantId, employeeId);
+    console.log(`[GET /api/overtime] user=${req.user?.email} role=${req.user?.role} employeeId=${employeeId} entries=${entries.length}`);
     res.json(entries);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch overtime entries' });

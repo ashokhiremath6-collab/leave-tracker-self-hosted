@@ -417,7 +417,8 @@ export default function Overtime() {
               </div>
             ) : monthEntries.length === 0 ? (
               <div className="p-6 text-center text-gray-500">
-                No overtime entries for {MONTH_NAMES[viewMonth - 1]} {viewYear}.
+                <p className="font-medium">No overtime entries for {MONTH_NAMES[viewMonth - 1]} {viewYear}.</p>
+                {!isAdmin && <p className="text-sm mt-1">Entries are recorded automatically when you clock out after 6:00 PM.</p>}
               </div>
             ) : (
               <>
