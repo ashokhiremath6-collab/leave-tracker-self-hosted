@@ -739,7 +739,11 @@ router.get('/api/employees/:employeeId/leave-balance', async (req, res) => {
 });
 
 // Overtime routes
-router.get('/api/overtime', isAuthenticated, async (req, res) => {
+router.get('/api/overtime', async (req, res) => {
+  // Use session-based auth (no OAuth token refresh) so expired tokens don't block access
+  if (!req.isAuthenticated()) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
   try {
     // Check if overtime is enabled for this organization
     const organization = await storage.getOrganizationById(req.tenantId);
@@ -747,12 +751,14 @@ router.get('/api/overtime', isAuthenticated, async (req, res) => {
       return res.status(403).json({ error: 'Overtime tracking is not enabled for this organization' });
     }
 
-    const isAdmin = req.user?.role === 'admin' || req.user?.role === 'super_admin';
+    const dbUser = req.dbUser as any;
+    const userRole = dbUser?.role;
+    const isUserAdmin = userRole === 'admin' || userRole === 'super_admin';
     let employeeId = req.query.employeeId ? String(req.query.employeeId) : undefined;
 
-    if (!isAdmin) {
+    if (!isUserAdmin) {
       // Employees can only fetch their own overtime entries
-      const ownEmployeeId = req.user?.employeeId;
+      const ownEmployeeId = dbUser?.employeeId;
       if (!ownEmployeeId) {
         return res.status(403).json({ error: 'No employee profile linked to your account' });
       }
@@ -761,7 +767,7 @@ router.get('/api/overtime', isAuthenticated, async (req, res) => {
     }
 
     const entries = await storage.getOvertimeEntries(req.tenantId, employeeId);
-    console.log(`[GET /api/overtime] user=${req.user?.email} role=${req.user?.role} employeeId=${employeeId} entries=${entries.length}`);
+    console.log(`[GET /api/overtime] user=${dbUser?.email} role=${userRole} employeeId=${employeeId} entries=${entries.length}`);
     res.json(entries);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch overtime entries' });
@@ -870,9 +876,10 @@ router.post('/api/overtime/backfill', isAdmin, async (req, res) => {
       const ts = new Date(record.timestamp);
       const ist = toIST(ts);
       const totalMinutes = ist.hours * 60 + ist.minutes;
-      const overtimeThreshold = 18 * 60 + 30;
+      const overtimeThreshold = 18 * 60; // 18:00 IST
 
       if (totalMinutes <= overtimeThreshold) {
+        console.log(`[Overtime Backfill] Skipping ${emp.name}: clock-out at ${ist.hours}:${String(ist.minutes).padStart(2,'0')} IST (not after 18:00)`);
         skipped++;
         continue;
       }
@@ -906,7 +913,8 @@ router.post('/api/overtime/backfill', isAdmin, async (req, res) => {
       created++;
     }
 
-    console.log(`[Overtime Backfill] Created ${created}, skipped ${skipped} from ${clockOuts.length} clock-outs since ${sinceDate.toISOString()}`);
+    const eligibleNames = [...new Set(Object.values(employeeCache).filter((e: any) => e?.overtimeEligible).map((e: any) => e.name))];
+    console.log(`[Overtime Backfill] Created ${created}, skipped ${skipped} from ${clockOuts.length} clock-outs. Eligible employees: [${eligibleNames.join(', ') || 'none'}]`);
     res.json({ created, skipped, total: clockOuts.length });
   } catch (error) {
     console.error('[Overtime Backfill] Error:', error);
