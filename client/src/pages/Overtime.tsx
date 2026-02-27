@@ -44,17 +44,24 @@ export default function Overtime() {
 
   const isCurrentMonth = viewMonth === (now.getMonth() + 1) && viewYear === now.getFullYear();
 
+  const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
+
   const { data: employees = [], isLoading: employeesLoading, error: employeesError } = useQuery<Employee[]>({
     queryKey: ["/api/employees"],
+    enabled: isAdmin,
   });
 
-  const { data: myEmployee } = useQuery<Employee>({
+  const { data: myEmployee, isLoading: myEmployeeLoading } = useQuery<Employee>({
     queryKey: ["/api/me/employee"],
+    enabled: !isAdmin,
   });
 
-  const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
-  const activeEmployeeId = selectedEmployeeId || myEmployee?.id || "";
-  const activeEmployee = employees.find((emp) => emp.id === activeEmployeeId);
+  const activeEmployeeId = isAdmin
+    ? (selectedEmployeeId || "")
+    : (myEmployee?.id || "");
+  const activeEmployee = isAdmin
+    ? employees.find((emp) => emp.id === activeEmployeeId)
+    : myEmployee;
 
   const { data: overtimeEntries = [], isLoading: entriesLoading } = useQuery<OvertimeEntry[]>({
     queryKey: activeEmployeeId ? [`/api/overtime?employeeId=${activeEmployeeId}`] : ["/api/overtime"],
@@ -186,7 +193,7 @@ export default function Overtime() {
     else { setViewMonth(viewMonth + 1); }
   };
 
-  if (employeesLoading) {
+  if (employeesLoading || myEmployeeLoading) {
     return (
       <div className="flex justify-center items-center py-12">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
