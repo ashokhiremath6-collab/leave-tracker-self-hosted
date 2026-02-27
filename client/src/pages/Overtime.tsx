@@ -144,15 +144,15 @@ export default function Overtime() {
     }
   };
 
-  // Employees can only see their overtime from March 2026 onwards; admins see all
-  const EMPLOYEE_VISIBLE_FROM = { year: 2026, month: 3 };
+  // Employees can only see their overtime from Feb 2026 onwards; admins see all
+  const EMPLOYEE_VISIBLE_FROM = { year: 2026, month: 2 };
 
   const monthEntries = overtimeEntries.filter((entry) => {
     try {
       const parts = entry.date.split('/');
       const entryMonth = parseInt(parts[1]);
       const entryYear = parseInt(parts[2]);
-      // Non-admins: hide entries before March 2026
+      // Non-admins: hide entries before Feb 2026
       if (!isAdmin) {
         if (entryYear < EMPLOYEE_VISIBLE_FROM.year) return false;
         if (entryYear === EMPLOYEE_VISIBLE_FROM.year && entryMonth < EMPLOYEE_VISIBLE_FROM.month) return false;
@@ -173,8 +173,8 @@ export default function Overtime() {
   const hourlyRate = activeEmployee ? (activeEmployee.grossMonthlySalary || 0) / 200 : 0;
 
   const goToPrevMonth = () => {
-    // Non-admins cannot navigate before March 2026
-    const atEmployeeLimit = !isAdmin && viewYear === 2026 && viewMonth === 3;
+    // Non-admins cannot navigate before February 2026
+    const atEmployeeLimit = !isAdmin && viewYear === 2026 && viewMonth === 2;
     if (atEmployeeLimit) return;
     if (viewMonth === 1) { setViewMonth(12); setViewYear(viewYear - 1); }
     else { setViewMonth(viewMonth - 1); }
