@@ -739,19 +739,28 @@ router.get('/api/employees/:employeeId/leave-balance', async (req, res) => {
 });
 
 // Overtime routes
-router.get('/api/overtime', isAdmin, async (req, res) => {
+router.get('/api/overtime', isAuthenticated, async (req, res) => {
   try {
     // Check if overtime is enabled for this organization
     const organization = await storage.getOrganizationById(req.tenantId);
     if (!organization?.overtimeEnabled) {
       return res.status(403).json({ error: 'Overtime tracking is not enabled for this organization' });
     }
-    
-    const { employeeId } = req.query;
-    const entries = await storage.getOvertimeEntries(
-      req.tenantId,
-      employeeId ? String(employeeId) : undefined
-    );
+
+    const isAdmin = req.user?.role === 'admin' || req.user?.role === 'super_admin';
+    let employeeId = req.query.employeeId ? String(req.query.employeeId) : undefined;
+
+    if (!isAdmin) {
+      // Employees can only fetch their own overtime entries
+      const ownEmployeeId = req.user?.employeeId;
+      if (!ownEmployeeId) {
+        return res.status(403).json({ error: 'No employee profile linked to your account' });
+      }
+      // Force the employeeId to their own — ignore any query param
+      employeeId = ownEmployeeId;
+    }
+
+    const entries = await storage.getOvertimeEntries(req.tenantId, employeeId);
     res.json(entries);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch overtime entries' });
