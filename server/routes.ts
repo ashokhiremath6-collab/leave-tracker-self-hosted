@@ -1575,16 +1575,17 @@ router.post('/api/attendance', isAuthenticated, async (req, res) => {
       employeeId,
     });
     
-    // Check if employee already has this clock type for today
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    
+    // Check if employee already has this clock type for today — use IST day boundaries
+    // IST = UTC+5:30. We compute today's start/end in IST then convert back to UTC for comparison.
+    const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+    const nowIST = Date.now() + IST_OFFSET_MS;
+    const startOfISTDay = new Date(Math.floor(nowIST / 86400000) * 86400000 - IST_OFFSET_MS);
+    const endOfISTDay = new Date(startOfISTDay.getTime() + 86400000);
+
     const existingRecords = await storage.getAttendanceRecordsByEmployee(employeeId, req.tenantId);
     const todayRecords = existingRecords.filter(record => {
       const recordDate = new Date(record.timestamp);
-      return recordDate >= today && recordDate < tomorrow;
+      return recordDate >= startOfISTDay && recordDate < endOfISTDay;
     });
     
     // Check weekly off exclusivity - can't clock in/out if weekly off marked, and vice versa
