@@ -598,7 +598,7 @@ export default function Attendance() {
             className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
           >
             <option value="all">All Employees</option>
-            {employees.map((emp) => (
+            {employees.filter(e => e.active !== false).map((emp) => (
               <option key={emp.id} value={emp.id}>{emp.name}</option>
             ))}
           </select>
@@ -838,7 +838,7 @@ export default function Attendance() {
               <thead>
                 <tr className="bg-gray-100">
                   <th className="border border-gray-300 px-2 py-1 text-center font-semibold w-12">Date</th>
-                  {employees.filter(e => e.attendanceRequired).map((emp) => (
+                  {employees.filter(e => e.attendanceRequired && e.active !== false).map((emp) => (
                     <th key={emp.id} colSpan={2} className="border border-gray-300 px-2 py-1 text-center font-semibold w-28">
                       {emp.name.split(' ')[0]}
                     </th>
@@ -846,7 +846,7 @@ export default function Attendance() {
                 </tr>
                 <tr className="bg-gray-50">
                   <th className="border border-gray-300 px-2 py-1 w-12"></th>
-                  {employees.filter(e => e.attendanceRequired).flatMap((emp) => [
+                  {employees.filter(e => e.attendanceRequired && e.active !== false).flatMap((emp) => [
                     <th key={`${emp.id}-in`} className="border border-gray-300 px-1 py-1 text-center text-xs font-medium text-gray-600 w-14">In</th>,
                     <th key={`${emp.id}-out`} className="border border-gray-300 px-1 py-1 text-center text-xs font-medium text-gray-600 w-14">Out</th>
                   ])}
@@ -858,7 +858,7 @@ export default function Attendance() {
                   const year = now.getFullYear();
                   const month = now.getMonth();
                   const daysInMonth = new Date(year, month + 1, 0).getDate();
-                  const attendanceEmployees = employees.filter(e => e.attendanceRequired);
+                  const attendanceEmployees = employees.filter(e => e.attendanceRequired && e.active !== false);
                   
                   return Array.from({ length: daysInMonth }, (_, i) => i + 1).map((day) => {
                     const dateStr = `${String(day).padStart(2, '0')}-${getCurrentMonthName().slice(0, 3)}-${year}`;
