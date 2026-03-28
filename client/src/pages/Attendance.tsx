@@ -569,6 +569,9 @@ export default function Attendance() {
 
   const groupedRecords = groupRecordsByDate(currentMonthRecords);
 
+  // Pending records for current employee (non-admin) — used to show approval-pending notice
+  const myPendingRecords = !isAdmin ? myRecords.filter(r => r.approvalStatus === 'pending') : [];
+
   return (
     <div className="space-y-6 px-4">
       <div className="flex items-center justify-between">
@@ -584,6 +587,35 @@ export default function Attendance() {
           View History
         </Link>
       </div>
+
+      {/* Pending Approval Notice — visible only to the employee when they have pending records */}
+      {!isAdmin && myPendingRecords.length > 0 && (
+        <div className="bg-amber-50 border border-amber-300 rounded-lg p-4">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="h-5 w-5 text-amber-600 mt-0.5 shrink-0" />
+            <div>
+              <p className="font-semibold text-amber-800">
+                {myPendingRecords.length === 1
+                  ? 'Your attendance is pending admin approval'
+                  : `${myPendingRecords.length} attendance records are pending admin approval`}
+              </p>
+              <p className="text-sm text-amber-700 mt-1">
+                You were outside the office location when you marked attendance. The admin will review and approve it shortly. No action is needed from you.
+              </p>
+              <ul className="mt-2 space-y-1">
+                {myPendingRecords.map(r => (
+                  <li key={r.id} className="text-sm text-amber-800 flex items-center gap-2">
+                    <span className="font-medium">
+                      {r.clockType === 'clock_in' ? '🟢 Clock In' : r.clockType === 'clock_out' ? '🔴 Clock Out' : 'Weekly Off'}
+                    </span>
+                    <span>— {formatTime(r.timestamp)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Employee Filter (Admin only) */}
       {isAdmin && (
