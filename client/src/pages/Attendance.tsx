@@ -1172,9 +1172,18 @@ export default function Attendance() {
           </div>
 
           {/* Without location note */}
-          {(!latitude || !longitude || locationError) && (
-            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm text-amber-800">
-              <strong>Note:</strong> Location not available. Your attendance will be submitted for admin approval.
+          {!isCapturingLocation && (!latitude || !longitude || locationError) && (
+            <div className="bg-amber-100 border border-amber-400 rounded-lg p-3 text-sm text-amber-900">
+              <p className="font-semibold">⚠️ GPS not detected</p>
+              <p className="mt-1">Your location could not be read. If you are inside the building, tap <strong>Retry GPS</strong> first — it only takes a few seconds and will auto-approve your attendance.</p>
+              <button
+                type="button"
+                onClick={fetchLocation}
+                className="mt-2 px-3 py-1.5 bg-amber-600 text-white rounded-lg text-sm font-medium hover:bg-amber-700 flex items-center gap-1"
+              >
+                <Navigation className="h-4 w-4" />
+                Retry GPS
+              </button>
             </div>
           )}
 
@@ -1204,27 +1213,43 @@ export default function Attendance() {
             />
           </div>
 
-          <button
-            type="submit"
-            disabled={createRecordMutation.isPending || isCapturingLocation || (isAdmin && selectedEmployeeId === "all")}
-            className={`w-full py-4 px-4 rounded-lg font-medium flex items-center justify-center gap-2 text-lg ${
-              clockType === 'clock_in'
+          {(() => {
+            const noGps = !isCapturingLocation && (!latitude || !longitude);
+            const buttonColor = noGps
+              ? 'bg-amber-500 hover:bg-amber-600 text-white disabled:bg-amber-300'
+              : clockType === 'clock_in'
                 ? 'bg-green-600 hover:bg-green-700 text-white disabled:bg-green-300'
-                : 'bg-red-600 hover:bg-red-700 text-white disabled:bg-red-300'
-            }`}
-          >
-            {createRecordMutation.isPending ? (
-              <>
-                <Loader2 className="h-5 w-5 animate-spin" />
-                Recording...
-              </>
-            ) : (
-              <>
-                {clockType === 'clock_in' ? <LogIn className="h-5 w-5" /> : <LogOut className="h-5 w-5" />}
-                {clockType === 'clock_in' ? 'Clock In' : 'Clock Out'}
-              </>
-            )}
-          </button>
+                : 'bg-red-600 hover:bg-red-700 text-white disabled:bg-red-300';
+            return (
+              <button
+                type="submit"
+                disabled={createRecordMutation.isPending || isCapturingLocation || (isAdmin && selectedEmployeeId === "all")}
+                className={`w-full py-4 px-4 rounded-lg font-medium flex items-center justify-center gap-2 text-lg ${buttonColor}`}
+              >
+                {createRecordMutation.isPending ? (
+                  <>
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                    Recording...
+                  </>
+                ) : isCapturingLocation ? (
+                  <>
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                    Getting Location...
+                  </>
+                ) : noGps ? (
+                  <>
+                    {clockType === 'clock_in' ? <LogIn className="h-5 w-5" /> : <LogOut className="h-5 w-5" />}
+                    {clockType === 'clock_in' ? 'Clock In (needs approval)' : 'Clock Out (needs approval)'}
+                  </>
+                ) : (
+                  <>
+                    {clockType === 'clock_in' ? <LogIn className="h-5 w-5" /> : <LogOut className="h-5 w-5" />}
+                    {clockType === 'clock_in' ? 'Clock In' : 'Clock Out'}
+                  </>
+                )}
+              </button>
+            );
+          })()}
         </form>
 
         {/* Weekly Off Button - only for entitled employees */}
