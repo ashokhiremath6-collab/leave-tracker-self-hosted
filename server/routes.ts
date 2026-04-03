@@ -60,15 +60,32 @@ async function autoCreateOvertimeFromClockOut(record: any, tenantId: string) {
       console.log(`[Auto-Overtime] Entry already exists for employee ${record.employeeId} on ${dateStr}, skipping`);
       return;
     }
-    
+
+    // Deduct half of late minutes from overtime if employee was late that day
+    let effectiveEndMinutes = ist.hours * 60 + ist.minutes;
+    const lateRecords = await storage.getLateAttendanceRecords(tenantId, record.employeeId);
+    const lateRecord = lateRecords.find(r => r.date === dateStr);
+    if (lateRecord && lateRecord.lateMinutes > 0) {
+      const deduction = Math.floor(lateRecord.lateMinutes / 2);
+      effectiveEndMinutes -= deduction;
+      console.log(`[Auto-Overtime] Late deduction for ${record.employeeId} on ${dateStr}: ${lateRecord.lateMinutes} late mins → -${deduction} OT mins`);
+    }
+
+    if (effectiveEndMinutes <= 18 * 60) {
+      console.log(`[Auto-Overtime] OT zeroed out after late deduction for ${record.employeeId} on ${dateStr}, skipping`);
+      return;
+    }
+
+    const adjustedEndTime = `${String(Math.floor(effectiveEndMinutes / 60)).padStart(2, '0')}:${String(effectiveEndMinutes % 60).padStart(2, '0')}`;
+
     const entry = await storage.createOvertimeEntry({
       employeeId: record.employeeId,
       tenantId,
       date: dateStr,
       startTime: '18:00',
-      endTime,
+      endTime: adjustedEndTime,
     });
-    console.log(`[Auto-Overtime] Created overtime entry for employee ${record.employeeId}: ${dateStr} 18:00-${endTime}, amount=₹${entry.amount}`);
+    console.log(`[Auto-Overtime] Created overtime entry for employee ${record.employeeId}: ${dateStr} 18:00-${adjustedEndTime}, amount=₹${entry.amount}`);
   } catch (error) {
     console.error('[Auto-Overtime] Failed to auto-create overtime entry:', error);
   }
@@ -892,7 +909,6 @@ router.post('/api/overtime/backfill', isAdmin, async (req, res) => {
         year = prev.getUTCFullYear();
       }
 
-      const endTime = `${String(ist.hours).padStart(2, '0')}:${String(ist.minutes).padStart(2, '0')}`;
       const dateStr = `${String(date).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
 
       const existingEntries = await storage.getOvertimeEntries(req.tenantId, record.employeeId);
@@ -903,12 +919,30 @@ router.post('/api/overtime/backfill', isAdmin, async (req, res) => {
         continue;
       }
 
+      // Deduct half of late minutes from overtime if employee was late that day
+      let effectiveEndMinutes = ist.hours * 60 + ist.minutes;
+      const lateRecords = await storage.getLateAttendanceRecords(req.tenantId, record.employeeId);
+      const lateRecord = lateRecords.find(r => r.date === dateStr);
+      if (lateRecord && lateRecord.lateMinutes > 0) {
+        const deduction = Math.floor(lateRecord.lateMinutes / 2);
+        effectiveEndMinutes -= deduction;
+        console.log(`[Overtime Backfill] Late deduction for ${emp.name} on ${dateStr}: ${lateRecord.lateMinutes} late mins → -${deduction} OT mins`);
+      }
+
+      if (effectiveEndMinutes <= 18 * 60) {
+        console.log(`[Overtime Backfill] OT zeroed out after late deduction for ${emp.name} on ${dateStr}, skipping`);
+        skipped++;
+        continue;
+      }
+
+      const adjustedEndTime = `${String(Math.floor(effectiveEndMinutes / 60)).padStart(2, '0')}:${String(effectiveEndMinutes % 60).padStart(2, '0')}`;
+
       await storage.createOvertimeEntry({
         employeeId: record.employeeId,
         tenantId: req.tenantId,
         date: dateStr,
         startTime: '18:00',
-        endTime,
+        endTime: adjustedEndTime,
       });
       created++;
     }
