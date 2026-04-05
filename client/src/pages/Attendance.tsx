@@ -1081,6 +1081,76 @@ export default function Attendance() {
         )}
       </div>
 
+      {/* Today's Shift Status Card — employee view only */}
+      {!isAdmin && (() => {
+        // Use a 30-hour window so post-midnight clock-outs are always visible
+        const thirtyHoursAgo = Date.now() - 30 * 60 * 60 * 1000;
+        const shiftRecords = myRecords.filter(r => new Date(r.timestamp).getTime() >= thirtyHoursAgo);
+        const clockIn  = shiftRecords.find(r => r.clockType === 'clock_in');
+        const clockOut = shiftRecords.find(r => r.clockType === 'clock_out');
+        const pendingIn  = shiftRecords.find(r => r.clockType === 'clock_in'  && r.approvalStatus === 'pending');
+        const pendingOut = shiftRecords.find(r => r.clockType === 'clock_out' && r.approvalStatus === 'pending');
+
+        const bothDone = clockIn && clockOut;
+        const onlyIn   = clockIn && !clockOut;
+        const neitherYet = !clockIn && !clockOut;
+
+        if (neitherYet) return null; // Nothing to show yet — don't clutter the screen
+
+        return (
+          <div className={`rounded-lg shadow p-4 border ${
+            bothDone ? 'bg-green-50 border-green-200' :
+            onlyIn   ? 'bg-blue-50  border-blue-200'  :
+                       'bg-gray-50  border-gray-200'
+          }`}>
+            <h2 className={`text-sm font-semibold mb-2 flex items-center gap-2 ${
+              bothDone ? 'text-green-800' : onlyIn ? 'text-blue-800' : 'text-gray-700'
+            }`}>
+              <Clock className="h-4 w-4" />
+              Today's Shift Status
+            </h2>
+            <div className="flex flex-col gap-1.5">
+              {clockIn ? (
+                <div className="flex items-center gap-2 text-sm">
+                  <LogIn className="h-4 w-4 text-green-600" />
+                  <span className="font-medium text-green-800">Clocked in</span>
+                  <span className="text-gray-600">at {formatTime(clockIn.timestamp)}</span>
+                  {pendingIn && (
+                    <span className="px-1.5 py-0.5 text-xs bg-amber-100 text-amber-700 rounded-full">Pending approval</span>
+                  )}
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 text-sm text-gray-400">
+                  <LogIn className="h-4 w-4" />
+                  <span>Not clocked in</span>
+                </div>
+              )}
+              {clockOut ? (
+                <div className="flex items-center gap-2 text-sm">
+                  <LogOut className="h-4 w-4 text-red-600" />
+                  <span className="font-medium text-red-800">Clocked out</span>
+                  <span className="text-gray-600">at {formatTime(clockOut.timestamp)}</span>
+                  {new Date(clockOut.timestamp).getHours() < 6 && (
+                    <span className="text-xs text-gray-400">(after midnight — counted as yesterday's shift)</span>
+                  )}
+                  {pendingOut && (
+                    <span className="px-1.5 py-0.5 text-xs bg-amber-100 text-amber-700 rounded-full">Pending approval</span>
+                  )}
+                </div>
+              ) : clockIn ? (
+                <div className="flex items-center gap-2 text-sm text-gray-400">
+                  <LogOut className="h-4 w-4" />
+                  <span>Not clocked out yet</span>
+                </div>
+              ) : null}
+            </div>
+            {bothDone && (
+              <p className="text-xs text-green-700 mt-2">✓ Your attendance for today is fully registered.</p>
+            )}
+          </div>
+        );
+      })()}
+
       {/* GPS-Based Attendance Form */}
       <div className="bg-white rounded-lg shadow p-6">
         <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
