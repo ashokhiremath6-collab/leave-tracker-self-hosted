@@ -57,6 +57,19 @@ import {
 import { db } from "./db";
 import { calculateLeaveBalance, calculateLeaveDays } from "@shared/leave-utils";
 
+/**
+ * Returns true if a leave record's endDate falls within the given fiscal year.
+ * Fiscal year `y` covers April 1, y through March 31, y+1.
+ * endDate is expected in DD/MM/YYYY format.
+ */
+function leaveEndDateInFiscalYear(endDate: string | null | undefined, year: number): boolean {
+  if (!endDate) return false;
+  const parts = endDate.split('/');
+  if (parts.length !== 3) return false;
+  const [, m, y] = parts.map(Number);
+  return (y === year && m >= 4) || (y === year + 1 && m <= 3);
+}
+
 // Tenant-scoped storage interface
 export interface IStorage {
   // Organization methods
@@ -431,12 +444,13 @@ export class MemStorage implements IStorage {
   }
 
   async getLeaveRequestsByEmployee(employeeId: string, tenantId: string, year?: number): Promise<LeaveRequest[]> {
-    return Array.from(this.leaveRequests.values())
-      .filter(req => 
-        req.employeeId === employeeId && 
-        req.tenantId === tenantId &&
-        (!year || req.year === year)
-      );
+    const all = Array.from(this.leaveRequests.values())
+      .filter(req => req.employeeId === employeeId && req.tenantId === tenantId);
+    if (!year) return all;
+    return all.filter(req =>
+      req.year === year ||
+      (req.year === year - 1 && leaveEndDateInFiscalYear(req.endDate, year))
+    );
   }
 
   async getAllLeaveRequests(tenantId: string, status?: string): Promise<LeaveRequest[]> {
@@ -1062,7 +1076,13 @@ export class DatabaseStorage implements IStorage {
 
   async getLeaveRequestsByEmployee(employeeId: string, tenantId: string, year?: number): Promise<LeaveRequest[]> {
     if (year) {
-      return await db.select().from(leaveRequests).where(and(eq(leaveRequests.employeeId, employeeId), eq(leaveRequests.tenantId, tenantId), eq(leaveRequests.year, year)));
+      // Also fetch previous fiscal year records to catch cross-year leaves (e.g. mid-March to mid-April)
+      const [currentYearRecords, prevYearRecords] = await Promise.all([
+        db.select().from(leaveRequests).where(and(eq(leaveRequests.employeeId, employeeId), eq(leaveRequests.tenantId, tenantId), eq(leaveRequests.year, year))),
+        db.select().from(leaveRequests).where(and(eq(leaveRequests.employeeId, employeeId), eq(leaveRequests.tenantId, tenantId), eq(leaveRequests.year, year - 1))),
+      ]);
+      const carryOver = prevYearRecords.filter(r => leaveEndDateInFiscalYear(r.endDate, year));
+      return [...currentYearRecords, ...carryOver];
     }
     return await db.select().from(leaveRequests).where(and(eq(leaveRequests.employeeId, employeeId), eq(leaveRequests.tenantId, tenantId)));
   }
