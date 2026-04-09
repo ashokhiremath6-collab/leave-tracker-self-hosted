@@ -46,6 +46,19 @@ export const insertWorkLocationSchema = createInsertSchema(workLocations).omit({
 export type InsertWorkLocation = z.infer<typeof insertWorkLocationSchema>;
 export type WorkLocation = typeof workLocations.$inferSelect;
 
+// Employee Work Locations — many-to-many junction table
+export const employeeWorkLocations = pgTable("employee_work_locations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => organizations.id),
+  employeeId: varchar("employee_id").notNull().references(() => employees.id),
+  workLocationId: varchar("work_location_id").notNull().references(() => workLocations.id),
+}, (table) => [
+  index("idx_emp_work_loc_tenant").on(table.tenantId),
+  index("idx_emp_work_loc_employee").on(table.employeeId),
+  unique("emp_work_loc_unique").on(table.employeeId, table.workLocationId),
+]);
+export type EmployeeWorkLocation = typeof employeeWorkLocations.$inferSelect;
+
 // Users table for authentication and role management
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

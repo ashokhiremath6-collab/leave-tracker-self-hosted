@@ -344,6 +344,30 @@ router.delete('/api/work-locations/:id', isAdmin, async (req, res) => {
   }
 });
 
+// Employee work location assignment routes
+router.get('/api/employees/:employeeId/work-locations', async (req, res) => {
+  try {
+    const locations = await storage.getEmployeeWorkLocations(req.params.employeeId, req.tenantId);
+    res.json(locations);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch employee work locations' });
+  }
+});
+
+router.put('/api/employees/:employeeId/work-locations', isAdmin, async (req, res) => {
+  try {
+    const { locationIds } = req.body;
+    if (!Array.isArray(locationIds)) {
+      return res.status(400).json({ error: 'locationIds must be an array' });
+    }
+    await storage.setEmployeeWorkLocations(req.params.employeeId, req.tenantId, locationIds);
+    const locations = await storage.getEmployeeWorkLocations(req.params.employeeId, req.tenantId);
+    res.json(locations);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to update employee work locations' });
+  }
+});
+
 // Employee routes - Admin only for listing all employees, employees can only see themselves
 router.get('/api/employees', async (req, res) => {
   try {
@@ -1667,37 +1691,43 @@ router.post('/api/attendance', isAuthenticated, async (req, res) => {
       locationValid = true;
       console.log(`[POST /api/attendance] Weekly off marked for employee ${employeeId}`);
     } else {
-      // Get employee's location - first check workLocationId, then custom location, finally default
       const employee = await storage.getEmployee(employeeId, req.tenantId);
-      let customLocation: { latitude: number; longitude: number; name?: string } | null = null;
-      
-      // Priority 1: workLocationId (references work_locations table)
-      if (employee?.workLocationId) {
-        const workLocation = await storage.getWorkLocation(employee.workLocationId, req.tenantId);
-        if (workLocation) {
-          customLocation = {
-            latitude: workLocation.latitude,
-            longitude: workLocation.longitude,
-            name: workLocation.name
-          };
+      const empLat = validatedData.latitude || null;
+      const empLng = validatedData.longitude || null;
+
+      // Priority 1: employee_work_locations junction table (multiple assigned locations)
+      const assignedLocations = await storage.getEmployeeWorkLocations(employeeId, req.tenantId);
+      if (assignedLocations.length > 0) {
+        // Check if employee is near ANY of their assigned locations
+        let bestResult = { isValid: false, distanceMeters: Infinity, locationName: '' };
+        for (const loc of assignedLocations) {
+          const result = verifyLocation(empLat, empLng, { latitude: loc.latitude, longitude: loc.longitude, name: loc.name });
+          if (result.isValid) {
+            bestResult = { isValid: true, distanceMeters: result.distanceMeters, locationName: loc.name };
+            break;
+          } else if (result.distanceMeters < bestResult.distanceMeters) {
+            bestResult = { isValid: false, distanceMeters: result.distanceMeters, locationName: loc.name };
+          }
         }
+        locationValid = bestResult.isValid;
+        approvalStatus = locationValid ? 'approved' : 'pending';
+        console.log(`Attendance location verification (${assignedLocations.length} locations, closest: ${bestResult.locationName}): lat=${empLat}, lng=${empLng}, distance=${bestResult.distanceMeters}m, valid=${locationValid}`);
+      } else {
+        // Fallback: workLocationId → custom location → default Dolphin building
+        let customLocation: { latitude: number; longitude: number; name?: string } | null = null;
+        if (employee?.workLocationId) {
+          const workLocation = await storage.getWorkLocation(employee.workLocationId, req.tenantId);
+          if (workLocation) customLocation = { latitude: workLocation.latitude, longitude: workLocation.longitude, name: workLocation.name };
+        }
+        if (!customLocation && employee?.customLocationLat && employee?.customLocationLng) {
+          customLocation = { latitude: employee.customLocationLat, longitude: employee.customLocationLng, name: employee.customLocationName || undefined };
+        }
+        const locationResult = verifyLocation(empLat, empLng, customLocation);
+        locationValid = locationResult.isValid;
+        approvalStatus = locationValid ? 'approved' : 'pending';
+        const locationName = customLocation?.name || 'Dolphin Building';
+        console.log(`Attendance location verification for ${locationName}: lat=${empLat}, lng=${empLng}, distance=${locationResult.distanceMeters}m, valid=${locationValid}`);
       }
-      
-      // Priority 2: Custom location fields (legacy support)
-      if (!customLocation && employee?.customLocationLat && employee?.customLocationLng) {
-        customLocation = {
-          latitude: employee.customLocationLat,
-          longitude: employee.customLocationLng,
-          name: employee.customLocationName || undefined
-        };
-      }
-      
-      // Verify location against employee's location or default Dolphin building
-      const locationResult = verifyLocation(validatedData.latitude || null, validatedData.longitude || null, customLocation);
-      locationValid = locationResult.isValid;
-      approvalStatus = locationValid ? 'approved' : 'pending';
-      const locationName = customLocation?.name || 'Dolphin Building';
-      console.log(`Attendance location verification for ${locationName}: lat=${validatedData.latitude}, lng=${validatedData.longitude}, distance=${locationResult.distanceMeters}m, valid=${locationValid}`);
     }
     
     const record = await storage.createAttendanceRecord({

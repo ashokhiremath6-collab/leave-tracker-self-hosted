@@ -13,6 +13,7 @@ import {
   penalties,
   attendanceRecords,
   workLocations,
+  employeeWorkLocations,
   absenceRecords,
   type Organization,
   type User,
@@ -188,6 +189,8 @@ export interface IStorage {
   createWorkLocation(location: InsertWorkLocation & { tenantId: string }): Promise<WorkLocation>;
   updateWorkLocation(id: string, location: Partial<InsertWorkLocation>, tenantId: string): Promise<WorkLocation>;
   deleteWorkLocation(id: string, tenantId: string): Promise<boolean>;
+  getEmployeeWorkLocations(employeeId: string, tenantId: string): Promise<WorkLocation[]>;
+  setEmployeeWorkLocations(employeeId: string, tenantId: string, locationIds: string[]): Promise<void>;
   
   // Absence record methods (tenant-scoped)
   getAbsenceRecords(tenantId: string): Promise<AbsenceRecord[]>;
@@ -824,6 +827,14 @@ export class MemStorage implements IStorage {
   async deleteAttendanceRecordsByMonth(year: number, month: number, tenantId: string): Promise<number> {
     return 0;
   }
+
+  async getAllWorkLocations(tenantId: string): Promise<WorkLocation[]> { return []; }
+  async getWorkLocation(id: string, tenantId: string): Promise<WorkLocation | undefined> { return undefined; }
+  async createWorkLocation(location: InsertWorkLocation & { tenantId: string }): Promise<WorkLocation> { throw new Error('Not implemented'); }
+  async updateWorkLocation(id: string, location: Partial<InsertWorkLocation>, tenantId: string): Promise<WorkLocation> { throw new Error('Not implemented'); }
+  async deleteWorkLocation(id: string, tenantId: string): Promise<boolean> { return false; }
+  async getEmployeeWorkLocations(employeeId: string, tenantId: string): Promise<WorkLocation[]> { return []; }
+  async setEmployeeWorkLocations(employeeId: string, tenantId: string, locationIds: string[]): Promise<void> {}
 
   async getAbsenceRecords(tenantId: string): Promise<AbsenceRecord[]> {
     return [];
@@ -1959,6 +1970,28 @@ export class DatabaseStorage implements IStorage {
     const result = await db.delete(workLocations)
       .where(and(eq(workLocations.id, id), eq(workLocations.tenantId, tenantId)));
     return (result.rowCount ?? 0) > 0;
+  }
+
+  async getEmployeeWorkLocations(employeeId: string, tenantId: string): Promise<WorkLocation[]> {
+    const rows = await db
+      .select({ wl: workLocations })
+      .from(employeeWorkLocations)
+      .innerJoin(workLocations, eq(employeeWorkLocations.workLocationId, workLocations.id))
+      .where(and(eq(employeeWorkLocations.employeeId, employeeId), eq(employeeWorkLocations.tenantId, tenantId)));
+    return rows.map(r => r.wl);
+  }
+
+  async setEmployeeWorkLocations(employeeId: string, tenantId: string, locationIds: string[]): Promise<void> {
+    // Delete all existing assignments for this employee
+    await db.delete(employeeWorkLocations).where(
+      and(eq(employeeWorkLocations.employeeId, employeeId), eq(employeeWorkLocations.tenantId, tenantId))
+    );
+    // Insert new assignments
+    if (locationIds.length > 0) {
+      await db.insert(employeeWorkLocations).values(
+        locationIds.map(workLocationId => ({ employeeId, tenantId, workLocationId }))
+      );
+    }
   }
 
   // Absence Record methods

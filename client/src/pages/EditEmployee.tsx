@@ -32,15 +32,23 @@ export default function EditEmployee() {
     customLocationName: ""
   });
 
+  const [selectedLocationIds, setSelectedLocationIds] = useState<string[]>([]);
+
   // Fetch existing employee data
   const { data: employee, isLoading } = useQuery({
     queryKey: [`/api/employees/${params?.id}`],
     enabled: !!params?.id,
   });
 
-  // Fetch work locations for dropdown
+  // Fetch all available work locations
   const { data: workLocations } = useQuery<WorkLocation[]>({
     queryKey: ['/api/work-locations'],
+  });
+
+  // Fetch employee's currently assigned work locations
+  const { data: assignedLocations } = useQuery<WorkLocation[]>({
+    queryKey: [`/api/employees/${params?.id}/work-locations`],
+    enabled: !!params?.id,
   });
 
   // Update form when employee data loads
@@ -63,6 +71,13 @@ export default function EditEmployee() {
     }
   }, [employee]);
 
+  // Update selected locations when assigned locations data loads
+  useEffect(() => {
+    if (assignedLocations) {
+      setSelectedLocationIds(assignedLocations.map(l => l.id));
+    }
+  }, [assignedLocations]);
+
   const updateEmployee = useMutation({
     mutationFn: (data: any) => apiRequest(`/api/employees/${params?.id}`, {
       method: "PUT",
@@ -76,11 +91,16 @@ export default function EditEmployee() {
         customLocationName: data.customLocationName || null,
       }),
     }),
-    onSuccess: () => {
+    onSuccess: async () => {
+      // Also save the multi-location assignments
+      await apiRequest(`/api/employees/${params?.id}/work-locations`, {
+        method: "PUT",
+        body: JSON.stringify({ locationIds: selectedLocationIds }),
+      });
       queryClient.invalidateQueries({ queryKey: ["/api/employees"] });
       queryClient.invalidateQueries({ queryKey: [`/api/employees/${params?.id}`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/employees/${params?.id}/work-locations`] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
-      // Navigate back to employee detail page
       setLocation(tenantPath(`/employees/${params?.id}`));
     },
   });
@@ -96,6 +116,14 @@ export default function EditEmployee() {
       ...formData,
       [name]: type === "checkbox" ? (e.target as HTMLInputElement).checked : value,
     });
+  };
+
+  const toggleLocation = (locationId: string) => {
+    setSelectedLocationIds(prev =>
+      prev.includes(locationId)
+        ? prev.filter(id => id !== locationId)
+        : [...prev, locationId]
+    );
   };
 
   if (isLoading) {
@@ -272,34 +300,75 @@ export default function EditEmployee() {
               </label>
             </div>
 
-            <div className="border-t pt-4 mt-4">
-              <h3 className="text-sm font-semibold text-gray-700 mb-3">Work Location</h3>
+            {/* Work Locations Section */}
+            <div className="sm:col-span-2 border-t pt-4 mt-2">
+              <h3 className="text-sm font-semibold text-gray-700 mb-1">Allowed Work Locations</h3>
               <p className="text-xs text-gray-500 mb-3">
-                Select the work location for this employee. This determines where their GPS attendance will be verified.
+                Check all locations where this employee is allowed to clock in from. If locations are selected here,
+                they take priority over the single-location setting below. If none are selected, the single location
+                (or Dolphin Building by default) is used.
               </p>
-              <div>
-                <label htmlFor="workLocationId" className="block text-sm font-medium text-gray-700 mb-1">
-                  Select Location
-                </label>
-                <select
-                  id="workLocationId"
-                  name="workLocationId"
-                  value={formData.workLocationId}
-                  onChange={handleChange}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                >
-                  <option value="">Dolphin Building (Default)</option>
-                  {workLocations?.map((loc) => (
-                    <option key={loc.id} value={loc.id}>
-                      {loc.name} ({loc.latitude}, {loc.longitude})
-                    </option>
+
+              {workLocations && workLocations.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
+                  {workLocations.map(loc => (
+                    <label
+                      key={loc.id}
+                      className={`flex items-start gap-3 p-3 border rounded-lg cursor-pointer transition-colors ${
+                        selectedLocationIds.includes(loc.id)
+                          ? 'border-blue-500 bg-blue-50'
+                          : 'border-gray-200 hover:border-gray-300'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedLocationIds.includes(loc.id)}
+                        onChange={() => toggleLocation(loc.id)}
+                        className="mt-0.5 h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                      />
+                      <div>
+                        <div className="text-sm font-medium text-gray-800">{loc.name}</div>
+                        <div className="text-xs text-gray-500">{loc.latitude}, {loc.longitude}</div>
+                      </div>
+                    </label>
                   ))}
-                </select>
-              </div>
-              {workLocations && workLocations.length === 0 && (
-                <p className="text-xs text-amber-600 mt-2">
-                  No custom locations defined. Go to Locations page to add work locations.
+                </div>
+              ) : (
+                <p className="text-xs text-amber-600 mb-4">
+                  No locations defined yet. Go to the Locations page to add work locations first.
                 </p>
+              )}
+
+              {selectedLocationIds.length > 0 && (
+                <p className="text-xs text-blue-600 mb-4">
+                  {selectedLocationIds.length} location{selectedLocationIds.length !== 1 ? 's' : ''} selected — employee can clock in from any of these.
+                </p>
+              )}
+
+              {/* Fallback single-location selector (used only when no multi-locations are assigned) */}
+              {selectedLocationIds.length === 0 && (
+                <div>
+                  <label htmlFor="workLocationId" className="block text-sm font-medium text-gray-700 mb-1">
+                    Fallback Single Location
+                  </label>
+                  <select
+                    id="workLocationId"
+                    name="workLocationId"
+                    value={formData.workLocationId}
+                    onChange={handleChange}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  >
+                    <option value="">Dolphin Building (Default)</option>
+                    {workLocations?.map((loc) => (
+                      <option key={loc.id} value={loc.id}>
+                        {loc.name} ({loc.latitude}, {loc.longitude})
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-xs text-gray-400 mt-1">
+                    Only applies when no locations are checked above.
+                  </p>
+                </div>
               )}
             </div>
           </div>
