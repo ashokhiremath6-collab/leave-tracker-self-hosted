@@ -121,7 +121,11 @@ export default function EmployeeList() {
   });
   
   const { data: workLocations } = useQuery({
-    queryKey: ["/api/locations"]
+    queryKey: ["/api/work-locations"]
+  });
+
+  const { data: employeeWorkLocations } = useQuery<Record<string, any[]>>({
+    queryKey: ["/api/employee-work-locations"],
   });
   
   // Create lookup map for work locations
@@ -132,8 +136,12 @@ export default function EmployeeList() {
     });
   }
   
-  // Helper to get location name for an employee
+  // Helper to get location name for an employee — junction table takes priority
   const getLocationName = (employee: any): string => {
+    const assigned = employeeWorkLocations?.[employee.id];
+    if (assigned && assigned.length > 0) {
+      return assigned.map((l: any) => l.name).join(', ');
+    }
     if (employee.workLocationId && locationMap.has(employee.workLocationId)) {
       return locationMap.get(employee.workLocationId)!;
     }

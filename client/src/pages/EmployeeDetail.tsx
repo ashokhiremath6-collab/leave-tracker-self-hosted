@@ -48,11 +48,19 @@ export default function EmployeeDetail() {
   });
 
   const { data: workLocations } = useQuery({
-    queryKey: ["/api/locations"]
+    queryKey: ["/api/work-locations"]
   });
 
-  // Helper to get work location name
+  const { data: assignedLocations } = useQuery<any[]>({
+    queryKey: [`/api/employees/${params?.id}/work-locations`],
+    enabled: !!params?.id,
+  });
+
+  // Helper to get work location name — junction table takes priority
   const getWorkLocationName = (): string => {
+    if (assignedLocations && assignedLocations.length > 0) {
+      return assignedLocations.map((l: any) => l.name).join(', ');
+    }
     if (employee?.workLocationId && workLocations) {
       const loc = (workLocations as any[]).find((l: any) => l.id === employee.workLocationId);
       if (loc) return loc.name;

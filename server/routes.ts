@@ -344,6 +344,20 @@ router.delete('/api/work-locations/:id', isAdmin, async (req, res) => {
   }
 });
 
+// Bulk endpoint: all employee→location assignments for the tenant
+router.get('/api/employee-work-locations', async (req, res) => {
+  try {
+    const employees = await storage.getAllEmployees(req.tenantId);
+    const result: Record<string, any[]> = {};
+    await Promise.all(employees.map(async (emp) => {
+      result[emp.id] = await storage.getEmployeeWorkLocations(emp.id, req.tenantId);
+    }));
+    res.json(result);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch employee work locations' });
+  }
+});
+
 // Employee work location assignment routes
 router.get('/api/employees/:employeeId/work-locations', async (req, res) => {
   try {
