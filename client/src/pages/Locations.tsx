@@ -39,6 +39,11 @@ interface WorkLocation {
   active: boolean;
 }
 
+const PRESET_LOCATIONS = [
+  { name: 'Dolphin Building', latitude: '18.903319', longitude: '72.817428' },
+  { name: 'Seaface Park',     latitude: '18.974257', longitude: '72.805931' },
+];
+
 export default function Locations() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -51,6 +56,7 @@ export default function Locations() {
     latitude: '',
     longitude: '',
   });
+  const [suggestions, setSuggestions] = useState<typeof PRESET_LOCATIONS>([]);
 
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
 
@@ -134,6 +140,24 @@ export default function Locations() {
     setIsAdding(false);
     setEditingId(null);
     setFormData({ name: '', latitude: '', longitude: '' });
+    setSuggestions([]);
+  };
+
+  const handleNameChange = (value: string) => {
+    setFormData(f => ({ ...f, name: value }));
+    if (value.trim().length >= 2) {
+      const matches = PRESET_LOCATIONS.filter(p =>
+        p.name.toLowerCase().includes(value.toLowerCase())
+      );
+      setSuggestions(matches);
+    } else {
+      setSuggestions([]);
+    }
+  };
+
+  const applySuggestion = (preset: typeof PRESET_LOCATIONS[0]) => {
+    setFormData({ name: preset.name, latitude: preset.latitude, longitude: preset.longitude });
+    setSuggestions([]);
   };
 
   if (!isAdmin) {
@@ -192,18 +216,33 @@ export default function Locations() {
           </div>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
+              <div className="relative">
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Location Name
                 </label>
                 <input
                   type="text"
                   value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  onChange={(e) => handleNameChange(e.target.value)}
                   placeholder="e.g., Dolphin Building"
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                   required
                 />
+                {suggestions.length > 0 && (
+                  <div className="absolute z-10 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg">
+                    {suggestions.map(s => (
+                      <button
+                        key={s.name}
+                        type="button"
+                        onClick={() => applySuggestion(s)}
+                        className="w-full text-left px-3 py-2 hover:bg-blue-50 flex justify-between items-center"
+                      >
+                        <span className="font-medium text-gray-800">{s.name}</span>
+                        <span className="text-xs text-gray-500">{s.latitude}, {s.longitude}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
