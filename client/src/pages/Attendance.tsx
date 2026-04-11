@@ -52,10 +52,17 @@ interface LeaveRecord {
   reason: string | null;
 }
 
-// Dolphin building coordinates
+// Dolphin building coordinates (default fallback)
 const DOLPHIN_LAT = 18.903319;
 const DOLPHIN_LNG = 72.817428;
-const DOLPHIN_RADIUS_METERS = 300;
+const OFFICE_RADIUS_METERS = 150;
+
+interface WorkLocation {
+  id: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+}
 
 function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371000; // Earth's radius in meters
@@ -135,17 +142,31 @@ export default function Attendance() {
   const [absenceType, setAbsenceType] = useState<'with_intimation' | 'without_intimation'>('with_intimation');
   const [absenceNotes, setAbsenceNotes] = useState("");
   
-  // Check if user is at Dolphin building
-  const isAtDolphin = useMemo(() => {
-    if (!latitude || !longitude) return false;
-    const distance = calculateDistance(latitude, longitude, DOLPHIN_LAT, DOLPHIN_LNG);
-    return distance <= DOLPHIN_RADIUS_METERS;
-  }, [latitude, longitude]);
+  // Fetch current employee's assigned work locations
+  const { data: assignedWorkLocations = [] } = useQuery<WorkLocation[]>({
+    queryKey: [`/api/employees/${currentEmployee?.id}/work-locations`],
+    enabled: !isAdmin && !!currentEmployee?.id,
+  });
 
-  const distanceFromDolphin = useMemo(() => {
+  // Find the nearest assigned location (falls back to Dolphin Building)
+  const nearestLocationResult = useMemo(() => {
     if (!latitude || !longitude) return null;
-    return Math.round(calculateDistance(latitude, longitude, DOLPHIN_LAT, DOLPHIN_LNG));
-  }, [latitude, longitude]);
+    const locations: Array<{ name: string; lat: number; lng: number }> =
+      assignedWorkLocations.length > 0
+        ? assignedWorkLocations.map(l => ({ name: l.name, lat: l.latitude, lng: l.longitude }))
+        : [{ name: 'Dolphin Building', lat: DOLPHIN_LAT, lng: DOLPHIN_LNG }];
+
+    let nearest = { name: locations[0].name, distance: Infinity };
+    for (const loc of locations) {
+      const d = calculateDistance(latitude, longitude, loc.lat, loc.lng);
+      if (d < nearest.distance) nearest = { name: loc.name, distance: d };
+    }
+    return nearest;
+  }, [latitude, longitude, assignedWorkLocations]);
+
+  const isAtDolphin = (nearestLocationResult?.distance ?? Infinity) <= OFFICE_RADIUS_METERS;
+  const distanceFromDolphin = nearestLocationResult ? Math.round(nearestLocationResult.distance) : null;
+  const nearestOfficeName = nearestLocationResult?.name ?? 'Dolphin Building';
   
   // Fetch location on page load
   const fetchLocation = () => {
@@ -782,7 +803,7 @@ export default function Attendance() {
                       <div className="text-xs text-gray-400">{formatDate(record.timestamp)}</div>
                       {record.latitude && record.longitude && (
                         <div className="text-xs text-orange-600 mt-1">
-                          {Math.round(calculateDistance(record.latitude, record.longitude, DOLPHIN_LAT, DOLPHIN_LNG))}m from Dolphin building
+                          GPS: {record.latitude.toFixed(5)}, {record.longitude.toFixed(5)}
                         </div>
                       )}
                     </div>
@@ -1191,13 +1212,13 @@ export default function Attendance() {
                 </div>
               ) : isAtDolphin ? (
                 <div className="text-green-700">
-                  <span className="font-medium">At Dolphin Building ✓</span>
+                  <span className="font-medium">At {nearestOfficeName} ✓</span>
                   <p className="text-sm">You are {distanceFromDolphin}m away - attendance will be auto-approved</p>
                 </div>
               ) : (
                 <div className="text-yellow-700">
                   <span className="font-medium">Off-site Location</span>
-                  <p className="text-sm">You are {distanceFromDolphin}m from Dolphin building - requires admin approval</p>
+                  <p className="text-sm">You are {distanceFromDolphin}m from {nearestOfficeName} - requires admin approval</p>
                 </div>
               )}
             </div>
