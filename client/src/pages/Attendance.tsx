@@ -142,26 +142,6 @@ export default function Attendance() {
   const [absenceType, setAbsenceType] = useState<'with_intimation' | 'without_intimation'>('with_intimation');
   const [absenceNotes, setAbsenceNotes] = useState("");
   
-  // Find the nearest assigned location (falls back to Dolphin Building)
-  const nearestLocationResult = useMemo(() => {
-    if (!latitude || !longitude) return null;
-    const locations: Array<{ name: string; lat: number; lng: number }> =
-      assignedWorkLocations.length > 0
-        ? assignedWorkLocations.map(l => ({ name: l.name, lat: l.latitude, lng: l.longitude }))
-        : [{ name: 'Dolphin Building', lat: DOLPHIN_LAT, lng: DOLPHIN_LNG }];
-
-    let nearest = { name: locations[0].name, distance: Infinity };
-    for (const loc of locations) {
-      const d = calculateDistance(latitude, longitude, loc.lat, loc.lng);
-      if (d < nearest.distance) nearest = { name: loc.name, distance: d };
-    }
-    return nearest;
-  }, [latitude, longitude, assignedWorkLocations]);
-
-  const isAtDolphin = (nearestLocationResult?.distance ?? Infinity) <= OFFICE_RADIUS_METERS;
-  const distanceFromDolphin = nearestLocationResult ? Math.round(nearestLocationResult.distance) : null;
-  const nearestOfficeName = nearestLocationResult?.name ?? 'Dolphin Building';
-  
   // Fetch location on page load
   const fetchLocation = () => {
     if (!navigator.geolocation) {
@@ -226,6 +206,26 @@ export default function Attendance() {
     queryKey: [`/api/employees/${currentEmployee?.id}/work-locations`],
     enabled: !isAdmin && !!currentEmployee?.id,
   });
+
+  // Find the nearest assigned location (falls back to Dolphin Building)
+  const nearestLocationResult = useMemo(() => {
+    if (!latitude || !longitude) return null;
+    const locations: Array<{ name: string; lat: number; lng: number }> =
+      assignedWorkLocations.length > 0
+        ? assignedWorkLocations.map(l => ({ name: l.name, lat: l.latitude, lng: l.longitude }))
+        : [{ name: 'Dolphin Building', lat: DOLPHIN_LAT, lng: DOLPHIN_LNG }];
+
+    let nearest = { name: locations[0].name, distance: Infinity };
+    for (const loc of locations) {
+      const d = calculateDistance(latitude, longitude, loc.lat, loc.lng);
+      if (d < nearest.distance) nearest = { name: loc.name, distance: d };
+    }
+    return nearest;
+  }, [latitude, longitude, assignedWorkLocations]);
+
+  const isAtDolphin = (nearestLocationResult?.distance ?? Infinity) <= OFFICE_RADIUS_METERS;
+  const distanceFromDolphin = nearestLocationResult ? Math.round(nearestLocationResult.distance) : null;
+  const nearestOfficeName = nearestLocationResult?.name ?? 'Dolphin Building';
 
   const records = isAdmin ? allRecords : myRecords;
   const isLoading = isAdmin ? allRecordsLoading : myRecordsLoading;
