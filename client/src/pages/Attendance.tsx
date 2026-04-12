@@ -142,12 +142,6 @@ export default function Attendance() {
   const [absenceType, setAbsenceType] = useState<'with_intimation' | 'without_intimation'>('with_intimation');
   const [absenceNotes, setAbsenceNotes] = useState("");
   
-  // Fetch current employee's assigned work locations
-  const { data: assignedWorkLocations = [] } = useQuery<WorkLocation[]>({
-    queryKey: [`/api/employees/${currentEmployee?.id}/work-locations`],
-    enabled: !isAdmin && !!currentEmployee?.id,
-  });
-
   // Find the nearest assigned location (falls back to Dolphin Building)
   const nearestLocationResult = useMemo(() => {
     if (!latitude || !longitude) return null;
@@ -225,6 +219,12 @@ export default function Attendance() {
   const { data: currentEmployee } = useQuery<Employee>({
     queryKey: ['/api/employees/me'],
     enabled: !isAdmin,
+  });
+
+  // Fetch current employee's assigned work locations
+  const { data: assignedWorkLocations = [] } = useQuery<WorkLocation[]>({
+    queryKey: [`/api/employees/${currentEmployee?.id}/work-locations`],
+    enabled: !isAdmin && !!currentEmployee?.id,
   });
 
   const records = isAdmin ? allRecords : myRecords;
