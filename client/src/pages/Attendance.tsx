@@ -1107,10 +1107,12 @@ export default function Attendance() {
         // Use a 30-hour window so post-midnight clock-outs are always visible
         const thirtyHoursAgo = Date.now() - 30 * 60 * 60 * 1000;
         const shiftRecords = myRecords.filter(r => new Date(r.timestamp).getTime() >= thirtyHoursAgo);
+        // Find the most recent clock-in, then only accept a clock-out that came AFTER it
         const clockIn  = shiftRecords.find(r => r.clockType === 'clock_in');
-        const clockOut = shiftRecords.find(r => r.clockType === 'clock_out');
+        const clockInTime = clockIn ? new Date(clockIn.timestamp).getTime() : 0;
+        const clockOut = shiftRecords.find(r => r.clockType === 'clock_out' && new Date(r.timestamp).getTime() > clockInTime);
         const pendingIn  = shiftRecords.find(r => r.clockType === 'clock_in'  && r.approvalStatus === 'pending');
-        const pendingOut = shiftRecords.find(r => r.clockType === 'clock_out' && r.approvalStatus === 'pending');
+        const pendingOut = shiftRecords.find(r => r.clockType === 'clock_out' && r.approvalStatus === 'pending' && new Date(r.timestamp).getTime() > clockInTime);
 
         const bothDone = clockIn && clockOut;
         const onlyIn   = clockIn && !clockOut;
