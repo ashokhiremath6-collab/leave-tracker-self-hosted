@@ -19,6 +19,12 @@ function addTenantPrefix(url: string): string {
   return url;
 }
 
+// Signal a session expiry to the app without doing an immediate redirect.
+// The App component listens for this and shows a friendly re-login screen.
+function signalSessionExpired() {
+  window.dispatchEvent(new CustomEvent('session-expired'));
+}
+
 // Default fetcher for React Query
 async function defaultQueryFn({ queryKey }: { queryKey: readonly unknown[] }) {
   let url = queryKey[0] as string;
@@ -51,11 +57,9 @@ async function defaultQueryFn({ queryKey }: { queryKey: readonly unknown[] }) {
   });
   
   if (!response.ok) {
-    // If unauthorized, redirect to login
     if (response.status === 401) {
-      console.log('[QueryClient] 401 error - session expired, redirecting to login');
-      window.location.href = '/api/auth/login';
-      throw new Error('Session expired - please log in again');
+      signalSessionExpired();
+      throw new Error('Session expired');
     }
     
     // Try to extract error message from response body for queries
@@ -87,11 +91,9 @@ export async function apiRequest(url: string, options: RequestInit = {}) {
   });
 
   if (!response.ok) {
-    // If unauthorized, redirect to login
     if (response.status === 401) {
-      console.log('[apiRequest] 401 error - session expired, redirecting to login');
-      window.location.href = '/api/auth/login';
-      throw new Error('Session expired - please log in again');
+      signalSessionExpired();
+      throw new Error('Session expired');
     }
     
     // Try to extract error message from response body

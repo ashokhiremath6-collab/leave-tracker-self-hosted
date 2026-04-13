@@ -2,7 +2,7 @@ import { Switch, Route, Link, useLocation, Redirect } from "wouter";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { queryClient } from "./lib/queryClient";
 import { useAuth } from "./hooks/useAuth";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Menu, X } from "lucide-react";
 import { Employee, LeaveRequest, LeaveBalance } from "@shared/schema";
 import { TenantProvider, useTenant } from "./contexts/TenantContext";
@@ -814,13 +814,45 @@ function AuthenticatedApp() {
   }
 }
 
+function SessionExpiredScreen() {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/80 backdrop-blur-sm">
+      <div className="bg-white rounded-2xl shadow-2xl p-8 max-w-sm w-full mx-4 text-center">
+        <div className="text-5xl mb-4">🔒</div>
+        <h2 className="text-xl font-bold text-gray-900 mb-2">Session Expired</h2>
+        <p className="text-gray-600 mb-2">
+          Your login session has timed out. Please tap the button below to log in again.
+        </p>
+        <p className="text-sm text-gray-400 mb-6">
+          You may be asked to verify with Google. Complete that step and you will be brought straight back.
+        </p>
+        <a
+          href="/api/auth/login"
+          className="block w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 rounded-lg transition-colors"
+        >
+          Log in again
+        </a>
+      </div>
+    </div>
+  );
+}
+
 function Router() {
   const { isAuthenticated, isLoading, needsAuth, user } = useAuth();
   const [location] = useLocation();
+  const [sessionExpired, setSessionExpired] = useState(false);
+
   const { data: tenantConfig } = useQuery<{ organizationSlug: string }>({
     queryKey: ['/api/tenant/config'],
     enabled: isAuthenticated,
   });
+
+  // Listen for session-expired events fired by the query client
+  useEffect(() => {
+    const handler = () => setSessionExpired(true);
+    window.addEventListener('session-expired', handler);
+    return () => window.removeEventListener('session-expired', handler);
+  }, []);
 
   if (isLoading) {
     return (
@@ -841,8 +873,12 @@ function Router() {
     return <Redirect to="/t/default/" />;
   }
 
-  // If user needs authentication or is not authenticated, show landing page
-  return isAuthenticated ? <AuthenticatedApp /> : <Landing />;
+  return (
+    <>
+      {sessionExpired && <SessionExpiredScreen />}
+      {isAuthenticated ? <AuthenticatedApp /> : <Landing />}
+    </>
+  );
 }
 
 export default function App() {
