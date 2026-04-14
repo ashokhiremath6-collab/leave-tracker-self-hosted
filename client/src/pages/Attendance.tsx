@@ -141,6 +141,7 @@ export default function Attendance() {
   const [absenceModal, setAbsenceModal] = useState<{ employeeId: string; date: string; day: number } | null>(null);
   const [absenceType, setAbsenceType] = useState<'with_intimation' | 'without_intimation'>('with_intimation');
   const [absenceNotes, setAbsenceNotes] = useState("");
+  const [submissionBanner, setSubmissionBanner] = useState<{ type: 'approved' | 'pending'; clockType: string } | null>(null);
   
   // Fetch location on page load
   const fetchLocation = () => {
@@ -426,20 +427,19 @@ export default function Attendance() {
         body: JSON.stringify(data),
       });
     },
-    onSuccess: async () => {
+    onSuccess: async (_, variables) => {
       // Force refetch all attendance queries immediately to update the display
       await Promise.all([
         queryClient.refetchQueries({ queryKey: ['/api/attendance'] }),
         queryClient.refetchQueries({ queryKey: ['/api/attendance/my'] }),
         queryClient.refetchQueries({ queryKey: ['/api/attendance/pending'] }),
       ]);
+      const ct = variables.clockType;
       resetForm();
       setRecordForEmployeeId("");
-      if (isAtDolphin) {
-        alert("Attendance recorded! You are at Dolphin building - auto-approved.");
-      } else {
-        alert("Attendance recorded! Your request has been sent for approval.");
-      }
+      setSubmissionBanner({ type: isAtDolphin ? 'approved' : 'pending', clockType: ct });
+      // Auto-dismiss after 30 seconds
+      setTimeout(() => setSubmissionBanner(null), 30000);
     },
     onError: (error: Error) => {
       console.error('Failed to create attendance:', error);
@@ -1102,6 +1102,39 @@ export default function Attendance() {
         )}
       </div>
 
+      {/* Post-submission banner — shown immediately after clocking in/out */}
+      {!isAdmin && submissionBanner && (
+        <div className={`rounded-xl p-5 border-2 ${
+          submissionBanner.type === 'approved'
+            ? 'bg-green-50 border-green-400'
+            : 'bg-amber-50 border-amber-400'
+        }`}>
+          <div className="flex items-start gap-3">
+            <span className="text-3xl">{submissionBanner.type === 'approved' ? '✅' : '⏳'}</span>
+            <div className="flex-1">
+              {submissionBanner.type === 'approved' ? (
+                <>
+                  <p className="font-bold text-green-800 text-base">
+                    {submissionBanner.clockType === 'clock_in' ? 'Clock In' : 'Clock Out'} recorded successfully
+                  </p>
+                  <p className="text-green-700 text-sm mt-1">You were detected at your office — attendance is auto-approved.</p>
+                </>
+              ) : (
+                <>
+                  <p className="font-bold text-amber-800 text-base">
+                    {submissionBanner.clockType === 'clock_in' ? 'Clock In' : 'Clock Out'} sent for admin approval
+                  </p>
+                  <p className="text-amber-700 text-sm mt-1">
+                    Your attendance was recorded but needs admin approval because your location could not be verified at the office. Please wait — you will appear in today's record once approved.
+                  </p>
+                </>
+              )}
+            </div>
+            <button onClick={() => setSubmissionBanner(null)} className="text-gray-400 hover:text-gray-600 text-xl font-bold leading-none">×</button>
+          </div>
+        </div>
+      )}
+
       {/* Today's Shift Status Card — employee view only */}
       {!isAdmin && (() => {
         // Use a 30-hour window so post-midnight clock-outs are always visible
@@ -1134,12 +1167,16 @@ export default function Attendance() {
             </h2>
             <div className="flex flex-col gap-1.5">
               {clockIn ? (
-                <div className="flex items-center gap-2 text-sm">
-                  <LogIn className="h-4 w-4 text-green-600" />
-                  <span className="font-medium text-green-800">Clocked in</span>
-                  <span className="text-gray-600">at {formatTime(clockIn.timestamp)}</span>
+                <div className="flex flex-col gap-0.5">
+                  <div className="flex items-center gap-2 text-sm">
+                    <LogIn className="h-4 w-4 text-green-600" />
+                    <span className="font-medium text-green-800">Clocked in</span>
+                    <span className="text-gray-600">at {formatTime(clockIn.timestamp)}</span>
+                  </div>
                   {pendingIn && (
-                    <span className="px-1.5 py-0.5 text-xs bg-amber-100 text-amber-700 rounded-full">Pending approval</span>
+                    <div className="ml-6 flex items-center gap-1.5 text-amber-700 bg-amber-100 border border-amber-300 rounded-lg px-2 py-1 text-xs font-semibold">
+                      ⏳ Waiting for admin approval — not yet confirmed
+                    </div>
                   )}
                 </div>
               ) : (
@@ -1149,15 +1186,19 @@ export default function Attendance() {
                 </div>
               )}
               {clockOut ? (
-                <div className="flex items-center gap-2 text-sm">
-                  <LogOut className="h-4 w-4 text-red-600" />
-                  <span className="font-medium text-red-800">Clocked out</span>
-                  <span className="text-gray-600">at {formatTime(clockOut.timestamp)}</span>
-                  {new Date(clockOut.timestamp).getHours() < 6 && (
-                    <span className="text-xs text-gray-400">(after midnight — counted as yesterday's shift)</span>
-                  )}
+                <div className="flex flex-col gap-0.5">
+                  <div className="flex items-center gap-2 text-sm">
+                    <LogOut className="h-4 w-4 text-red-600" />
+                    <span className="font-medium text-red-800">Clocked out</span>
+                    <span className="text-gray-600">at {formatTime(clockOut.timestamp)}</span>
+                    {new Date(clockOut.timestamp).getHours() < 6 && (
+                      <span className="text-xs text-gray-400">(after midnight — counted as yesterday's shift)</span>
+                    )}
+                  </div>
                   {pendingOut && (
-                    <span className="px-1.5 py-0.5 text-xs bg-amber-100 text-amber-700 rounded-full">Pending approval</span>
+                    <div className="ml-6 flex items-center gap-1.5 text-amber-700 bg-amber-100 border border-amber-300 rounded-lg px-2 py-1 text-xs font-semibold">
+                      ⏳ Waiting for admin approval — not yet confirmed
+                    </div>
                   )}
                 </div>
               ) : clockIn ? (
@@ -1167,8 +1208,11 @@ export default function Attendance() {
                 </div>
               ) : null}
             </div>
-            {bothDone && (
+            {bothDone && !pendingIn && !pendingOut && (
               <p className="text-xs text-green-700 mt-2">✓ Your attendance for today is fully registered.</p>
+            )}
+            {(pendingIn || pendingOut) && (
+              <p className="text-xs text-amber-700 mt-2 font-medium">⏳ Your attendance is saved and waiting for admin to approve it.</p>
             )}
           </div>
         );
