@@ -1649,9 +1649,13 @@ router.post('/api/attendance', isAuthenticated, async (req, res) => {
     
     // Check if employee already has this clock type for today — use IST day boundaries
     // IST = UTC+5:30. We compute today's start/end in IST then convert back to UTC for comparison.
+    // If admin provided a customTimestamp, use that date for the day-boundary check.
     const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
-    const nowIST = Date.now() + IST_OFFSET_MS;
-    const startOfISTDay = new Date(Math.floor(nowIST / 86400000) * 86400000 - IST_OFFSET_MS);
+    const baseTime = (isAdmin && validatedData.customTimestamp)
+      ? new Date(validatedData.customTimestamp).getTime()
+      : Date.now();
+    const baseIST = baseTime + IST_OFFSET_MS;
+    const startOfISTDay = new Date(Math.floor(baseIST / 86400000) * 86400000 - IST_OFFSET_MS);
     const endOfISTDay = new Date(startOfISTDay.getTime() + 86400000);
 
     const existingRecords = await storage.getAttendanceRecordsByEmployee(employeeId, req.tenantId);
@@ -1744,11 +1748,17 @@ router.post('/api/attendance', isAuthenticated, async (req, res) => {
       }
     }
     
+    // Admin recording on behalf of an employee: always auto-approve
+    if (isAdmin && req.body.employeeId) {
+      approvalStatus = 'approved';
+    }
+
     const record = await storage.createAttendanceRecord({
       ...validatedData,
       tenantId: req.tenantId,
-      dolphinDetected: locationValid, // Reusing this field to indicate location validity
+      dolphinDetected: locationValid,
       approvalStatus,
+      customTimestamp: (isAdmin && validatedData.customTimestamp) ? validatedData.customTimestamp : undefined,
     });
     console.log(`[POST /api/attendance] ✅ Created record: id=${record.id}, employeeId=${record.employeeId}, tenantId=${record.tenantId}`);
     

@@ -468,13 +468,14 @@ export const insertAttendanceRecordSchema = createInsertSchema(attendanceRecords
   id: true,
   tenantId: true, // Will be injected by middleware
   createdAt: true,
-  timestamp: true, // Will be set by server
+  timestamp: true, // Will be set by server (or overridden by admin)
 }).extend({
   clockType: z.enum(["clock_in", "clock_out", "weekly_off"]),
   photoUrl: z.string().optional().default(""), // Optional - GPS-based attendance doesn't require photo
   latitude: z.number().optional(),
   longitude: z.number().optional(),
   notes: z.string().optional(),
+  customTimestamp: z.string().optional(), // Admin-only: ISO timestamp override
 });
 
 export const insertAbsenceRecordSchema = createInsertSchema(absenceRecords).omit({

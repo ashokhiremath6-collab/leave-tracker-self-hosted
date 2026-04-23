@@ -142,6 +142,10 @@ export default function Attendance() {
   const [absenceType, setAbsenceType] = useState<'with_intimation' | 'without_intimation'>('with_intimation');
   const [absenceNotes, setAbsenceNotes] = useState("");
   const [submissionBanner, setSubmissionBanner] = useState<{ type: 'approved' | 'pending'; clockType: string } | null>(null);
+  const [adminTime, setAdminTime] = useState<string>(() => {
+    const now = new Date();
+    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  });
   
   // Fetch location on page load
   const fetchLocation = () => {
@@ -562,14 +566,24 @@ export default function Attendance() {
       return;
     }
     
+    // Build the custom timestamp when admin sets a specific time
+    let customTimestamp: string | undefined;
+    if (isAdmin && selectedEmployeeId !== "all" && adminTime) {
+      const [h, m] = adminTime.split(':').map(Number);
+      const d = new Date();
+      d.setHours(h, m, 0, 0);
+      customTimestamp = d.toISOString();
+    }
+
     createRecordMutation.mutate({
       clockType,
-      photoUrl: "", // No photo required for GPS-based attendance
+      photoUrl: "",
       latitude: latitude || undefined,
       longitude: longitude || undefined,
       notes: notes || undefined,
       employeeId: isAdmin ? selectedEmployeeId : undefined,
-    });
+      customTimestamp,
+    } as any);
   };
 
   const groupRecordsByDate = (records: AttendanceRecord[]) => {
@@ -1331,8 +1345,20 @@ export default function Attendance() {
             </div>
           )}
           {isAdmin && selectedEmployeeId !== "all" && (
-            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm text-blue-800">
-              Recording attendance for: <span className="font-semibold">{employees.find(e => e.id === selectedEmployeeId)?.name}</span>
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 space-y-2">
+              <p className="text-sm text-blue-800">
+                Recording attendance for: <span className="font-semibold">{employees.find(e => e.id === selectedEmployeeId)?.name}</span>
+              </p>
+              <div className="flex items-center gap-2">
+                <label className="text-sm text-blue-800 font-medium whitespace-nowrap">Time:</label>
+                <input
+                  type="time"
+                  value={adminTime}
+                  onChange={e => setAdminTime(e.target.value)}
+                  className="border border-blue-300 rounded-md px-2 py-1 text-sm bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                />
+                <span className="text-xs text-blue-600">Today, {adminTime} IST — will be auto-approved</span>
+              </div>
             </div>
           )}
 

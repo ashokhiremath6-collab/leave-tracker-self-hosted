@@ -1862,7 +1862,7 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(attendanceRecords.timestamp));
   }
 
-  async createAttendanceRecord(record: InsertAttendanceRecord & { tenantId: string; dolphinDetected?: boolean; approvalStatus?: string }): Promise<AttendanceRecord> {
+  async createAttendanceRecord(record: InsertAttendanceRecord & { tenantId: string; dolphinDetected?: boolean; approvalStatus?: string; customTimestamp?: string }): Promise<AttendanceRecord> {
     const [result] = await db.insert(attendanceRecords).values({
       tenantId: record.tenantId,
       employeeId: record.employeeId,
@@ -1873,6 +1873,7 @@ export class DatabaseStorage implements IStorage {
       notes: record.notes || null,
       dolphinDetected: record.dolphinDetected || false,
       approvalStatus: record.approvalStatus || 'pending',
+      ...(record.customTimestamp ? { timestamp: new Date(record.customTimestamp) } : {}),
     }).returning();
     return result;
   }
