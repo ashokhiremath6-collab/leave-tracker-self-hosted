@@ -1238,6 +1238,23 @@ export default function Attendance() {
           <Navigation className="h-5 w-5 text-blue-600" />
           Mark Attendance
         </h2>
+
+        {/* Admin: Employee selector inside the form */}
+        {isAdmin && (
+          <div className="mb-4 space-y-1">
+            <label className="block text-sm font-medium text-gray-700">Record for Employee</label>
+            <select
+              value={selectedEmployeeId}
+              onChange={e => setSelectedEmployeeId(e.target.value)}
+              className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            >
+              <option value="all">— Select an employee —</option>
+              {employees.filter(e => e.active !== false).map(emp => (
+                <option key={emp.id} value={emp.id}>{emp.name}</option>
+              ))}
+            </select>
+          </div>
+        )}
         
         {/* Location Status */}
         <div className={`mb-4 p-4 rounded-lg ${
