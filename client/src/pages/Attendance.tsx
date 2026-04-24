@@ -146,6 +146,10 @@ export default function Attendance() {
     const now = new Date();
     return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   });
+  const [adminDate, setAdminDate] = useState<string>(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  });
   
   // Fetch location on page load
   const fetchLocation = () => {
@@ -566,13 +570,16 @@ export default function Attendance() {
       return;
     }
     
-    // Build the custom timestamp when admin sets a specific time
+    // Build the custom timestamp when admin sets a specific date + time
     let customTimestamp: string | undefined;
-    if (isAdmin && selectedEmployeeId !== "all" && adminTime) {
+    if (isAdmin && selectedEmployeeId !== "all" && adminDate && adminTime) {
+      // Parse as IST (UTC+5:30): build a UTC date from the IST date+time inputs
       const [h, m] = adminTime.split(':').map(Number);
-      const d = new Date();
-      d.setHours(h, m, 0, 0);
-      customTimestamp = d.toISOString();
+      const [year, month, day] = adminDate.split('-').map(Number);
+      // IST offset is 5h 30m = 330 minutes ahead of UTC
+      const istMs = Date.UTC(year, month - 1, day, h, m, 0, 0);
+      const utcMs = istMs - 330 * 60 * 1000;
+      customTimestamp = new Date(utcMs).toISOString();
     }
 
     createRecordMutation.mutate({
@@ -1366,15 +1373,27 @@ export default function Attendance() {
               <p className="text-sm text-blue-800">
                 Recording attendance for: <span className="font-semibold">{employees.find(e => e.id === selectedEmployeeId)?.name}</span>
               </p>
-              <div className="flex items-center gap-2">
-                <label className="text-sm text-blue-800 font-medium whitespace-nowrap">Time:</label>
-                <input
-                  type="time"
-                  value={adminTime}
-                  onChange={e => setAdminTime(e.target.value)}
-                  className="border border-blue-300 rounded-md px-2 py-1 text-sm bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-400"
-                />
-                <span className="text-xs text-blue-600">Today, {adminTime} IST — will be auto-approved</span>
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <label className="text-sm text-blue-800 font-medium whitespace-nowrap">Date:</label>
+                  <input
+                    type="date"
+                    value={adminDate}
+                    max={new Date().toISOString().split('T')[0]}
+                    onChange={e => setAdminDate(e.target.value)}
+                    className="border border-blue-300 rounded-md px-2 py-1 text-sm bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                  />
+                </div>
+                <div className="flex items-center gap-2">
+                  <label className="text-sm text-blue-800 font-medium whitespace-nowrap">Time:</label>
+                  <input
+                    type="time"
+                    value={adminTime}
+                    onChange={e => setAdminTime(e.target.value)}
+                    className="border border-blue-300 rounded-md px-2 py-1 text-sm bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                  />
+                </div>
+                <span className="text-xs text-blue-600 font-medium">Will be auto-approved</span>
               </div>
             </div>
           )}
