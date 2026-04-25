@@ -26,16 +26,16 @@ async function autoCreateOvertimeFromClockOut(record: any, tenantId: string) {
       return;
     }
     
+    // Only create overtime for eligible employees
+    const employee = await storage.getEmployee(record.employeeId, tenantId);
+    if (!employee || !employee.overtimeEligible) {
+      return;
+    }
+
     // Use IST time for overtime calculation (server runs in UTC)
     const ts = new Date(record.timestamp);
     const ist = toIST(ts);
-    const totalMinutes = ist.hours * 60 + ist.minutes;
-    const overtimeThreshold = 18 * 60; // 18:00 IST
-    
-    if (totalMinutes <= overtimeThreshold) {
-      return;
-    }
-    
+
     // For cross-midnight shifts: clock-outs before 6 AM IST belong to the previous day
     let { date, month, year } = ist;
     if (ist.hours < 6) {
@@ -44,25 +44,76 @@ async function autoCreateOvertimeFromClockOut(record: any, tenantId: string) {
       month = prev.getUTCMonth() + 1;
       year = prev.getUTCFullYear();
     }
-    
-    const endTime = `${String(ist.hours).padStart(2, '0')}:${String(ist.minutes).padStart(2, '0')}`;
+
     const dateStr = `${String(date).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
-    
-    // Only create overtime for eligible employees
-    const employee = await storage.getEmployee(record.employeeId, tenantId);
-    if (!employee || !employee.overtimeEligible) {
-      return;
-    }
+    const endTime = `${String(ist.hours).padStart(2, '0')}:${String(ist.minutes).padStart(2, '0')}`;
 
     const existingEntries = await storage.getOvertimeEntries(tenantId, record.employeeId);
-    const alreadyExists = existingEntries.some(e => e.date === dateStr);
-    if (alreadyExists) {
+    if (existingEntries.some(e => e.date === dateStr)) {
       console.log(`[Auto-Overtime] Entry already exists for employee ${record.employeeId} on ${dateStr}, skipping`);
       return;
     }
 
+    // ── MISSED WEEKLY OFF CHECK ──────────────────────────────────────────────
+    // If the employee is weekly-off entitled and this clock-out is on a Sunday
+    // and no weekly_off was recorded for the entire week (Mon–Sun), treat the
+    // full working day as overtime (clock-in → clock-out).
+    if (employee.weeklyOffEntitled) {
+      const clockOutUTC = new Date(Date.UTC(year, month - 1, date));
+      const dayOfWeek = clockOutUTC.getUTCDay(); // 0 = Sunday
+
+      if (dayOfWeek === 0) {
+        // Week runs Mon–Sun: Sunday is 6 days after the Monday
+        const weekStartUTC = new Date(clockOutUTC.getTime() - 6 * 86400000); // Monday
+        const weekEndUTC   = new Date(clockOutUTC.getTime() + 86400000);     // end of Sunday
+
+        const allRecords = await storage.getAttendanceRecordsByEmployee(record.employeeId, tenantId);
+        const weekRecords = allRecords.filter(r => {
+          const d = new Date(r.timestamp);
+          return d >= weekStartUTC && d < weekEndUTC && r.approvalStatus === 'approved';
+        });
+
+        const hasWeeklyOff = weekRecords.some(r => r.clockType === 'weekly_off');
+
+        if (!hasWeeklyOff) {
+          // Find today's clock-in to use as the OT start time
+          const todayStartUTC = clockOutUTC;
+          const todayEndUTC   = weekEndUTC;
+          const todayRecords  = weekRecords.filter(r => {
+            const d = new Date(r.timestamp);
+            return d >= todayStartUTC && d < todayEndUTC;
+          });
+          const clockInRecord = todayRecords.find(r => r.clockType === 'clock_in');
+
+          let startTime = '10:00'; // default if clock-in not found
+          if (clockInRecord) {
+            const ciIST = toIST(new Date(clockInRecord.timestamp));
+            startTime = `${String(ciIST.hours).padStart(2, '0')}:${String(ciIST.minutes).padStart(2, '0')}`;
+          }
+
+          const entry = await storage.createOvertimeEntry({
+            employeeId: record.employeeId,
+            tenantId,
+            date: dateStr,
+            startTime,
+            endTime,
+          });
+          console.log(`[Auto-Overtime] Missed weekly off OT for ${record.employeeId}: ${dateStr} ${startTime}–${endTime}, amount=₹${entry.amount}`);
+          return; // Full day counted as OT — skip regular late-OT logic
+        }
+      }
+    }
+    // ── END MISSED WEEKLY OFF CHECK ──────────────────────────────────────────
+
+    // Regular overtime: only if clock-out is after 18:00 IST
+    const totalMinutes = ist.hours * 60 + ist.minutes;
+    const overtimeThreshold = 18 * 60;
+    if (totalMinutes <= overtimeThreshold) {
+      return;
+    }
+
     // Deduct half of late minutes from overtime if employee was late that day
-    let effectiveEndMinutes = ist.hours * 60 + ist.minutes;
+    let effectiveEndMinutes = totalMinutes;
     const lateRecords = await storage.getLateAttendanceRecords(tenantId, record.employeeId);
     const lateRecord = lateRecords.find(r => r.date === dateStr);
     if (lateRecord && lateRecord.lateMinutes > 0) {
@@ -71,7 +122,7 @@ async function autoCreateOvertimeFromClockOut(record: any, tenantId: string) {
       console.log(`[Auto-Overtime] Late deduction for ${record.employeeId} on ${dateStr}: ${lateRecord.lateMinutes} late mins → -${deduction} OT mins`);
     }
 
-    if (effectiveEndMinutes <= 18 * 60) {
+    if (effectiveEndMinutes <= overtimeThreshold) {
       console.log(`[Auto-Overtime] OT zeroed out after late deduction for ${record.employeeId} on ${dateStr}, skipping`);
       return;
     }
@@ -85,7 +136,7 @@ async function autoCreateOvertimeFromClockOut(record: any, tenantId: string) {
       startTime: '18:00',
       endTime: adjustedEndTime,
     });
-    console.log(`[Auto-Overtime] Created overtime entry for employee ${record.employeeId}: ${dateStr} 18:00-${adjustedEndTime}, amount=₹${entry.amount}`);
+    console.log(`[Auto-Overtime] Created overtime entry for employee ${record.employeeId}: ${dateStr} 18:00–${adjustedEndTime}, amount=₹${entry.amount}`);
   } catch (error) {
     console.error('[Auto-Overtime] Failed to auto-create overtime entry:', error);
   }
