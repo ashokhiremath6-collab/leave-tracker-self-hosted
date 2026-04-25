@@ -142,6 +142,39 @@ async function autoCreateOvertimeFromClockOut(record: any, tenantId: string) {
   }
 }
 
+// Compensatory off adjustment: when a weekly_off is recorded (or approved) for a week,
+// cancel any "missed weekly off" overtime that was auto-created for that week's Sunday.
+// "Missed weekly off" OT entries always have a startTime before 18:00 (full-day OT),
+// unlike regular late-overtime which always starts at 18:00.
+async function autoAdjustCompensatoryOff(weeklyOffRecord: any, tenantId: string) {
+  try {
+    if (weeklyOffRecord.clockType !== 'weekly_off' || weeklyOffRecord.approvalStatus !== 'approved') return;
+
+    const employee = await storage.getEmployee(weeklyOffRecord.employeeId, tenantId);
+    if (!employee?.weeklyOffEntitled) return;
+
+    // Determine the Sunday of the week this weekly_off belongs to
+    const ist = toIST(new Date(weeklyOffRecord.timestamp));
+    const recordDateUTC = new Date(Date.UTC(ist.year, ist.month - 1, ist.date));
+    const dayOfWeek = recordDateUTC.getUTCDay(); // 0 = Sunday
+    const daysToSunday = dayOfWeek === 0 ? 0 : 7 - dayOfWeek;
+    const sundayUTC = new Date(recordDateUTC.getTime() + daysToSunday * 86400000);
+    const sunIST = toIST(sundayUTC);
+    const sundayDateStr = `${String(sunIST.date).padStart(2, '0')}/${String(sunIST.month).padStart(2, '0')}/${sunIST.year}`;
+
+    // Find a "missed weekly off" OT entry on that Sunday — these always start before 18:00
+    const existingEntries = await storage.getOvertimeEntries(tenantId, weeklyOffRecord.employeeId);
+    const missedWeeklyOffOT = existingEntries.find(e => e.date === sundayDateStr && e.startTime < '18:00');
+
+    if (missedWeeklyOffOT) {
+      await storage.deleteOvertimeEntry(missedWeeklyOffOT.id, tenantId);
+      console.log(`[Compensatory Off] Removed Sunday OT for ${weeklyOffRecord.employeeId} on ${sundayDateStr} — weekly off taken on another day`);
+    }
+  } catch (error) {
+    console.error('[Compensatory Off] Failed to adjust OT:', error);
+  }
+}
+
 // Helper function to create audit log entries
 async function logAction(
   req: any,
@@ -1814,6 +1847,7 @@ router.post('/api/attendance', isAuthenticated, async (req, res) => {
     console.log(`[POST /api/attendance] ✅ Created record: id=${record.id}, employeeId=${record.employeeId}, tenantId=${record.tenantId}`);
     
     await autoCreateOvertimeFromClockOut(record, req.tenantId);
+    await autoAdjustCompensatoryOff(record, req.tenantId);
     
     res.status(201).json(record);
   } catch (error) {
@@ -1873,6 +1907,7 @@ router.post('/api/attendance/:id/approve', isAdmin, async (req, res) => {
     await logAction(req, 'approve', 'attendance', record.id, employee?.name || 'Unknown', 'Attendance record approved');
     
     await autoCreateOvertimeFromClockOut(record, req.tenantId);
+    await autoAdjustCompensatoryOff(record, req.tenantId);
     
     res.json(record);
   } catch (error) {
