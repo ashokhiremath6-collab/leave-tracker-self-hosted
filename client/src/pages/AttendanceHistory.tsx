@@ -85,6 +85,7 @@ export default function AttendanceHistory() {
   const [editTime, setEditTime] = useState("");
 
   const [addingRecord, setAddingRecord] = useState<{ employeeId: string; clockType: 'clock_in' | 'clock_out'; baseTimestamp: string } | null>(null);
+  const [addDate, setAddDate] = useState("");
   const [addTime, setAddTime] = useState("");
 
   const createRecordMutation = useMutation({
@@ -95,6 +96,7 @@ export default function AttendanceHistory() {
       queryClient.invalidateQueries({ queryKey: ['/api/attendance'] });
       queryClient.invalidateQueries({ queryKey: ['/api/attendance/my'] });
       setAddingRecord(null);
+      setAddDate("");
       setAddTime("");
     },
   });
@@ -550,8 +552,10 @@ export default function AttendanceHistory() {
                         <button
                           onClick={() => {
                             const IST = new Date(new Date(baseTs).getTime() + 5.5 * 60 * 60 * 1000);
+                            const computedDate = IST.toISOString().split('T')[0];
                             setAddingRecord({ employeeId: employeeIdForDate, clockType: showAddOut ? 'clock_out' : 'clock_in', baseTimestamp: baseTs });
-                            setAddTime(`${String(IST.getUTCHours()).padStart(2,'0')}:${String(IST.getUTCMinutes()).padStart(2,'0')}`);
+                            setAddDate(computedDate);
+                            setAddTime("");
                           }}
                           className="flex items-center gap-1 text-xs px-2 py-1 bg-blue-50 text-blue-700 border border-blue-200 rounded hover:bg-blue-100"
                         >
@@ -639,8 +643,8 @@ export default function AttendanceHistory() {
               <label className="block text-xs font-medium text-gray-600 mb-1">Date (IST)</label>
               <input
                 type="date"
-                value={editDate || new Date(new Date(addingRecord.baseTimestamp).getTime() + 5.5 * 60 * 60 * 1000).toISOString().split('T')[0]}
-                onChange={e => setEditDate(e.target.value)}
+                value={addDate}
+                onChange={e => setAddDate(e.target.value)}
                 className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500"
               />
             </div>
@@ -651,21 +655,22 @@ export default function AttendanceHistory() {
                 value={addTime}
                 onChange={e => setAddTime(e.target.value)}
                 className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500"
+                placeholder="Enter clock out time"
               />
             </div>
 
             <div className="flex justify-end gap-2">
-              <button onClick={() => { setAddingRecord(null); setEditDate(""); setAddTime(""); }} className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg">Cancel</button>
+              <button onClick={() => { setAddingRecord(null); setAddDate(""); setAddTime(""); }} className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg">Cancel</button>
               <button
                 onClick={() => {
-                  if (!addTime) return;
-                  const dateStr = editDate || new Date(new Date(addingRecord.baseTimestamp).getTime() + 5.5 * 60 * 60 * 1000).toISOString().split('T')[0];
+                  if (!addTime || !addDate) return;
+                  const dateStr = addDate;
                   const [yr, mo, dy] = dateStr.split('-').map(Number);
                   const [h, m] = addTime.split(':').map(Number);
                   const timestamp = new Date(Date.UTC(yr, mo - 1, dy, h, m, 0, 0) - 330 * 60 * 1000).toISOString();
                   createRecordMutation.mutate({ employeeId: addingRecord.employeeId, clockType: addingRecord.clockType, timestamp });
                 }}
-                disabled={!addTime || createRecordMutation.isPending}
+                disabled={!addTime || !addDate || createRecordMutation.isPending}
                 className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-blue-300"
               >
                 {createRecordMutation.isPending ? 'Saving...' : 'Add Record'}
