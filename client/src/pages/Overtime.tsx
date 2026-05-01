@@ -130,6 +130,25 @@ export default function Overtime() {
     },
   });
 
+  const recalculateMutation = useMutation({
+    mutationFn: (empId: string) => apiRequest("/api/overtime/recalculate", {
+      method: "POST",
+      body: JSON.stringify({ employeeId: empId }),
+    }),
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({
+        predicate: (query) => {
+          const queryKey = query.queryKey[0];
+          return typeof queryKey === 'string' && queryKey.startsWith('/api/overtime');
+        }
+      });
+      toast({ title: "OT Recalculated", description: `Processed ${data.processed} clock-outs. OT entries have been recalculated.` });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to recalculate overtime.", variant: "destructive" });
+    },
+  });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeEmployeeId) return;
@@ -258,6 +277,26 @@ export default function Overtime() {
               {backfillMutation.isPending ? "Importing..." : "Import from Attendance"}
             </button>
           </div>
+          {selectedEmployeeId && (
+            <div className="flex items-center justify-between border-t pt-4">
+              <div>
+                <p className="text-sm font-medium text-gray-700">Recalculate OT for Selected Employee</p>
+                <p className="text-xs text-gray-500 mt-0.5">Deletes and re-creates all OT entries for this employee based on their attendance records (fixes Sundays, date changes, etc.).</p>
+              </div>
+              <button
+                onClick={() => {
+                  if (confirm(`This will delete and fully recalculate all overtime entries for ${activeEmployee?.name}. Continue?`)) {
+                    recalculateMutation.mutate(selectedEmployeeId);
+                  }
+                }}
+                disabled={recalculateMutation.isPending}
+                className="flex items-center gap-2 px-4 py-2 bg-orange-600 hover:bg-orange-700 disabled:bg-orange-400 text-white rounded-lg text-sm font-medium transition-colors whitespace-nowrap"
+              >
+                <RefreshCw className={`h-4 w-4 ${recalculateMutation.isPending ? 'animate-spin' : ''}`} />
+                {recalculateMutation.isPending ? "Recalculating..." : "Recalculate OT"}
+              </button>
+            </div>
+          )}
         </div>
       )}
 

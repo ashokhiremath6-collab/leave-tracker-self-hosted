@@ -177,6 +177,7 @@ export interface IStorage {
   
   // Attendance record methods (tenant-scoped)
   getAttendanceRecords(tenantId: string): Promise<AttendanceRecord[]>;
+  getAttendanceRecord(id: string, tenantId: string): Promise<AttendanceRecord | undefined>;
   getAttendanceRecordsByEmployee(employeeId: string, tenantId: string): Promise<AttendanceRecord[]>;
   createAttendanceRecord(record: InsertAttendanceRecord & { tenantId: string }): Promise<AttendanceRecord>;
   updateAttendanceRecord(id: string, tenantId: string, updates: Partial<AttendanceRecord>): Promise<AttendanceRecord | undefined>;
@@ -1853,6 +1854,13 @@ export class DatabaseStorage implements IStorage {
       .from(attendanceRecords)
       .where(eq(attendanceRecords.tenantId, tenantId))
       .orderBy(desc(attendanceRecords.timestamp));
+  }
+
+  async getAttendanceRecord(id: string, tenantId: string): Promise<AttendanceRecord | undefined> {
+    const [record] = await db.select()
+      .from(attendanceRecords)
+      .where(and(eq(attendanceRecords.id, id), eq(attendanceRecords.tenantId, tenantId)));
+    return record;
   }
 
   async getAttendanceRecordsByEmployee(employeeId: string, tenantId: string): Promise<AttendanceRecord[]> {

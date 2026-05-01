@@ -1078,6 +1078,29 @@ router.post('/api/overtime/backfill', isAdmin, async (req, res) => {
   }
 });
 
+// Recalculate overtime for a specific employee — processes ALL their approved clock-outs,
+// deleting and re-creating OT entries so Sunday/missed-weekly-off logic catches up.
+router.post('/api/overtime/recalculate', isAdmin, async (req, res) => {
+  try {
+    const { employeeId } = req.body;
+    if (!employeeId) return res.status(400).json({ error: 'employeeId required' });
+    const allRecords = await storage.getAttendanceRecordsByEmployee(employeeId, req.tenantId);
+    const clockOuts = allRecords.filter(r => r.clockType === 'clock_out' && r.approvalStatus === 'approved');
+    let created = 0;
+    for (const record of clockOuts) {
+      const dateStr = getOTDateStr(new Date(record.timestamp));
+      await deleteOTForDate(employeeId, req.tenantId, dateStr);
+      await autoCreateOvertimeFromClockOut(record, req.tenantId);
+      created++;
+    }
+    console.log(`[OT Recalculate] Processed ${created} clock-outs for employee ${employeeId}`);
+    res.json({ processed: created });
+  } catch (error) {
+    console.error('[OT Recalculate] Error:', error);
+    res.status(500).json({ error: 'Failed to recalculate overtime' });
+  }
+});
+
 // Late attendance routes
 router.get('/api/late-attendance', authMiddleware, async (req: any, res) => {
   try {
@@ -1882,8 +1905,30 @@ router.post('/api/attendance', isAuthenticated, async (req, res) => {
   }
 });
 
+// Helper: get the OT work-day date string (DD/MM/YYYY) for any attendance record timestamp
+function getOTDateStr(timestamp: Date): string {
+  const ist = toIST(timestamp);
+  let { date, month, year } = ist;
+  if (ist.hours < 6) {
+    const prev = new Date(Date.UTC(year, month - 1, date) - 86400000);
+    date = prev.getUTCDate(); month = prev.getUTCMonth() + 1; year = prev.getUTCFullYear();
+  }
+  return `${String(date).padStart(2,'0')}/${String(month).padStart(2,'0')}/${year}`;
+}
+
+// Helper: delete all OT entries for an employee on a given dateStr
+async function deleteOTForDate(employeeId: string, tenantId: string, dateStr: string) {
+  const existing = await storage.getOvertimeEntries(tenantId, employeeId);
+  for (const e of existing.filter(e => e.date === dateStr)) {
+    await storage.deleteOvertimeEntry(e.id, tenantId);
+  }
+}
+
 router.put('/api/attendance/:id', isAdmin, async (req, res) => {
   try {
+    // Fetch the ORIGINAL record before updating so we can clean up old OT dates
+    const originalRecord = await storage.getAttendanceRecord(req.params.id, req.tenantId);
+
     const updates: Record<string, any> = {};
     if (req.body.notes !== undefined) updates.notes = req.body.notes;
     if (req.body.timestamp) {
@@ -1895,20 +1940,32 @@ router.put('/api/attendance/:id', isAdmin, async (req, res) => {
     if (!record) {
       return res.status(404).json({ error: 'Attendance record not found' });
     }
-    // Re-run overtime logic if this was a clock-out being edited
-    if (record.clockType === 'clock_out' && record.approvalStatus === 'approved') {
-      // Delete any existing OT for the new date so it can be re-calculated
-      const ist = toIST(new Date(record.timestamp));
-      let { date, month, year } = ist;
-      if (ist.hours < 6) {
-        const prev = new Date(Date.UTC(year, month - 1, date) - 86400000);
-        date = prev.getUTCDate(); month = prev.getUTCMonth() + 1; year = prev.getUTCFullYear();
+
+    if (record.approvalStatus === 'approved') {
+      if (record.clockType === 'clock_out') {
+        // Delete OT on original date (if date changed) and on new date, then re-run
+        if (originalRecord) {
+          const oldDateStr = getOTDateStr(new Date(originalRecord.timestamp));
+          await deleteOTForDate(record.employeeId, req.tenantId, oldDateStr);
+        }
+        const newDateStr = getOTDateStr(new Date(record.timestamp));
+        await deleteOTForDate(record.employeeId, req.tenantId, newDateStr);
+        await autoCreateOvertimeFromClockOut(record, req.tenantId);
+      } else if (record.clockType === 'clock_in') {
+        // If a clock-in was edited (e.g. start time on a Sunday), find the paired clock-out
+        // and re-run OT so the Sunday OT start time updates
+        const allRecords = await storage.getAttendanceRecordsByEmployee(record.employeeId, req.tenantId);
+        const newDateStr = getOTDateStr(new Date(record.timestamp));
+        const pairedClockOut = allRecords.find(r =>
+          r.clockType === 'clock_out' &&
+          r.approvalStatus === 'approved' &&
+          getOTDateStr(new Date(r.timestamp)) === newDateStr
+        );
+        if (pairedClockOut) {
+          await deleteOTForDate(record.employeeId, req.tenantId, newDateStr);
+          await autoCreateOvertimeFromClockOut(pairedClockOut, req.tenantId);
+        }
       }
-      const dateStr = `${String(date).padStart(2,'0')}/${String(month).padStart(2,'0')}/${year}`;
-      const existing = await storage.getOvertimeEntries(req.tenantId, record.employeeId);
-      const oldOT = existing.find(e => e.date === dateStr);
-      if (oldOT) await storage.deleteOvertimeEntry(oldOT.id, req.tenantId);
-      await autoCreateOvertimeFromClockOut(record, req.tenantId);
     }
     res.json(record);
   } catch (error) {
