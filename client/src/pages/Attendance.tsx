@@ -138,6 +138,8 @@ export default function Attendance() {
   const [editNotes, setEditNotes] = useState("");
   const [editDate, setEditDate] = useState("");
   const [editTime, setEditTime] = useState("");
+  const [viewMonth, setViewMonth] = useState(new Date().getMonth());
+  const [viewYear, setViewYear] = useState(new Date().getFullYear());
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>("all");
   const [recordForEmployeeId, setRecordForEmployeeId] = useState<string>("");
   const [absenceModal, setAbsenceModal] = useState<{ employeeId: string; date: string; day: number } | null>(null);
@@ -273,17 +275,15 @@ export default function Attendance() {
     return records.filter(record => record.employeeId === selectedEmployeeId);
   }, [records, isAdmin, selectedEmployeeId]);
 
-  // Filter to current month only and show only approved records in the grid
+  // Filter to viewed month only and show only approved records in the grid
   const currentMonthRecords = useMemo(() => {
-    return employeeFilteredRecords.filter(record => 
-      isCurrentMonth(record.timestamp) && record.approvalStatus === 'approved'
-    );
-  }, [employeeFilteredRecords]);
+    return employeeFilteredRecords.filter(record => {
+      const date = new Date(record.timestamp);
+      return date.getMonth() === viewMonth && date.getFullYear() === viewYear && record.approvalStatus === 'approved';
+    });
+  }, [employeeFilteredRecords, viewMonth, viewYear]);
 
   const allLeaveDatesMap = useMemo(() => {
-    const now = new Date();
-    const currentMonth = now.getMonth();
-    const currentYear = now.getFullYear();
     const map = new Map<string, Set<number>>();
     
     for (const lr of allLeaveRecords) {
@@ -294,7 +294,7 @@ export default function Attendance() {
       const end = new Date(ey, em - 1, ed);
       
       for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-        if (d.getMonth() === currentMonth && d.getFullYear() === currentYear) {
+        if (d.getMonth() === viewMonth && d.getFullYear() === viewYear) {
           if (!map.has(lr.employeeId)) {
             map.set(lr.employeeId, new Set());
           }
@@ -303,12 +303,9 @@ export default function Attendance() {
       }
     }
     return map;
-  }, [allLeaveRecords]);
+  }, [allLeaveRecords, viewMonth, viewYear]);
 
   const leaveDatesSet = useMemo(() => {
-    const now = new Date();
-    const currentMonth = now.getMonth();
-    const currentYear = now.getFullYear();
     const set = new Set<number>();
     
     for (const lr of leaveRecords) {
@@ -319,20 +316,17 @@ export default function Attendance() {
       const end = new Date(ey, em - 1, ed);
       
       for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-        if (d.getMonth() === currentMonth && d.getFullYear() === currentYear) {
+        if (d.getMonth() === viewMonth && d.getFullYear() === viewYear) {
           set.add(d.getDate());
         }
       }
     }
     return set;
-  }, [leaveRecords]);
+  }, [leaveRecords, viewMonth, viewYear]);
 
-  // Generate monthly calendar for current month
+  // Generate monthly calendar for viewed month
   const monthlyCalendar = useMemo(() => {
-    const now = new Date();
-    const currentMonth = now.getMonth();
-    const currentYear = now.getFullYear();
-    const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
     
     // Track days with clock_in/clock_out (actual attendance)
     const presentDatesSet = new Set(currentMonthRecords
@@ -353,7 +347,7 @@ export default function Attendance() {
     today.setHours(0, 0, 0, 0);
     
     for (let day = 1; day <= daysInMonth; day++) {
-      const date = new Date(currentYear, currentMonth, day);
+      const date = new Date(viewYear, viewMonth, day);
       date.setHours(0, 0, 0, 0);
       const dayOfWeek = date.getDay();
       const isSunday = dayOfWeek === 0;
@@ -378,14 +372,14 @@ export default function Attendance() {
       days.push({
         date: day,
         dayName: dayNames[dayOfWeek],
-        fullDate: `${String(day).padStart(2, '0')}-${months[currentMonth]}-${currentYear}`,
+        fullDate: `${String(day).padStart(2, '0')}-${months[viewMonth]}-${viewYear}`,
         status,
         isSunday,
       });
     }
     
     return days;
-  }, [currentMonthRecords, leaveDatesSet]);
+  }, [currentMonthRecords, leaveDatesSet, viewMonth, viewYear]);
 
   // Calculate monthly summary
   const monthlySummary = useMemo(() => {
@@ -617,6 +611,21 @@ export default function Attendance() {
 
   const groupedRecords = groupRecordsByDate(currentMonthRecords);
 
+  const ALL_MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const viewMonthName = ALL_MONTH_NAMES[viewMonth];
+  const isViewingCurrentMonth = viewMonth === new Date().getMonth() && viewYear === new Date().getFullYear();
+
+  const navigateMonth = (dir: 'prev' | 'next') => {
+    if (dir === 'next' && isViewingCurrentMonth) return;
+    if (dir === 'prev') {
+      if (viewMonth === 0) { setViewMonth(11); setViewYear(viewYear - 1); }
+      else setViewMonth(viewMonth - 1);
+    } else {
+      if (viewMonth === 11) { setViewMonth(0); setViewYear(viewYear + 1); }
+      else setViewMonth(viewMonth + 1);
+    }
+  };
+
   // Pending records for current employee (non-admin) — used to show approval-pending notice
   const myPendingRecords = !isAdmin ? myRecords.filter(r => r.approvalStatus === 'pending') : [];
 
@@ -691,7 +700,7 @@ export default function Attendance() {
           {/* Employee Summary Cards */}
           <div className="bg-gray-100 rounded-lg p-6">
             <h3 className="text-sm font-medium text-gray-600 mb-3">
-              {getCurrentMonthName()} {getCurrentYear()} Summary {isAdmin && selectedEmployeeId !== "all" ? `- ${employees.find(e => e.id === selectedEmployeeId)?.name}` : ''}
+              {viewMonthName} {viewYear} Summary {isAdmin && selectedEmployeeId !== "all" ? `- ${employees.find(e => e.id === selectedEmployeeId)?.name}` : ''}
             </h3>
             <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
               <div className="bg-white rounded-lg p-4 text-center shadow-sm">
@@ -719,10 +728,15 @@ export default function Attendance() {
 
           {/* Monthly Calendar Table */}
           <div className="bg-white rounded-lg shadow overflow-hidden">
-            <div className="px-6 py-4 border-b">
+            <div className="px-6 py-4 border-b flex items-center justify-between">
               <h3 className="text-lg font-semibold text-gray-900">
-                {getCurrentMonthName()} {getCurrentYear()} - Daily Breakdown
+                {viewMonthName} {viewYear} - Daily Breakdown
               </h3>
+              <div className="flex items-center gap-2">
+                <button onClick={() => navigateMonth('prev')} className="p-1.5 rounded hover:bg-gray-100 text-gray-600">&#8249;</button>
+                <span className="text-sm font-medium text-gray-700 min-w-[100px] text-center">{viewMonthName} {viewYear}</span>
+                <button onClick={() => navigateMonth('next')} disabled={isViewingCurrentMonth} className="p-1.5 rounded hover:bg-gray-100 text-gray-600 disabled:opacity-30 disabled:cursor-not-allowed">&#8250;</button>
+              </div>
             </div>
             <div className="overflow-x-auto max-h-96">
               <table className="min-w-full divide-y divide-gray-200">
@@ -820,7 +834,7 @@ export default function Attendance() {
           <div className="flex items-center gap-2 mb-2">
             <Calendar className="h-4 w-4" />
             <h2 className="text-base font-semibold">
-              {getCurrentMonthName()} {getCurrentYear()} Summary
+              {viewMonthName} {viewYear} Summary
             </h2>
           </div>
           <div className="grid grid-cols-4 gap-2">
@@ -950,13 +964,20 @@ export default function Attendance() {
 
       {/* Current Month Attendance Records */}
       <div className="bg-white rounded-lg shadow p-6">
-        <h2 className="text-lg font-semibold mb-4">
-          {isAdmin 
-            ? selectedEmployeeId === "all" 
-              ? `All Attendance - ${getCurrentMonthName()}` 
-              : `${employees.find(e => e.id === selectedEmployeeId)?.name || 'Employee'} - ${getCurrentMonthName()}`
-            : `My Attendance - ${getCurrentMonthName()}`}
-        </h2>
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-lg font-semibold">
+            {isAdmin 
+              ? selectedEmployeeId === "all" 
+                ? `All Attendance - ${viewMonthName} ${viewYear}` 
+                : `${employees.find(e => e.id === selectedEmployeeId)?.name || 'Employee'} - ${viewMonthName} ${viewYear}`
+              : `My Attendance - ${viewMonthName} ${viewYear}`}
+          </h2>
+          <div className="flex items-center gap-2">
+            <button onClick={() => navigateMonth('prev')} className="p-1.5 rounded hover:bg-gray-100 text-gray-600 border border-gray-200">&#8249;</button>
+            <span className="text-sm font-medium text-gray-700 min-w-[100px] text-center">{viewMonthName} {viewYear}</span>
+            <button onClick={() => navigateMonth('next')} disabled={isViewingCurrentMonth} className="p-1.5 rounded hover:bg-gray-100 text-gray-600 border border-gray-200 disabled:opacity-30 disabled:cursor-not-allowed">&#8250;</button>
+          </div>
+        </div>
         
         {/* Spreadsheet-style table for All Employees view */}
         {isAdmin && selectedEmployeeId === "all" ? (
@@ -981,14 +1002,14 @@ export default function Attendance() {
               </thead>
               <tbody>
                 {(() => {
-                  const now = new Date();
-                  const year = now.getFullYear();
-                  const month = now.getMonth();
+                  const year = viewYear;
+                  const month = viewMonth;
                   const daysInMonth = new Date(year, month + 1, 0).getDate();
                   const attendanceEmployees = employees.filter(e => e.attendanceRequired && e.active !== false);
+                  const monthNames3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
                   
                   return Array.from({ length: daysInMonth }, (_, i) => i + 1).map((day) => {
-                    const dateStr = `${String(day).padStart(2, '0')}-${getCurrentMonthName().slice(0, 3)}-${year}`;
+                    const dateStr = `${String(day).padStart(2, '0')}-${monthNames3[month]}-${year}`;
                     
                     return (
                       <tr key={day} className={day % 2 === 0 ? 'bg-gray-50' : 'bg-white'}>
