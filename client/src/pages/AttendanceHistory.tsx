@@ -145,7 +145,14 @@ export default function AttendanceHistory() {
 
   const filteredRecords = useMemo(() => {
     return employeeFilteredRecords.filter(record => {
-      const { month, year } = getMonthYear(record.timestamp);
+      const date = new Date(record.timestamp);
+      let { month, year } = getMonthYear(record.timestamp);
+      // Cross-midnight: clock-outs before 6 AM belong to the previous work day
+      if (record.clockType === 'clock_out' && date.getHours() < 6) {
+        const prevDay = new Date(date.getTime() - 24 * 60 * 60 * 1000);
+        month = prevDay.getMonth();
+        year = prevDay.getFullYear();
+      }
       return month === selectedMonth && year === selectedYear;
     });
   }, [employeeFilteredRecords, selectedMonth, selectedYear]);
@@ -358,8 +365,14 @@ export default function AttendanceHistory() {
 
   const groupRecordsByDate = (records: AttendanceRecord[]) => {
     const groups: { [key: string]: AttendanceRecord[] } = {};
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     records.forEach(record => {
-      const dateKey = formatDate(record.timestamp);
+      let date = new Date(record.timestamp);
+      // Cross-midnight: clock-outs before 6 AM IST belong to the previous work day
+      if (record.clockType === 'clock_out' && date.getHours() < 6) {
+        date = new Date(date.getTime() - 24 * 60 * 60 * 1000);
+      }
+      const dateKey = `${String(date.getDate()).padStart(2, '0')}-${months[date.getMonth()]}-${date.getFullYear()}`;
       if (!groups[dateKey]) {
         groups[dateKey] = [];
       }
