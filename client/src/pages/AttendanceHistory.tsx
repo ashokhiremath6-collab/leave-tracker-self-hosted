@@ -84,6 +84,21 @@ export default function AttendanceHistory() {
   const [editDate, setEditDate] = useState("");
   const [editTime, setEditTime] = useState("");
 
+  const [addingRecord, setAddingRecord] = useState<{ employeeId: string; clockType: 'clock_in' | 'clock_out'; baseTimestamp: string } | null>(null);
+  const [addTime, setAddTime] = useState("");
+
+  const createRecordMutation = useMutation({
+    mutationFn: async ({ employeeId, clockType, timestamp }: { employeeId: string; clockType: string; timestamp: string }) => {
+      return apiRequest('/api/attendance', { method: 'POST', body: JSON.stringify({ employeeId, clockType, customTimestamp: timestamp }) });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/attendance'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/attendance/my'] });
+      setAddingRecord(null);
+      setAddTime("");
+    },
+  });
+
   const updateRecordMutation = useMutation({
     mutationFn: async ({ id, notes, timestamp }: { id: string; notes: string; timestamp?: string }) => {
       const body: Record<string, string> = { notes };
@@ -518,10 +533,32 @@ export default function AttendanceHistory() {
               <p className="text-gray-500 text-center py-8">No attendance records for this month</p>
             ) : (
               <div className="space-y-6">
-                {Object.entries(groupedRecords).map(([date, dateRecords]) => (
+                {Object.entries(groupedRecords).map(([date, dateRecords]) => {
+                  const clockInRec = dateRecords.find(r => r.clockType === 'clock_in');
+                  const clockOutRec = dateRecords.find(r => r.clockType === 'clock_out');
+                  const hasClockIn = !!clockInRec;
+                  const hasClockOut = !!clockOutRec;
+                  const employeeIdForDate = (clockInRec || clockOutRec)?.employeeId || "";
+                  const baseTs = (clockInRec || clockOutRec)?.timestamp || "";
+                  const showAddOut = isAdmin && hasClockIn && !hasClockOut;
+                  const showAddIn = isAdmin && hasClockOut && !hasClockIn;
+                  return (
                   <div key={date} className="border rounded-lg overflow-hidden">
-                    <div className="bg-gray-50 px-4 py-2 font-medium text-gray-700">
-                      {date}
+                    <div className="bg-gray-50 px-4 py-2 flex items-center justify-between">
+                      <span className="font-medium text-gray-700">{date}</span>
+                      {(showAddOut || showAddIn) && (
+                        <button
+                          onClick={() => {
+                            const IST = new Date(new Date(baseTs).getTime() + 5.5 * 60 * 60 * 1000);
+                            setAddingRecord({ employeeId: employeeIdForDate, clockType: showAddOut ? 'clock_out' : 'clock_in', baseTimestamp: baseTs });
+                            setAddTime(`${String(IST.getUTCHours()).padStart(2,'0')}:${String(IST.getUTCMinutes()).padStart(2,'0')}`);
+                          }}
+                          className="flex items-center gap-1 text-xs px-2 py-1 bg-blue-50 text-blue-700 border border-blue-200 rounded hover:bg-blue-100"
+                        >
+                          <LogOut className="h-3 w-3" />
+                          Add {showAddOut ? 'Clock Out' : 'Clock In'}
+                        </button>
+                      )}
                     </div>
                     <div className="divide-y">
                       {dateRecords.map((record) => (
@@ -581,11 +618,61 @@ export default function AttendanceHistory() {
                       ))}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
         </>
+      )}
+
+      {/* Add Clock In/Out Modal (admin only) */}
+      {addingRecord && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setAddingRecord(null)}>
+          <div className="bg-white rounded-lg p-6 max-w-sm w-full" onClick={e => e.stopPropagation()}>
+            <h3 className="text-lg font-semibold mb-1">
+              Add {addingRecord.clockType === 'clock_out' ? 'Clock Out' : 'Clock In'}
+            </h3>
+            <p className="text-sm text-gray-500 mb-4">{getEmployeeName(addingRecord.employeeId)}</p>
+
+            <div className="mb-2">
+              <label className="block text-xs font-medium text-gray-600 mb-1">Date (IST)</label>
+              <input
+                type="date"
+                value={editDate || new Date(new Date(addingRecord.baseTimestamp).getTime() + 5.5 * 60 * 60 * 1000).toISOString().split('T')[0]}
+                onChange={e => setEditDate(e.target.value)}
+                className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+            <div className="mb-5">
+              <label className="block text-xs font-medium text-gray-600 mb-1">Time (IST)</label>
+              <input
+                type="time"
+                value={addTime}
+                onChange={e => setAddTime(e.target.value)}
+                className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button onClick={() => { setAddingRecord(null); setEditDate(""); setAddTime(""); }} className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg">Cancel</button>
+              <button
+                onClick={() => {
+                  if (!addTime) return;
+                  const dateStr = editDate || new Date(new Date(addingRecord.baseTimestamp).getTime() + 5.5 * 60 * 60 * 1000).toISOString().split('T')[0];
+                  const [yr, mo, dy] = dateStr.split('-').map(Number);
+                  const [h, m] = addTime.split(':').map(Number);
+                  const timestamp = new Date(Date.UTC(yr, mo - 1, dy, h, m, 0, 0) - 330 * 60 * 1000).toISOString();
+                  createRecordMutation.mutate({ employeeId: addingRecord.employeeId, clockType: addingRecord.clockType, timestamp });
+                }}
+                disabled={!addTime || createRecordMutation.isPending}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-blue-300"
+              >
+                {createRecordMutation.isPending ? 'Saving...' : 'Add Record'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Edit Record Modal (admin only) */}
