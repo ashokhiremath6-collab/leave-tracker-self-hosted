@@ -1,10 +1,11 @@
 import { useState, useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "../hooks/useAuth";
-import { Clock, MapPin, Camera, Loader2, LogIn, LogOut, X, ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
+import { Clock, MapPin, Camera, Loader2, LogIn, LogOut, X, ArrowLeft, ChevronLeft, ChevronRight, Edit } from "lucide-react";
 import { Link } from "wouter";
 import { useTenant } from "../contexts/TenantContext";
 import heic2any from "heic2any";
+import { apiRequest, queryClient } from "../lib/queryClient";
 
 interface AttendanceRecord {
   id: string;
@@ -78,6 +79,26 @@ export default function AttendanceHistory() {
   const [convertedPhotoUrl, setConvertedPhotoUrl] = useState<string | null>(null);
   const [isConvertingPhoto, setIsConvertingPhoto] = useState(false);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>("all");
+  const [editingRecord, setEditingRecord] = useState<AttendanceRecord | null>(null);
+  const [editNotes, setEditNotes] = useState("");
+  const [editDate, setEditDate] = useState("");
+  const [editTime, setEditTime] = useState("");
+
+  const updateRecordMutation = useMutation({
+    mutationFn: async ({ id, notes, timestamp }: { id: string; notes: string; timestamp?: string }) => {
+      const body: Record<string, string> = { notes };
+      if (timestamp) body.timestamp = timestamp;
+      return apiRequest(`/api/attendance/${id}`, { method: 'PUT', body: JSON.stringify(body) });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/attendance'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/attendance/my'] });
+      setEditingRecord(null);
+      setEditNotes("");
+      setEditDate("");
+      setEditTime("");
+    },
+  });
 
   const { data: myRecords = [], isLoading: myRecordsLoading } = useQuery<AttendanceRecord[]>({
     queryKey: ['/api/attendance/my'],
@@ -507,7 +528,7 @@ export default function AttendanceHistory() {
                         <div key={record.id} className="px-4 py-3 flex items-center justify-between">
                           <div className="flex items-center gap-4">
                             <button
-                              onClick={() => handleViewPhoto(record.photoUrl, record.latitude, record.longitude, record.timestamp)}
+                              onClick={() => record.photoUrl ? handleViewPhoto(record.photoUrl, record.latitude, record.longitude, record.timestamp) : undefined}
                               className="h-12 w-12 rounded-lg bg-gray-100 flex items-center justify-center hover:bg-gray-200 overflow-hidden"
                             >
                               <Camera className="h-5 w-5 text-gray-400" />
@@ -541,6 +562,21 @@ export default function AttendanceHistory() {
                               )}
                             </div>
                           </div>
+                          {isAdmin && (
+                            <button
+                              onClick={() => {
+                                setEditingRecord(record);
+                                setEditNotes(record.notes || "");
+                                const IST = new Date(new Date(record.timestamp).getTime() + 5.5 * 60 * 60 * 1000);
+                                setEditDate(IST.toISOString().split('T')[0]);
+                                setEditTime(`${String(IST.getUTCHours()).padStart(2,'0')}:${String(IST.getUTCMinutes()).padStart(2,'0')}`);
+                              }}
+                              className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg"
+                              title="Edit record"
+                            >
+                              <Edit className="h-4 w-4" />
+                            </button>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -550,6 +586,82 @@ export default function AttendanceHistory() {
             )}
           </div>
         </>
+      )}
+
+      {/* Edit Record Modal (admin only) */}
+      {editingRecord && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setEditingRecord(null)}>
+          <div className="bg-white rounded-lg p-6 max-w-md w-full" onClick={e => e.stopPropagation()}>
+            <h3 className="text-lg font-semibold mb-1">Edit Attendance Record</h3>
+            <p className="text-sm text-gray-500 mb-4">
+              {editingRecord.clockType === 'clock_in' ? '🟢 Clock In' : '🔴 Clock Out'}
+              {' — '}{getEmployeeName(editingRecord.employeeId)}
+            </p>
+
+            <div className="mb-4 space-y-3">
+              <div className="flex items-center gap-3">
+                <div className="flex-1">
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Date (IST)</label>
+                  <input
+                    type="date"
+                    value={editDate}
+                    max={new Date().toISOString().split('T')[0]}
+                    onChange={e => setEditDate(e.target.value)}
+                    className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div className="flex-1">
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Time (IST)</label>
+                  <input
+                    type="time"
+                    value={editTime}
+                    onChange={e => setEditTime(e.target.value)}
+                    className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">
+                ⚠️ Changing the time will also recalculate any linked overtime.
+              </p>
+            </div>
+
+            <div className="mb-4">
+              <label className="block text-xs font-medium text-gray-600 mb-1">Notes (optional)</label>
+              <input
+                type="text"
+                value={editNotes}
+                onChange={e => setEditNotes(e.target.value)}
+                placeholder="Add notes..."
+                className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => { setEditingRecord(null); setEditDate(""); setEditTime(""); }}
+                className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  let timestamp: string | undefined;
+                  if (editDate && editTime) {
+                    const [h, m] = editTime.split(':').map(Number);
+                    const [yr, mo, dy] = editDate.split('-').map(Number);
+                    const istMs = Date.UTC(yr, mo - 1, dy, h, m, 0, 0);
+                    timestamp = new Date(istMs - 330 * 60 * 1000).toISOString();
+                  }
+                  updateRecordMutation.mutate({ id: editingRecord.id, notes: editNotes, timestamp });
+                }}
+                disabled={updateRecordMutation.isPending}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-blue-300"
+              >
+                {updateRecordMutation.isPending ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {viewingPhoto && (
