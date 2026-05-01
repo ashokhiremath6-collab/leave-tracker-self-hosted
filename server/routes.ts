@@ -1861,9 +1861,31 @@ router.post('/api/attendance', isAuthenticated, async (req, res) => {
 
 router.put('/api/attendance/:id', isAdmin, async (req, res) => {
   try {
-    const record = await storage.updateAttendanceRecord(req.params.id, req.tenantId, req.body);
+    const updates: Record<string, any> = {};
+    if (req.body.notes !== undefined) updates.notes = req.body.notes;
+    if (req.body.timestamp) {
+      const ts = new Date(req.body.timestamp);
+      if (isNaN(ts.getTime())) return res.status(400).json({ error: 'Invalid timestamp' });
+      updates.timestamp = ts;
+    }
+    const record = await storage.updateAttendanceRecord(req.params.id, req.tenantId, updates);
     if (!record) {
       return res.status(404).json({ error: 'Attendance record not found' });
+    }
+    // Re-run overtime logic if this was a clock-out being edited
+    if (record.clockType === 'clock_out' && record.approvalStatus === 'approved') {
+      // Delete any existing OT for the new date so it can be re-calculated
+      const ist = toIST(new Date(record.timestamp));
+      let { date, month, year } = ist;
+      if (ist.hours < 6) {
+        const prev = new Date(Date.UTC(year, month - 1, date) - 86400000);
+        date = prev.getUTCDate(); month = prev.getUTCMonth() + 1; year = prev.getUTCFullYear();
+      }
+      const dateStr = `${String(date).padStart(2,'0')}/${String(month).padStart(2,'0')}/${year}`;
+      const existing = await storage.getOvertimeEntries(req.tenantId, record.employeeId);
+      const oldOT = existing.find(e => e.date === dateStr);
+      if (oldOT) await storage.deleteOvertimeEntry(oldOT.id, req.tenantId);
+      await autoCreateOvertimeFromClockOut(record, req.tenantId);
     }
     res.json(record);
   } catch (error) {

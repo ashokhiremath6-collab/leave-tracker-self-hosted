@@ -136,6 +136,8 @@ export default function Attendance() {
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [editingRecord, setEditingRecord] = useState<AttendanceRecord | null>(null);
   const [editNotes, setEditNotes] = useState("");
+  const [editDate, setEditDate] = useState("");
+  const [editTime, setEditTime] = useState("");
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>("all");
   const [recordForEmployeeId, setRecordForEmployeeId] = useState<string>("");
   const [absenceModal, setAbsenceModal] = useState<{ employeeId: string; date: string; day: number } | null>(null);
@@ -456,10 +458,12 @@ export default function Attendance() {
   });
 
   const updateRecordMutation = useMutation({
-    mutationFn: async ({ id, notes }: { id: string; notes: string }) => {
+    mutationFn: async ({ id, notes, timestamp }: { id: string; notes: string; timestamp?: string }) => {
+      const body: Record<string, string> = { notes };
+      if (timestamp) body.timestamp = timestamp;
       return apiRequest(`/api/attendance/${id}`, {
         method: 'PUT',
-        body: JSON.stringify({ notes }),
+        body: JSON.stringify(body),
       });
     },
     onSuccess: () => {
@@ -467,6 +471,8 @@ export default function Attendance() {
       queryClient.invalidateQueries({ queryKey: ['/api/attendance/my'] });
       setEditingRecord(null);
       setEditNotes("");
+      setEditDate("");
+      setEditTime("");
     },
   });
 
@@ -1099,6 +1105,10 @@ export default function Attendance() {
                               onClick={() => {
                                 setEditingRecord(record);
                                 setEditNotes(record.notes || "");
+                                // Pre-fill date+time in IST from the record's UTC timestamp
+                                const IST = new Date(new Date(record.timestamp).getTime() + 5.5 * 60 * 60 * 1000);
+                                setEditDate(IST.toISOString().split('T')[0]);
+                                setEditTime(`${String(IST.getUTCHours()).padStart(2,'0')}:${String(IST.getUTCMinutes()).padStart(2,'0')}`);
                               }}
                               className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded"
                             >
@@ -1481,27 +1491,76 @@ export default function Attendance() {
       {editingRecord && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setEditingRecord(null)}>
           <div className="bg-white rounded-lg p-6 max-w-md w-full" onClick={e => e.stopPropagation()}>
-            <h3 className="text-lg font-semibold mb-4">Edit Notes</h3>
-            <input
-              type="text"
-              value={editNotes}
-              onChange={(e) => setEditNotes(e.target.value)}
-              placeholder="Add notes..."
-              className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 mb-4"
-            />
+            <h3 className="text-lg font-semibold mb-1">Edit Attendance Record</h3>
+            <p className="text-sm text-gray-500 mb-4">
+              {editingRecord.clockType === 'clock_in' ? '🟢 Clock In' : editingRecord.clockType === 'clock_out' ? '🔴 Clock Out' : 'Weekly Off'}
+              {' — '}{employees.find(e => e.id === editingRecord.employeeId)?.name || 'Employee'}
+            </p>
+
+            {/* Date + Time (admin only) */}
+            {isAdmin && (
+              <div className="mb-4 space-y-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex-1">
+                    <label className="block text-xs font-medium text-gray-600 mb-1">Date (IST)</label>
+                    <input
+                      type="date"
+                      value={editDate}
+                      max={new Date().toISOString().split('T')[0]}
+                      onChange={e => setEditDate(e.target.value)}
+                      className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                  <div className="flex-1">
+                    <label className="block text-xs font-medium text-gray-600 mb-1">Time (IST)</label>
+                    <input
+                      type="time"
+                      value={editTime}
+                      onChange={e => setEditTime(e.target.value)}
+                      className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                </div>
+                <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">
+                  ⚠️ Changing the date/time will also update any linked overtime records.
+                </p>
+              </div>
+            )}
+
+            <div className="mb-4">
+              <label className="block text-xs font-medium text-gray-600 mb-1">Notes (optional)</label>
+              <input
+                type="text"
+                value={editNotes}
+                onChange={(e) => setEditNotes(e.target.value)}
+                placeholder="Add notes..."
+                className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              />
+            </div>
+
             <div className="flex justify-end gap-2">
               <button
-                onClick={() => setEditingRecord(null)}
+                onClick={() => { setEditingRecord(null); setEditDate(""); setEditTime(""); }}
                 className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg"
               >
                 Cancel
               </button>
               <button
-                onClick={() => updateRecordMutation.mutate({ id: editingRecord.id, notes: editNotes })}
+                onClick={() => {
+                  // Build IST→UTC timestamp if admin changed date/time
+                  let timestamp: string | undefined;
+                  if (isAdmin && editDate && editTime) {
+                    const [h, m] = editTime.split(':').map(Number);
+                    const [yr, mo, dy] = editDate.split('-').map(Number);
+                    const istMs = Date.UTC(yr, mo - 1, dy, h, m, 0, 0);
+                    timestamp = new Date(istMs - 330 * 60 * 1000).toISOString();
+                  }
+                  updateRecordMutation.mutate({ id: editingRecord.id, notes: editNotes, timestamp });
+                }}
                 disabled={updateRecordMutation.isPending}
                 className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-blue-300"
               >
-                {updateRecordMutation.isPending ? 'Saving...' : 'Save'}
+                {updateRecordMutation.isPending ? 'Saving...' : 'Save Changes'}
               </button>
             </div>
           </div>
