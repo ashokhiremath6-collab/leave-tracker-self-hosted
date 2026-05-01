@@ -731,38 +731,85 @@ export default function Attendance() {
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Day</th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Clock In</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Clock Out</th>
+                    {isAdmin && <th className="px-3 py-3"></th>}
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
-                  {monthlyCalendar.map((day, index) => (
-                    <tr key={index} className={`hover:bg-gray-50 ${day.isSunday ? 'bg-blue-50' : ''}`}>
-                      <td className="px-6 py-3 whitespace-nowrap text-sm font-medium text-gray-900">{day.fullDate}</td>
-                      <td className="px-6 py-3 whitespace-nowrap text-sm text-gray-700">{day.dayName}</td>
-                      <td className="px-6 py-3 whitespace-nowrap text-sm">
-                        {day.status === 'present' ? (
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                            Present
-                          </span>
-                        ) : day.status === 'leave' ? (
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
-                            On Leave
-                          </span>
-                        ) : day.status === 'holiday' ? (
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
-                            Weekly Off
-                          </span>
-                        ) : day.status === 'future' ? (
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-500">
-                            —
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                            Absent
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                  {monthlyCalendar.map((day, index) => {
+                    const dayRecords = currentMonthRecords.filter(r => {
+                      const d = new Date(new Date(r.timestamp).getTime() + 5.5 * 60 * 60 * 1000);
+                      return d.getUTCDate() === day.date;
+                    });
+                    const clockInRec = dayRecords.find(r => r.clockType === 'clock_in');
+                    const clockOutRec = dayRecords.find(r => r.clockType === 'clock_out');
+                    const dayHasRecords = clockInRec || clockOutRec;
+                    return (
+                      <tr key={index} className={`hover:bg-gray-50 ${day.isSunday ? 'bg-blue-50' : ''}`}>
+                        <td className="px-6 py-3 whitespace-nowrap text-sm font-medium text-gray-900">{day.fullDate}</td>
+                        <td className="px-6 py-3 whitespace-nowrap text-sm text-gray-700">{day.dayName}</td>
+                        <td className="px-6 py-3 whitespace-nowrap text-sm">
+                          {day.status === 'present' ? (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">Present</span>
+                          ) : day.status === 'leave' ? (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">On Leave</span>
+                          ) : day.status === 'holiday' ? (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">Weekly Off</span>
+                          ) : day.status === 'future' ? (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-500">—</span>
+                          ) : (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">Absent</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-2 whitespace-nowrap text-sm">
+                          {clockInRec ? (
+                            <span className="flex items-center gap-1 text-green-700">
+                              {formatTime(clockInRec.timestamp)}
+                              {isAdmin && (
+                                <button
+                                  onClick={() => {
+                                    setEditingRecord(clockInRec);
+                                    setEditNotes(clockInRec.notes || "");
+                                    const IST = new Date(new Date(clockInRec.timestamp).getTime() + 5.5 * 60 * 60 * 1000);
+                                    setEditDate(IST.toISOString().split('T')[0]);
+                                    setEditTime(`${String(IST.getUTCHours()).padStart(2,'0')}:${String(IST.getUTCMinutes()).padStart(2,'0')}`);
+                                  }}
+                                  className="p-0.5 text-gray-300 hover:text-blue-600 rounded"
+                                  title="Edit clock in"
+                                >
+                                  <Edit className="h-3 w-3" />
+                                </button>
+                              )}
+                            </span>
+                          ) : <span className="text-gray-300">—</span>}
+                        </td>
+                        <td className="px-4 py-2 whitespace-nowrap text-sm">
+                          {clockOutRec ? (
+                            <span className="flex items-center gap-1 text-red-700">
+                              {formatTime(clockOutRec.timestamp)}
+                              {isAdmin && (
+                                <button
+                                  onClick={() => {
+                                    setEditingRecord(clockOutRec);
+                                    setEditNotes(clockOutRec.notes || "");
+                                    const IST = new Date(new Date(clockOutRec.timestamp).getTime() + 5.5 * 60 * 60 * 1000);
+                                    setEditDate(IST.toISOString().split('T')[0]);
+                                    setEditTime(`${String(IST.getUTCHours()).padStart(2,'0')}:${String(IST.getUTCMinutes()).padStart(2,'0')}`);
+                                  }}
+                                  className="p-0.5 text-gray-300 hover:text-blue-600 rounded"
+                                  title="Edit clock out"
+                                >
+                                  <Edit className="h-3 w-3" />
+                                </button>
+                              )}
+                            </span>
+                          ) : <span className="text-gray-300">—</span>}
+                        </td>
+                        {isAdmin && <td />}
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
