@@ -1742,6 +1742,18 @@ router.post('/api/attendance', isAuthenticated, async (req, res) => {
     const startOfISTDay = new Date(Math.floor(baseIST / 86400000) * 86400000 - IST_OFFSET_MS);
     const endOfISTDay = new Date(startOfISTDay.getTime() + 86400000);
 
+    // Helper: for clock_out records, apply cross-midnight rule — a clock_out before 6 AM IST
+    // belongs to the PREVIOUS work day. Returns UTC ms of the work-day window start.
+    const getWorkDayStartUTC = (tsMs: number): number => {
+      const istMs = tsMs + IST_OFFSET_MS;
+      const istHour = Math.floor(istMs / (60 * 60 * 1000)) % 24;
+      const istDayStart = Math.floor(istMs / 86400000) * 86400000; // midnight of this IST day (in IST ms)
+      const workDayStartIST = istHour < 6
+        ? istDayStart - 86400000 + 6 * 60 * 60 * 1000  // 6 AM of previous IST day
+        : istDayStart + 6 * 60 * 60 * 1000;             // 6 AM of this IST day
+      return workDayStartIST - IST_OFFSET_MS; // back to UTC ms
+    };
+
     const existingRecords = await storage.getAttendanceRecordsByEmployee(employeeId, req.tenantId);
     const todayRecords = existingRecords.filter(record => {
       const recordDate = new Date(record.timestamp);
@@ -1764,7 +1776,18 @@ router.post('/api/attendance', isAuthenticated, async (req, res) => {
       });
     }
     
-    const alreadyHasClockType = todayRecords.some(record => record.clockType === validatedData.clockType);
+    // For clock_out: use work-day boundaries (cross-midnight rule) so a 01:59 AM clock_out on day N
+    // (which belongs to day N-1's work shift) doesn't block a separate 8 PM clock_out on day N.
+    let alreadyHasClockType: boolean;
+    if (validatedData.clockType === 'clock_out') {
+      const newWorkDayStart = getWorkDayStartUTC(baseTime);
+      alreadyHasClockType = existingRecords.some(record =>
+        record.clockType === 'clock_out' &&
+        getWorkDayStartUTC(new Date(record.timestamp).getTime()) === newWorkDayStart
+      );
+    } else {
+      alreadyHasClockType = todayRecords.some(record => record.clockType === validatedData.clockType);
+    }
     if (alreadyHasClockType) {
       const clockTypeLabels: Record<string, string> = {
         'clock_in': 'clocked in',

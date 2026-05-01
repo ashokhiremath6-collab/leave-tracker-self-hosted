@@ -99,6 +99,9 @@ export default function AttendanceHistory() {
       setAddDate("");
       setAddTime("");
     },
+    onError: (error: Error) => {
+      alert(`Failed to add record: ${error.message}`);
+    },
   });
 
   const updateRecordMutation = useMutation({
