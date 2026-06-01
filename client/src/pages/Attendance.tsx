@@ -445,7 +445,7 @@ export default function Attendance() {
         queryClient.refetchQueries({ queryKey: ['/api/attendance/pending'] }),
       ]);
       const ct = variables.clockType;
-      resetForm();
+      resetForm(ct);
       setRecordForEmployeeId("");
       setSubmissionBanner({ type: isAtDolphin ? 'approved' : 'pending', clockType: ct });
       // Auto-dismiss after 30 seconds
@@ -573,8 +573,10 @@ export default function Attendance() {
     },
   });
 
-  const resetForm = () => {
-    setClockType('clock_in');
+  const resetForm = (submittedType?: string) => {
+    // After clock_in succeeds, pre-select clock_out so user is ready for end of day
+    // After clock_out or weekly_off, go back to clock_in for the next day
+    setClockType(submittedType === 'clock_in' ? 'clock_out' : 'clock_in');
     setNotes("");
   };
 
