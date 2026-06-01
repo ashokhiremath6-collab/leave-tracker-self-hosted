@@ -331,16 +331,17 @@ export default function Attendance() {
   const monthlyCalendar = useMemo(() => {
     const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
     
-    // Track days with clock_in/clock_out (actual attendance)
+    // Track days with clock_in/clock_out (actual attendance) — use IST offset consistently
+    const IST_MS = 5.5 * 60 * 60 * 1000;
     const presentDatesSet = new Set(currentMonthRecords
       .filter(r => r.clockType === 'clock_in' || r.clockType === 'clock_out')
-      .map(r => new Date(r.timestamp).getDate())
+      .map(r => new Date(new Date(r.timestamp).getTime() + IST_MS).getUTCDate())
     );
     
-    // Track days with weekly_off marked
+    // Track days with weekly_off marked — use IST offset consistently
     const weeklyOffDatesSet = new Set(currentMonthRecords
       .filter(r => r.clockType === 'weekly_off')
-      .map(r => new Date(r.timestamp).getDate())
+      .map(r => new Date(new Date(r.timestamp).getTime() + IST_MS).getUTCDate())
     );
     
     const days: { date: number; dayName: string; fullDate: string; status: 'present' | 'absent' | 'holiday' | 'future' | 'leave'; isSunday: boolean }[] = [];
@@ -360,10 +361,12 @@ export default function Attendance() {
       const isFuture = date > today;
       
       let status: 'present' | 'absent' | 'holiday' | 'future' | 'leave';
-      if (isWeeklyOff) {
-        status = 'holiday';
-      } else if (isPresent) {
+      if (isPresent && !isWeeklyOff) {
+        // Clocked in on this day (even Sundays count as present if they actually worked)
         status = 'present';
+      } else if (isSunday || isWeeklyOff) {
+        // Sundays are always holidays — no weekly_off record required
+        status = 'holiday';
       } else if (isOnLeave) {
         status = 'leave';
       } else if (isFuture) {
