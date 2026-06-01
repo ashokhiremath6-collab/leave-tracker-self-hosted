@@ -586,12 +586,6 @@ export default function Attendance() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     
-    // If no location at all, warn but still allow submission (will go to pending approval)
-    if (!latitude || !longitude) {
-      const proceed = confirm("Location not available. Your attendance will be sent for admin approval. Continue?");
-      if (!proceed) return;
-    }
-    
     if (isAdmin && selectedEmployeeId === "all") {
       alert("Please select an employee from the filter dropdown to record attendance for");
       return;
@@ -1531,15 +1525,20 @@ export default function Attendance() {
 
           {(() => {
             const noGps = !isCapturingLocation && (!latitude || !longitude);
-            const buttonColor = noGps
+            // Only block Clock In when GPS is missing — Clock Out is always allowed
+            // (employee already proved presence at Clock In; GPS failure shouldn't trap them)
+            const blockForNoGps = noGps && clockType === 'clock_in';
+            const buttonColor = blockForNoGps
               ? 'bg-amber-500 hover:bg-amber-600 text-white disabled:bg-amber-300'
-              : clockType === 'clock_in'
-                ? 'bg-green-600 hover:bg-green-700 text-white disabled:bg-green-300'
-                : 'bg-red-600 hover:bg-red-700 text-white disabled:bg-red-300';
+              : noGps
+                ? 'bg-amber-500 hover:bg-amber-600 text-white disabled:bg-amber-300'
+                : clockType === 'clock_in'
+                  ? 'bg-green-600 hover:bg-green-700 text-white disabled:bg-green-300'
+                  : 'bg-red-600 hover:bg-red-700 text-white disabled:bg-red-300';
             return (
               <button
                 type="submit"
-                disabled={createRecordMutation.isPending || isCapturingLocation || noGps || (isAdmin && selectedEmployeeId === "all")}
+                disabled={createRecordMutation.isPending || isCapturingLocation || blockForNoGps || (isAdmin && selectedEmployeeId === "all")}
                 className={`w-full py-4 px-4 rounded-lg font-medium flex items-center justify-center gap-2 text-lg ${buttonColor}`}
               >
                 {createRecordMutation.isPending ? (
@@ -1552,10 +1551,15 @@ export default function Attendance() {
                     <Loader2 className="h-5 w-5 animate-spin" />
                     Getting Location...
                   </>
-                ) : noGps ? (
+                ) : blockForNoGps ? (
                   <>
                     <Navigation className="h-5 w-5" />
                     Tap "Retry GPS" above first
+                  </>
+                ) : noGps ? (
+                  <>
+                    <LogOut className="h-5 w-5" />
+                    Clock Out (needs approval)
                   </>
                 ) : (
                   <>
