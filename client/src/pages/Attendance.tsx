@@ -1536,7 +1536,7 @@ export default function Attendance() {
             return (
               <button
                 type="submit"
-                disabled={createRecordMutation.isPending || isCapturingLocation || (isAdmin && selectedEmployeeId === "all")}
+                disabled={createRecordMutation.isPending || isCapturingLocation || noGps || (isAdmin && selectedEmployeeId === "all")}
                 className={`w-full py-4 px-4 rounded-lg font-medium flex items-center justify-center gap-2 text-lg ${buttonColor}`}
               >
                 {createRecordMutation.isPending ? (
@@ -1551,8 +1551,8 @@ export default function Attendance() {
                   </>
                 ) : noGps ? (
                   <>
-                    {clockType === 'clock_in' ? <LogIn className="h-5 w-5" /> : <LogOut className="h-5 w-5" />}
-                    {clockType === 'clock_in' ? 'Clock In (needs approval)' : 'Clock Out (needs approval)'}
+                    <Navigation className="h-5 w-5" />
+                    Tap "Retry GPS" above first
                   </>
                 ) : (
                   <>
