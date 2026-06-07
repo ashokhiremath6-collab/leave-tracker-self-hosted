@@ -102,7 +102,7 @@ function calculateWorkingDays(startDate: string, endDate: string): number {
   return calculateLeaveDays(startDate, endDate);
 }
 
-function EmployeeLeaveTab({ employee }: { employee: Employee }) {
+export function EmployeeLeaveTab({ employee, readOnly = false }: { employee: Employee; readOnly?: boolean }) {
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingLeave, setEditingLeave] = useState<LeaveRequest | null>(null);
   const [selectedFiscalYear, setSelectedFiscalYear] = useState(getCurrentFiscalYear());
@@ -390,7 +390,7 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
       </div>
 
       {/* Add Leave Button */}
-      {!showAddForm && (
+      {!readOnly && !showAddForm && (
         <button 
           onClick={() => setShowAddForm(true)} 
           className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-6 rounded-lg touch-manipulation smooth-button w-full sm:w-auto"
@@ -401,7 +401,7 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
       )}
 
       {/* Add/Edit Leave Form */}
-      {showAddForm && (
+      {!readOnly && showAddForm && (
         <div className="bg-white rounded-lg shadow p-6">
           <h3 className="text-lg font-semibold text-gray-900 mb-4">
             {editingLeave ? 'Edit Leave Record' : 'Add Leave Record'}
@@ -577,26 +577,28 @@ function EmployeeLeaveTab({ employee }: { employee: Employee }) {
                         </span>
                       )}
                     </div>
-                    <div className="flex gap-2 flex-shrink-0 w-full sm:w-auto">
-                      <button 
-                        onClick={() => handleEdit(leave)}
-                        className="bg-blue-100 hover:bg-blue-200 text-blue-700 px-4 py-3 rounded text-xs font-medium flex-1 sm:flex-none touch-manipulation smooth-button min-h-[44px]"
-                        data-testid={`button-edit-${leave.id}`}
-                      >
-                        Edit
-                      </button>
-                      <button 
-                        onClick={() => {
-                          if (confirm('Are you sure you want to delete this leave record?')) {
-                            deleteLeave.mutate(leave.id);
-                          }
-                        }}
-                        className="bg-red-100 hover:bg-red-200 text-red-700 px-4 py-3 rounded text-xs font-medium flex-1 sm:flex-none touch-manipulation smooth-button min-h-[44px]"
-                        data-testid={`button-delete-${leave.id}`}
-                      >
-                        Delete
-                      </button>
-                    </div>
+                    {!readOnly && (
+                      <div className="flex gap-2 flex-shrink-0 w-full sm:w-auto">
+                        <button 
+                          onClick={() => handleEdit(leave)}
+                          className="bg-blue-100 hover:bg-blue-200 text-blue-700 px-4 py-3 rounded text-xs font-medium flex-1 sm:flex-none touch-manipulation smooth-button min-h-[44px]"
+                          data-testid={`button-edit-${leave.id}`}
+                        >
+                          Edit
+                        </button>
+                        <button 
+                          onClick={() => {
+                            if (confirm('Are you sure you want to delete this leave record?')) {
+                              deleteLeave.mutate(leave.id);
+                            }
+                          }}
+                          className="bg-red-100 hover:bg-red-200 text-red-700 px-4 py-3 rounded text-xs font-medium flex-1 sm:flex-none touch-manipulation smooth-button min-h-[44px]"
+                          data-testid={`button-delete-${leave.id}`}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               );
