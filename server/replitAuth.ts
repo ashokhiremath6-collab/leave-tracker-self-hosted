@@ -14,8 +14,15 @@ if (!process.env.REPLIT_DOMAINS) {
 // Centralized super admin whitelist
 const SUPER_ADMIN_EMAILS = ["ashokhiremath6@gmail.com", "saanyamehra2@gmail.com"];
 
+// Admin email whitelist — these users automatically get admin role on first login
+const ADMIN_EMAILS = ["bhushanmalap1997@gmail.com"];
+
 export function isSuperAdminEmail(email: string): boolean {
   return SUPER_ADMIN_EMAILS.includes(email.toLowerCase());
+}
+
+export function isAdminEmail(email: string): boolean {
+  return ADMIN_EMAILS.includes(email.toLowerCase());
 }
 
 const getOidcConfig = memoize(
@@ -152,12 +159,12 @@ async function upsertUser(claims: any, tenantSlug?: string) {
   // User doesn't exist - create new user in target org
   const existingEmployee = await storage.getEmployeeByEmail(userEmail, targetOrg.id);
   
-  let role: "employee" | "admin" = "employee";
+  let role: "employee" | "admin" = isAdminEmail(userEmail) ? "admin" : "employee";
   let employeeId: string | null = null;
   
   if (existingEmployee) {
     employeeId = existingEmployee.id;
-    role = "employee";
+    role = isAdminEmail(userEmail) ? "admin" : "employee";
   }
   
   const newUser = await storage.createUser({
