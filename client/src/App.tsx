@@ -64,7 +64,7 @@ function AdminNavigation() {
           <div className="flex items-center space-x-4 lg:space-x-6 flex-1 min-w-0">
             <h1 className="text-lg lg:text-xl font-semibold text-gray-900 whitespace-nowrap flex-shrink-0">Employee Manager</h1>
             {/* Desktop Navigation */}
-            <div className="hidden md:flex space-x-1 lg:space-x-2 flex-1 overflow-x-auto">
+            <div className="hidden md:flex space-x-1 lg:space-x-2 flex-1 overflow-x-auto nav-scroll">
               <Link href={tenantPath("/")} className="text-gray-600 hover:text-gray-900 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap" data-testid="nav-dashboard">
                 Dashboard
               </Link>
