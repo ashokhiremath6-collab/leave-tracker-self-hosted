@@ -305,10 +305,12 @@ export async function setupAuth(app: Express) {
     passport.authenticate(`replitauth:${req.hostname}`, (err: any, user: any) => {
       if (err) return next(err);
       if (!user) return res.redirect('/api/auth/login');
+      // Capture returnUrl NOW, before req.logIn — Passport 0.7+ calls
+      // session.regenerate() on login (session-fixation protection), which
+      // creates a brand-new session and wipes anything verify() just set.
+      const redirectTo = (req.session as any).returnUrl || '/';
       req.logIn(user, (loginErr) => {
         if (loginErr) return next(loginErr);
-        // Read returnUrl AFTER verify has run and potentially updated it for new orgs
-        const redirectTo = (req.session as any).returnUrl || '/';
         res.redirect(redirectTo);
       });
     })(req, res, next);
