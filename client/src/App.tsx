@@ -30,20 +30,130 @@ import SalaryStructure from "./pages/SalaryStructure";
 import { EmployeeLeaveTab } from "./pages/LeaveStatus";
 
 function Landing() {
-  const { login } = useAuth();
-  
+  const [orgName, setOrgName] = useState("");
+  const [mode, setMode] = useState<"choose" | "create" | "login">("choose");
+
+  const handleCreateSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = orgName.trim();
+    if (!trimmed) return;
+    window.location.href = `/api/auth/signup?orgName=${encodeURIComponent(trimmed)}`;
+  };
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
-      <div className="text-center">
-        <h1 className="text-4xl font-bold text-gray-900 mb-4">Employee Manager</h1>
-        <p className="text-xl text-gray-600 mb-8">Complete Employee Management System</p>
-        <button
-          onClick={login}
-          className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-6 rounded-lg transition-colors"
-          data-testid="button-login"
-        >
-          Get Started
-        </button>
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-blue-50 px-4">
+      <div className="w-full max-w-md">
+        {/* Logo / Title */}
+        <div className="text-center mb-8">
+          <div className="inline-flex items-center justify-center w-14 h-14 bg-blue-600 rounded-2xl mb-4 shadow-lg">
+            <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          </div>
+          <h1 className="text-3xl font-bold text-gray-900">Employee Manager</h1>
+          <p className="text-gray-500 mt-2">Manage your team's leave, attendance, loans & more</p>
+        </div>
+
+        <div className="bg-white rounded-2xl shadow-xl p-8">
+          {mode === "choose" && (
+            <div className="space-y-4">
+              <h2 className="text-lg font-semibold text-gray-800 text-center mb-6">How would you like to get started?</h2>
+              <button
+                onClick={() => setMode("create")}
+                className="w-full flex items-center px-5 py-4 rounded-xl border-2 border-blue-100 hover:border-blue-400 hover:bg-blue-50 transition-all group"
+                data-testid="button-create-org"
+              >
+                <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center group-hover:bg-blue-200 transition-colors flex-shrink-0">
+                  <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                  </svg>
+                </div>
+                <div className="ml-4 text-left">
+                  <p className="font-semibold text-gray-800">Create my organisation</p>
+                  <p className="text-sm text-gray-500">Set up a new account for your company</p>
+                </div>
+              </button>
+
+              <button
+                onClick={() => setMode("login")}
+                className="w-full flex items-center px-5 py-4 rounded-xl border-2 border-gray-100 hover:border-gray-300 hover:bg-gray-50 transition-all group"
+                data-testid="button-existing-org"
+              >
+                <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center group-hover:bg-gray-200 transition-colors flex-shrink-0">
+                  <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+                  </svg>
+                </div>
+                <div className="ml-4 text-left">
+                  <p className="font-semibold text-gray-800">I already have an account</p>
+                  <p className="text-sm text-gray-500">Log in to your existing organisation</p>
+                </div>
+              </button>
+            </div>
+          )}
+
+          {mode === "create" && (
+            <div>
+              <button onClick={() => setMode("choose")} className="flex items-center text-sm text-gray-500 hover:text-gray-700 mb-6">
+                <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                </svg>
+                Back
+              </button>
+              <h2 className="text-lg font-semibold text-gray-800 mb-1">Create your organisation</h2>
+              <p className="text-sm text-gray-500 mb-6">Enter your company name to get started. You'll be asked to log in with Replit to complete the setup.</p>
+              <form onSubmit={handleCreateSubmit} className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Company / Organisation name</label>
+                  <input
+                    type="text"
+                    value={orgName}
+                    onChange={(e) => setOrgName(e.target.value)}
+                    placeholder="e.g. Acme Pvt Ltd"
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
+                    autoFocus
+                    required
+                    data-testid="input-org-name"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={!orgName.trim()}
+                  className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white font-semibold py-3 px-6 rounded-xl transition-colors"
+                  data-testid="button-submit-create"
+                >
+                  Continue to login →
+                </button>
+              </form>
+            </div>
+          )}
+
+          {mode === "login" && (
+            <div>
+              <button onClick={() => setMode("choose")} className="flex items-center text-sm text-gray-500 hover:text-gray-700 mb-6">
+                <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                </svg>
+                Back
+              </button>
+              <h2 className="text-lg font-semibold text-gray-800 mb-1">Log in to your organisation</h2>
+              <p className="text-sm text-gray-500 mb-6">
+                Log in with your Replit account. You'll be taken to your organisation's dashboard automatically.
+              </p>
+              <a
+                href="/api/auth/login"
+                className="block w-full text-center bg-gray-800 hover:bg-gray-900 text-white font-semibold py-3 px-6 rounded-xl transition-colors"
+                data-testid="button-login"
+              >
+                Log in with Replit
+              </a>
+            </div>
+          )}
+        </div>
+
+        <p className="text-center text-xs text-gray-400 mt-6">
+          Employee Manager — Secure, multi-tenant HR management
+        </p>
       </div>
     </div>
   );
@@ -751,10 +861,14 @@ function Router() {
     );
   }
 
-  // Redirect root path to user's organization tenant when authenticated
+  // Redirect authenticated users at root to their organisation dashboard
   if (location === '/') {
     if (isAuthenticated && tenantConfig?.organizationSlug) {
       return <Redirect to={`/t/${tenantConfig.organizationSlug}/dashboard`} />;
+    }
+    // Unauthenticated users at '/' see the Landing page — fall through
+    if (!isAuthenticated) {
+      return <Landing />;
     }
     return <Redirect to="/t/default/" />;
   }

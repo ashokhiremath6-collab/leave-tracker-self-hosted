@@ -84,7 +84,28 @@ function updateUserSession(
   user.expires_at = user.claims?.exp;
 }
 
-async function upsertUser(claims: any, tenantSlug?: string) {
+function generateOrgSlug(name: string): string {
+  return name
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '') || 'org';
+}
+
+async function findUniqueSlug(baseslug: string): Promise<string> {
+  let slug = baseslug;
+  let attempt = 0;
+  while (true) {
+    const existing = await storage.getOrganizationBySlug(slug);
+    if (!existing) return slug;
+    attempt++;
+    slug = `${baseslug}-${attempt}`;
+  }
+}
+
+async function upsertUser(claims: any, tenantSlug?: string, pendingOrgName?: string): Promise<string | undefined> {
   const userEmail = claims["email"];
   const isSuperAdminUser = isSuperAdminEmail(userEmail);
   
@@ -156,6 +177,25 @@ async function upsertUser(claims: any, tenantSlug?: string) {
     return existingAdminUser;
   }
   
+  // User doesn't exist - if they provided an org name during sign-up, create their own org
+  if (pendingOrgName) {
+    const baseSlug = generateOrgSlug(pendingOrgName);
+    const slug = await findUniqueSlug(baseSlug);
+    const newOrg = await storage.createOrganization({
+      name: pendingOrgName,
+      slug,
+    });
+    await storage.createUser({
+      email: userEmail,
+      name: `${claims["first_name"] || ""} ${claims["last_name"] || ""}`.trim() || userEmail,
+      role: "admin",
+      employeeId: null,
+      tenantId: newOrg.id,
+    });
+    console.log(`✅ Self-service org created: "${pendingOrgName}" (slug: ${slug}) — admin: ${userEmail}`);
+    return slug;
+  }
+
   // User doesn't exist - create new user in target org
   const existingEmployee = await storage.getEmployeeByEmail(userEmail, targetOrg.id);
   
@@ -175,7 +215,7 @@ async function upsertUser(claims: any, tenantSlug?: string) {
     tenantId: targetOrg.id,
   });
   console.log(`✅ Created new ${role} user: ${userEmail} in org: ${targetOrg.name} ${employeeId ? `(linked to employee ${employeeId})` : ''}`);
-  return newUser;
+  return undefined;
 }
 
 export async function setupAuth(app: Express) {
@@ -199,7 +239,17 @@ export async function setupAuth(app: Express) {
     const tenantMatch = returnUrl.match(/\/t\/([^\/]+)/);
     const tenantSlug = tenantMatch ? tenantMatch[1] : undefined;
     
-    await upsertUser(tokens.claims(), tenantSlug);
+    // Extract pending org name for self-service sign-up
+    const pendingOrgName = (req.session as any)?.pendingOrgName;
+    
+    const newOrgSlug = await upsertUser(tokens.claims(), tenantSlug, pendingOrgName);
+    
+    // If a new org was just created, redirect to its dashboard and clear the pending name
+    if (newOrgSlug) {
+      delete (req.session as any).pendingOrgName;
+      (req.session as any).returnUrl = `/t/${newOrgSlug}/dashboard`;
+    }
+    
     verified(null, user);
   };
 
@@ -226,6 +276,18 @@ export async function setupAuth(app: Express) {
     const tenantMatch = referer.match(/\/t\/([^\/]+)/);
     const returnUrl = tenantMatch ? `/t/${tenantMatch[1]}/dashboard` : '/';
     (req.session as any).returnUrl = returnUrl;
+    
+    passport.authenticate(`replitauth:${req.hostname}`, {
+      scope: ["openid", "email", "profile", "offline_access"],
+    })(req, res, next);
+  });
+
+  // Self-service sign-up: create a new organisation on first login
+  app.get("/api/auth/signup", (req, res, next) => {
+    const orgName = String(req.query.orgName || '').trim();
+    if (!orgName) return res.redirect('/?error=missing-org-name');
+    (req.session as any).pendingOrgName = orgName;
+    (req.session as any).returnUrl = '/';
     
     passport.authenticate(`replitauth:${req.hostname}`, {
       scope: ["openid", "email", "profile", "offline_access"],
