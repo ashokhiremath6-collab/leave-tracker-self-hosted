@@ -339,7 +339,7 @@ export default function DogWalking() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedDogwalker) {
-      alert("Please select a dogwalker");
+      alert("Please select a person");
       return;
     }
     createWalkMutation.mutate({
@@ -368,13 +368,13 @@ export default function DogWalking() {
       <div className="bg-white rounded-lg shadow p-6">
         <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
           <Plus className="h-5 w-5" />
-          Record Dog Walk
+          Record Activity
           {!isAdmin && <span className="text-sm font-normal text-gray-500">(requires admin approval)</span>}
         </h2>
         <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
           <div className="space-y-2">
             <label htmlFor="dogwalker" className="block text-sm font-medium text-gray-700">
-              Dogwalker
+              Person
             </label>
             <select
               id="dogwalker"
@@ -382,7 +382,7 @@ export default function DogWalking() {
               onChange={(e) => setSelectedDogwalker(e.target.value)}
               className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
             >
-              <option value="">Select dogwalker</option>
+              <option value="">Select person</option>
               {DOGWALKERS.map((walker) => (
                 <option key={walker} value={walker}>{walker}</option>
               ))}
@@ -523,7 +523,7 @@ export default function DogWalking() {
               <thead className="bg-amber-100">
                 <tr>
                   <th className="px-6 py-3 text-left text-xs font-medium text-amber-700 uppercase tracking-wider">Date</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-amber-700 uppercase tracking-wider">Dogwalker</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-amber-700 uppercase tracking-wider">Person</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-amber-700 uppercase tracking-wider">Time</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-amber-700 uppercase tracking-wider">Photo</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-amber-700 uppercase tracking-wider">Notes</th>
@@ -594,7 +594,7 @@ export default function DogWalking() {
             {(() => {
               const currentMonthSummary = monthlySummaries.find(s => s.month === getCurrentMonthYear());
               if (!currentMonthSummary) {
-                return <p className="text-gray-500 text-center py-4">No approved dog walks this month yet.</p>;
+                return <p className="text-gray-500 text-center py-4">No approved activities this month yet.</p>;
               }
               return (
                 <div className="grid grid-cols-3 gap-4 text-center">
@@ -616,11 +616,11 @@ export default function DogWalking() {
           </div>
           
           <div className="bg-white rounded-lg shadow p-6">
-            <h2 className="text-lg font-semibold mb-4">This Month's Walks</h2>
+            <h2 className="text-lg font-semibold mb-4">This Month's Activities</h2>
             {(() => {
               const currentMonthWalks = walks.filter(w => isCurrentMonth(w.date));
               if (currentMonthWalks.length === 0) {
-                return <p className="text-gray-500 text-center py-4">No approved dog walks this month yet.</p>;
+                return <p className="text-gray-500 text-center py-4">No approved activities this month yet.</p>;
               }
               return (
                 <div className="overflow-x-auto">
@@ -628,7 +628,7 @@ export default function DogWalking() {
                     <thead className="bg-gray-50">
                       <tr>
                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Dogwalker</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Person</th>
                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Time</th>
                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Photo</th>
                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Notes</th>
@@ -690,7 +690,7 @@ export default function DogWalking() {
               Monthly Summary (All Months)
             </h2>
             {monthlySummaries.length === 0 ? (
-              <p className="text-gray-500 text-center py-4">No dog walk history yet.</p>
+              <p className="text-gray-500 text-center py-4">No activity history yet.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="min-w-full divide-y divide-gray-200">
@@ -748,7 +748,7 @@ export default function DogWalking() {
               </select>
             </div>
             {walks.length === 0 ? (
-              <p className="text-gray-500 text-center py-4">No dog walk records yet.</p>
+              <p className="text-gray-500 text-center py-4">No activity records yet.</p>
             ) : (
               <div className="space-y-4">
                 {(() => {
@@ -759,7 +759,7 @@ export default function DogWalking() {
                   });
                   
                   if (filteredWalks.length === 0) {
-                    return <p className="text-gray-500 text-center py-4">No dog walks for {formatMonthYear(historyMonth)}.</p>;
+                    return <p className="text-gray-500 text-center py-4">No activities for {formatMonthYear(historyMonth)}.</p>;
                   }
                   
                   const walksByDate = filteredWalks.reduce((acc: Record<string, DogWalk[]>, walk) => {
