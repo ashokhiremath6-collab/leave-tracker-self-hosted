@@ -289,9 +289,14 @@ export async function setupAuth(app: Express) {
     (req.session as any).pendingOrgName = orgName;
     (req.session as any).returnUrl = '/';
     
-    passport.authenticate(`replitauth:${req.hostname}`, {
-      scope: ["openid", "email", "profile", "offline_access"],
-    })(req, res, next);
+    // Explicitly save session to DB BEFORE redirecting to OAuth provider,
+    // so pendingOrgName survives the round-trip through replit.com/oidc
+    req.session.save((saveErr) => {
+      if (saveErr) return next(saveErr);
+      passport.authenticate(`replitauth:${req.hostname}`, {
+        scope: ["openid", "email", "profile", "offline_access"],
+      })(req, res, next);
+    });
   });
 
   app.get("/api/auth/callback", (req, res, next) => {
