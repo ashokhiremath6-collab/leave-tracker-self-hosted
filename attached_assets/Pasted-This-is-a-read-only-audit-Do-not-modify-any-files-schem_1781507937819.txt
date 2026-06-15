@@ -1,0 +1,31 @@
+This is a read-only audit. Do not modify any files, schema, or data. Report findings only.
+
+This is a follow-up to a prior tenancy audit. That audit established that tenant identity is derived from the URL slug (not the session), that auth is applied per-route rather than globally, and that the object-storage routes bypass the tenant middleware. I now need to know the exact size of the exposed surface before deciding on any fix.
+
+Investigate and report the following.
+
+**1. Route-by-route guard inventory**
+Enumerate every route registered on the router (and on the app directly). For each route, give a table row with:
+- Method + path (e.g. GET /api/employees)
+- Whether it reads or writes tenant-scoped data (yes/no/none)
+- Which auth guard it has, if any (isAuthenticated, isAdmin, isSuperAdmin, authMiddleware, or NONE)
+- Whether the handler passes req.tenantId into the storage call it makes (yes/no/NA)
+
+Flag in a separate list every route that touches tenant-scoped data AND has no auth guard. These are the routes where the URL-derived tenant could be exploited by an unauthenticated or wrong-org caller. This list is the primary deliverable.
+
+**2. Object-storage routes**
+For the routes registered by registerObjectStorageRoutes (the ones mounted directly on the app, bypassing tenantMiddleware):
+- List each route (method + path).
+- State what each one reads or writes, and whether that data is tenant-scoped.
+- State whether tenant identity is checked at all inside these handlers, and if so, how (since req.tenantId is not set for them).
+- Identify whether any of them serve or delete files belonging to a specific org without verifying the caller's org.
+
+**3. Super-admin scope confirmation**
+- Confirm whether the super-admin bypass in authMiddleware applies to all routes or only a subset.
+- Identify whether there is any route where a super admin's req.tenantId and req.dbUser.tenantId diverge in a way that affects a write (not just a read).
+
+**4. Guard consistency check**
+- Are there routes that have an auth guard but still do NOT pass req.tenantId into their storage call? (These would be authenticated but unscoped.)
+- Are there storage methods called from any route that lack a tenantId parameter entirely (beyond the two dog-walk cleanup functions already identified)?
+
+Present this as a structured report with the unguarded-tenant-route list first and most prominent. Do not change anything. Stop and wait for next instruction.
