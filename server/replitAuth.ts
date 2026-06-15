@@ -121,9 +121,9 @@ async function upsertUser(claims: any, tenantSlug?: string, pendingOrgName?: str
     if (existingInDefault) {
       await storage.updateLastLogin(existingInDefault.id, defaultOrg.id);
       console.log(`✅ Super admin ${userEmail} logged in to default org`);
-      return existingInDefault;
+      return undefined;
     } else {
-      const newUser = await storage.createUser({
+      await storage.createUser({
         email: userEmail,
         name: `${claims["first_name"] || ""} ${claims["last_name"] || ""}`.trim() || userEmail,
         role: "super_admin",
@@ -131,7 +131,7 @@ async function upsertUser(claims: any, tenantSlug?: string, pendingOrgName?: str
         tenantId: defaultOrg.id,
       });
       console.log(`✅ Created new super_admin user: ${userEmail} in default org`);
-      return newUser;
+      return undefined;
     }
   }
   
@@ -159,12 +159,12 @@ async function upsertUser(claims: any, tenantSlug?: string, pendingOrgName?: str
       if (matchingEmployee) {
         await storage.updateUserEmployeeId(existingUserInTarget.id, matchingEmployee.id, targetOrg.id);
         console.log(`✅ Linked existing user ${userEmail} to employee ${matchingEmployee.id}`);
-        return { ...existingUserInTarget, employeeId: matchingEmployee.id };
+        return undefined;
       }
     }
     
     console.log(`✅ User ${userEmail} (${existingUserInTarget.role}) logged in to org: ${targetOrg.name}`);
-    return existingUserInTarget;
+    return undefined;
   }
   
   // User doesn't exist in URL-based org, check if they're an admin in another org
@@ -174,7 +174,7 @@ async function upsertUser(claims: any, tenantSlug?: string, pendingOrgName?: str
     // Only fall back to admin org if no tenant slug was specified in URL
     await storage.updateLastLogin(existingAdminUser.id, existingAdminUser.tenantId);
     console.log(`✅ Admin ${userEmail} logged in to org: ${existingAdminUser.organization.name} (${existingAdminUser.organization.slug})`);
-    return existingAdminUser;
+    return undefined;
   }
   
   // User doesn't exist - if they provided an org name during sign-up, create their own org
@@ -295,9 +295,15 @@ export async function setupAuth(app: Express) {
   });
 
   app.get("/api/auth/callback", (req, res, next) => {
-    passport.authenticate(`replitauth:${req.hostname}`, {
-      successReturnToOrRedirect: (req.session as any).returnUrl || "/",
-      failureRedirect: "/api/auth/login",
+    passport.authenticate(`replitauth:${req.hostname}`, (err: any, user: any) => {
+      if (err) return next(err);
+      if (!user) return res.redirect('/api/auth/login');
+      req.logIn(user, (loginErr) => {
+        if (loginErr) return next(loginErr);
+        // Read returnUrl AFTER verify has run and potentially updated it for new orgs
+        const redirectTo = (req.session as any).returnUrl || '/';
+        res.redirect(redirectTo);
+      });
     })(req, res, next);
   });
 
