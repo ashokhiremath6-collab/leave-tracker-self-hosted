@@ -135,6 +135,27 @@ async function upsertUser(claims: any, tenantSlug?: string, pendingOrgName?: str
     }
   }
   
+  // Self-service signup takes priority — always create a new org when pendingOrgName is present.
+  // This must run BEFORE existing-user checks so a user who has an account elsewhere
+  // (e.g. a holdover record from a previous setup) still gets their new org created.
+  if (pendingOrgName) {
+    const baseSlug = generateOrgSlug(pendingOrgName);
+    const slug = await findUniqueSlug(baseSlug);
+    const newOrg = await storage.createOrganization({
+      name: pendingOrgName,
+      slug,
+    });
+    await storage.createUser({
+      email: userEmail,
+      name: `${claims["first_name"] || ""} ${claims["last_name"] || ""}`.trim() || userEmail,
+      role: "admin",
+      employeeId: null,
+      tenantId: newOrg.id,
+    });
+    console.log(`✅ Self-service org created: "${pendingOrgName}" (slug: ${slug}) — admin: ${userEmail}`);
+    return slug;
+  }
+
   // Determine target organization from URL slug first
   let targetOrg;
   if (tenantSlug) {
@@ -175,25 +196,6 @@ async function upsertUser(claims: any, tenantSlug?: string, pendingOrgName?: str
     await storage.updateLastLogin(existingAdminUser.id, existingAdminUser.tenantId);
     console.log(`✅ Admin ${userEmail} logged in to org: ${existingAdminUser.organization.name} (${existingAdminUser.organization.slug})`);
     return undefined;
-  }
-  
-  // User doesn't exist - if they provided an org name during sign-up, create their own org
-  if (pendingOrgName) {
-    const baseSlug = generateOrgSlug(pendingOrgName);
-    const slug = await findUniqueSlug(baseSlug);
-    const newOrg = await storage.createOrganization({
-      name: pendingOrgName,
-      slug,
-    });
-    await storage.createUser({
-      email: userEmail,
-      name: `${claims["first_name"] || ""} ${claims["last_name"] || ""}`.trim() || userEmail,
-      role: "admin",
-      employeeId: null,
-      tenantId: newOrg.id,
-    });
-    console.log(`✅ Self-service org created: "${pendingOrgName}" (slug: ${slug}) — admin: ${userEmail}`);
-    return slug;
   }
 
   // User doesn't exist - create new user in target org
