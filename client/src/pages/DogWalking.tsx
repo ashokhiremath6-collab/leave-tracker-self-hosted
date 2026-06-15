@@ -362,7 +362,7 @@ export default function DogWalking() {
     <div className="space-y-6 px-4">
       <div className="flex items-center gap-3">
         <Dog className="h-8 w-8 text-amber-600" />
-        <h1 className="text-2xl font-bold text-gray-900">Dog Walking</h1>
+        <h1 className="text-2xl font-bold text-gray-900">Other Activity</h1>
       </div>
       
       <div className="bg-white rounded-lg shadow p-6">

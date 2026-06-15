@@ -202,7 +202,7 @@ function AdminNavigation() {
                 Penalties
               </Link>
               <Link href={tenantPath("/dog-walking")} className="text-gray-600 hover:text-gray-900 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap" data-testid="nav-dog-walking">
-                Dog Walking
+                Other Activity
               </Link>
               <Link href={tenantPath("/attendance")} className="text-gray-600 hover:text-gray-900 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap" data-testid="nav-attendance">
                 Attendance
@@ -338,7 +338,7 @@ function AdminNavigation() {
               onClick={closeMobileMenu}
               role="menuitem"
             >
-              Dog Walking
+              Other Activity
             </Link>
             <Link 
               href={tenantPath("/attendance")} 
@@ -474,7 +474,7 @@ function EmployeeNavigation() {
                     : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
                 }`}
               >
-                Dog Walking
+                Other Activity
               </Link>
               <Link
                 href={tenantPath("/attendance")}
@@ -577,7 +577,7 @@ function EmployeeNavigation() {
               onClick={closeMobileMenu}
               role="menuitem"
             >
-              Dog Walking
+              Other Activity
             </Link>
             <Link 
               href={tenantPath("/attendance")} 
@@ -692,7 +692,7 @@ function DogwalkerNavigation() {
               href={tenantPath("/dog-walking")}
               className="px-3 py-2 rounded-md text-sm font-medium text-indigo-600 bg-indigo-50"
             >
-              Dog Walking
+              Other Activity
             </Link>
           </div>
           <div className="flex items-center space-x-4">
