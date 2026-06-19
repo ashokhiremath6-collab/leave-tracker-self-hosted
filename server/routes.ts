@@ -554,14 +554,43 @@ router.post('/api/employees', isAdmin, async (req, res) => {
 router.put('/api/employees/:id', isAdmin, async (req, res) => {
   try {
     const validatedData = insertEmployeeSchema.partial().parse(req.body);
+    const existing = await storage.getEmployee(req.params.id, req.tenantId);
     const employee = await storage.updateEmployee(req.params.id, validatedData, req.tenantId);
     if (!employee) {
       return res.status(404).json({ error: 'Employee not found' });
+    }
+    // Auto-record salary revision when gross monthly salary changes
+    if (
+      existing &&
+      validatedData.grossMonthlySalary !== undefined &&
+      existing.grossMonthlySalary !== validatedData.grossMonthlySalary
+    ) {
+      const today = new Date();
+      const dd = String(today.getDate()).padStart(2, '0');
+      const mm = String(today.getMonth() + 1).padStart(2, '0');
+      const yyyy = today.getFullYear();
+      await storage.createSalaryRevision({
+        tenantId: req.tenantId,
+        employeeId: employee.id,
+        previousSalary: existing.grossMonthlySalary,
+        newSalary: validatedData.grossMonthlySalary,
+        effectiveDate: `${dd}/${mm}/${yyyy}`,
+        notes: req.body.salaryRevisionNote || null,
+      });
     }
     await logAction(req, 'update', 'employee', employee.id, employee.name, `Updated employee details`);
     res.json(employee);
   } catch (error) {
     res.status(400).json({ error: 'Invalid employee data', details: error });
+  }
+});
+
+router.get('/api/employees/:id/salary-revisions', isAdmin, async (req, res) => {
+  try {
+    const revisions = await storage.getSalaryRevisions(req.params.id, req.tenantId);
+    res.json(revisions);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch salary revisions' });
   }
 });
 

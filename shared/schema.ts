@@ -743,6 +743,25 @@ export type InsertSalaryChild = z.infer<typeof insertSalaryChildSchema>;
 export type SalaryCustomComponent = typeof salaryCustomComponents.$inferSelect;
 export type InsertSalaryCustomComponent = z.infer<typeof insertSalaryCustomComponentSchema>;
 
+// Salary revisions table - tracks when and by how much salary was changed
+export const salaryRevisions = pgTable("salary_revisions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => organizations.id),
+  employeeId: varchar("employee_id").notNull().references(() => employees.id),
+  previousSalary: real("previous_salary").notNull(),
+  newSalary: real("new_salary").notNull(),
+  effectiveDate: varchar("effective_date").notNull(), // DD/MM/YYYY
+  notes: varchar("notes"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("idx_salary_revisions_tenant_id").on(table.tenantId),
+  index("idx_salary_revisions_employee_id").on(table.employeeId),
+]);
+
+export const insertSalaryRevisionSchema = createInsertSchema(salaryRevisions).omit({ id: true, createdAt: true });
+export type InsertSalaryRevision = z.infer<typeof insertSalaryRevisionSchema>;
+export type SalaryRevision = typeof salaryRevisions.$inferSelect;
+
 // Relations
 export const salaryStructuresRelations = relations(salaryStructures, ({ one }) => ({
   organization: one(organizations, {

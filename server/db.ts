@@ -160,6 +160,19 @@ export async function bootstrapDatabase() {
         AND oe.start_time = '18:30'
     `;
 
+    await sql`
+      CREATE TABLE IF NOT EXISTS salary_revisions (
+        id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id varchar NOT NULL REFERENCES organizations(id),
+        employee_id varchar NOT NULL REFERENCES employees(id),
+        previous_salary real NOT NULL,
+        new_salary real NOT NULL,
+        effective_date varchar NOT NULL,
+        notes varchar,
+        created_at timestamp DEFAULT now() NOT NULL
+      )
+    `;
+
     console.log('✅ Database bootstrap completed successfully');
   } catch (error) {
     console.error('❌ Database bootstrap failed:', error);

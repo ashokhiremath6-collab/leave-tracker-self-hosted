@@ -48,12 +48,15 @@ import {
   salaryStructures,
   salaryChildren,
   salaryCustomComponents,
+  salaryRevisions,
   type SalaryStructure,
   type InsertSalaryStructure,
   type SalaryChild,
   type InsertSalaryChild,
   type SalaryCustomComponent,
   type InsertSalaryCustomComponent,
+  type SalaryRevision,
+  type InsertSalaryRevision,
 } from "@shared/schema";
 import { db } from "./db";
 import { calculateLeaveBalance, calculateLeaveDays } from "@shared/leave-utils";
@@ -209,6 +212,10 @@ export interface IStorage {
   createSalaryCustomComponent(component: InsertSalaryCustomComponent): Promise<SalaryCustomComponent>;
   updateSalaryCustomComponent(id: string, data: Partial<InsertSalaryCustomComponent>, tenantId: string): Promise<SalaryCustomComponent | undefined>;
   deleteSalaryCustomComponent(id: string, tenantId: string): Promise<boolean>;
+
+  // Salary revision methods (tenant-scoped)
+  getSalaryRevisions(employeeId: string, tenantId: string): Promise<SalaryRevision[]>;
+  createSalaryRevision(revision: InsertSalaryRevision & { tenantId: string }): Promise<SalaryRevision>;
 }
 
 // In-memory storage implementation for development
@@ -879,6 +886,12 @@ export class MemStorage implements IStorage {
   }
   async deleteSalaryCustomComponent(id: string, tenantId: string): Promise<boolean> {
     return false;
+  }
+  async getSalaryRevisions(employeeId: string, tenantId: string): Promise<SalaryRevision[]> {
+    return [];
+  }
+  async createSalaryRevision(revision: InsertSalaryRevision & { tenantId: string }): Promise<SalaryRevision> {
+    throw new Error("Not implemented in MemStorage");
   }
 }
 
@@ -2082,6 +2095,17 @@ export class DatabaseStorage implements IStorage {
     const result = await db.delete(salaryCustomComponents)
       .where(and(eq(salaryCustomComponents.id, id), eq(salaryCustomComponents.tenantId, tenantId)));
     return (result.rowCount ?? 0) > 0;
+  }
+
+  async getSalaryRevisions(employeeId: string, tenantId: string): Promise<SalaryRevision[]> {
+    return db.select().from(salaryRevisions)
+      .where(and(eq(salaryRevisions.employeeId, employeeId), eq(salaryRevisions.tenantId, tenantId)))
+      .orderBy(desc(salaryRevisions.createdAt));
+  }
+
+  async createSalaryRevision(revision: InsertSalaryRevision & { tenantId: string }): Promise<SalaryRevision> {
+    const [result] = await db.insert(salaryRevisions).values(revision).returning();
+    return result;
   }
 }
 

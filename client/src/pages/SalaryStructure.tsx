@@ -2,7 +2,16 @@ import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "../lib/queryClient";
 import { useAuth } from "../hooks/useAuth";
-import { Users, IndianRupee, Plus, Trash2, Edit2, Save, X, GraduationCap, Baby, Loader2 } from "lucide-react";
+import { Users, IndianRupee, Plus, Trash2, Edit2, Save, X, GraduationCap, Baby, Loader2, History, TrendingUp, TrendingDown } from "lucide-react";
+
+interface SalaryRevision {
+  id: string;
+  previousSalary: number;
+  newSalary: number;
+  effectiveDate: string;
+  notes: string | null;
+  createdAt: string;
+}
 
 interface Employee {
   id: string;
@@ -79,6 +88,11 @@ export default function SalaryStructure() {
   const { data: salaryData, isLoading: salaryLoading } = useQuery<SalaryResponse>({
     queryKey: [`/api/salary-structure/${activeEmployeeId}`],
     enabled: !!activeEmployeeId,
+  });
+
+  const { data: salaryRevisions = [] } = useQuery<SalaryRevision[]>({
+    queryKey: [`/api/employees/${activeEmployeeId}/salary-revisions`],
+    enabled: !!activeEmployeeId && isAdmin,
   });
 
   const activeEmployee = isAdmin 
@@ -614,6 +628,60 @@ export default function SalaryStructure() {
               </span>
             </div>
           </div>
+
+          {/* Salary Revision History — admin only */}
+          {isAdmin && (
+            <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-6">
+              <h3 className="text-base font-semibold text-gray-800 dark:text-gray-200 mb-4 flex items-center gap-2">
+                <History className="h-5 w-5 text-indigo-500" />
+                Salary Revision History
+              </h3>
+              {salaryRevisions.length === 0 ? (
+                <p className="text-sm text-gray-500 dark:text-gray-400 text-center py-4">
+                  No salary revisions recorded yet. Changes to gross monthly salary are tracked automatically.
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700 text-sm">
+                    <thead>
+                      <tr className="bg-gray-50 dark:bg-gray-700/40">
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Date</th>
+                        <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Previous</th>
+                        <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">New</th>
+                        <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Change</th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Notes</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
+                      {salaryRevisions.map((rev) => {
+                        const diff = rev.newSalary - rev.previousSalary;
+                        const pct = ((diff / rev.previousSalary) * 100).toFixed(1);
+                        const isIncrease = diff > 0;
+                        return (
+                          <tr key={rev.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/20">
+                            <td className="px-4 py-3 whitespace-nowrap text-gray-700 dark:text-gray-300">{rev.effectiveDate}</td>
+                            <td className="px-4 py-3 whitespace-nowrap text-right text-gray-600 dark:text-gray-400">
+                              ₹ {rev.previousSalary.toLocaleString('en-IN')}
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap text-right font-medium text-gray-800 dark:text-gray-200">
+                              ₹ {rev.newSalary.toLocaleString('en-IN')}
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap text-right">
+                              <span className={`inline-flex items-center gap-1 font-medium ${isIncrease ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+                                {isIncrease ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+                                {isIncrease ? '+' : ''}₹ {Math.abs(diff).toLocaleString('en-IN')} ({isIncrease ? '+' : ''}{pct}%)
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-gray-500 dark:text-gray-400">{rev.notes || '—'}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>
