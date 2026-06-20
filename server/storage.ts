@@ -163,6 +163,7 @@ export interface IStorage {
   getApprovedDogWalks(tenantId: string): Promise<DogWalk[]>;
   createDogWalk(walk: InsertDogWalk & { tenantId: string; createdByUserId?: string }): Promise<DogWalk>;
   approveDogWalk(id: string, tenantId: string): Promise<DogWalk | null>;
+  updateDogWalk(id: string, tenantId: string, data: { date?: string; dogwalker?: string; walkTime?: string | null; notes?: string | null }): Promise<DogWalk | null>;
   deleteDogWalk(id: string, tenantId: string): Promise<boolean>;
   getDogWalkMonthlySummaries(tenantId: string): Promise<DogWalkMonthlySummary[]>;
   getWalksWithExpiredPhotos(daysAfterApproval: number): Promise<DogWalk[]>;
@@ -730,7 +731,9 @@ export class MemStorage implements IStorage {
   async approveDogWalk(id: string, tenantId: string): Promise<DogWalk | null> {
     return null;
   }
-  
+  async updateDogWalk(id: string, tenantId: string, data: { date?: string; dogwalker?: string; walkTime?: string | null; notes?: string | null }): Promise<DogWalk | null> {
+    return null;
+  }
   async deleteDogWalk(id: string, tenantId: string): Promise<boolean> {
     return false;
   }
@@ -1714,6 +1717,14 @@ export class DatabaseStorage implements IStorage {
   async approveDogWalk(id: string, tenantId: string): Promise<DogWalk | null> {
     const [result] = await db.update(dogWalks)
       .set({ status: 'approved' })
+      .where(and(eq(dogWalks.id, id), eq(dogWalks.tenantId, tenantId)))
+      .returning();
+    return result || null;
+  }
+
+  async updateDogWalk(id: string, tenantId: string, data: { date?: string; dogwalker?: string; walkTime?: string | null; notes?: string | null }): Promise<DogWalk | null> {
+    const [result] = await db.update(dogWalks)
+      .set(data)
       .where(and(eq(dogWalks.id, id), eq(dogWalks.tenantId, tenantId)))
       .returning();
     return result || null;

@@ -1329,6 +1329,20 @@ router.post('/api/dog-walks/:id/approve', isAdmin, async (req, res) => {
   }
 });
 
+router.patch('/api/dog-walks/:id', isAdmin, async (req, res) => {
+  try {
+    const { date, dogwalker, walkTime, notes } = req.body;
+    const updated = await storage.updateDogWalk(req.params.id, req.tenantId, { date, dogwalker, walkTime, notes });
+    if (!updated) {
+      return res.status(404).json({ error: 'Dog walk record not found' });
+    }
+    await logAction(req, 'update', 'dog_walk', updated.id, updated.dogwalker, `Updated dog walk on ${updated.date}`);
+    res.json(updated);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to update dog walk record' });
+  }
+});
+
 router.delete('/api/dog-walks/:id', isAdmin, async (req, res) => {
   try {
     const deleted = await storage.deleteDogWalk(req.params.id, req.tenantId);
@@ -2190,6 +2204,17 @@ router.put('/api/salary-structure/:employeeId', isAdmin, async (req, res) => {
     }
     
     const { basicSalary, railwayPass, dogWalkingFees, carWashingFees, otherActivityFees, medicalInsurance, uniforms, childrenExpenditure } = req.body;
+
+    // Fetch old structure to detect total change for revision tracking
+    const oldStructure = await storage.getSalaryStructure(req.params.employeeId, req.tenantId);
+    const oldTotal = oldStructure
+      ? (oldStructure.basicSalary + oldStructure.railwayPass + oldStructure.dogWalkingFees +
+         oldStructure.carWashingFees + oldStructure.otherActivityFees + oldStructure.medicalInsurance +
+         oldStructure.uniforms + oldStructure.childrenExpenditure)
+      : 0;
+    const newTotal = (basicSalary ?? 0) + (railwayPass ?? 0) + (dogWalkingFees ?? 0) +
+      (carWashingFees ?? 0) + (otherActivityFees ?? 0) + (medicalInsurance ?? 0) +
+      (uniforms ?? 0) + (childrenExpenditure ?? 0);
     
     const result = await storage.upsertSalaryStructure({
       tenantId: req.tenantId,
@@ -2203,6 +2228,22 @@ router.put('/api/salary-structure/:employeeId', isAdmin, async (req, res) => {
       uniforms: uniforms ?? 0,
       childrenExpenditure: childrenExpenditure ?? 0,
     });
+
+    // Record salary revision if fixed-component total changed
+    if (oldTotal !== newTotal) {
+      const today = new Date();
+      const dd = String(today.getDate()).padStart(2, '0');
+      const mm = String(today.getMonth() + 1).padStart(2, '0');
+      const yyyy = today.getFullYear();
+      await storage.createSalaryRevision({
+        tenantId: req.tenantId,
+        employeeId: req.params.employeeId,
+        previousSalary: oldTotal,
+        newSalary: newTotal,
+        effectiveDate: `${dd}/${mm}/${yyyy}`,
+        notes: 'Salary structure updated',
+      });
+    }
     
     await logAction(req, 'update', 'salary_structure', req.params.employeeId, '', 'Updated salary structure');
     res.json(result);

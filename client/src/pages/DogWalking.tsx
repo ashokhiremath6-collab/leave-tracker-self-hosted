@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "../lib/queryClient";
 import { useAuth } from "../hooks/useAuth";
-import { Trash2, Dog, Calendar, Plus, Clock, Check, Camera, Image, Loader2, History } from "lucide-react";
+import { Trash2, Dog, Calendar, Plus, Clock, Check, Camera, Image, Loader2, History, Edit2, X } from "lucide-react";
 import { useUpload } from "../hooks/use-upload";
 import heic2any from "heic2any";
 
@@ -87,6 +87,8 @@ export default function DogWalking() {
   const [walkTime, setWalkTime] = useState(getCurrentTime());
   const [notes, setNotes] = useState("");
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [editingWalk, setEditingWalk] = useState<DogWalk | null>(null);
+  const [editForm, setEditForm] = useState({ date: '', dogwalker: '', walkTime: '', notes: '' });
   const [activeTab, setActiveTab] = useState<'current' | 'history'>('current');
   const [historyMonth, setHistoryMonth] = useState<string>(getCurrentMonthYear());
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
@@ -185,6 +187,31 @@ export default function DogWalking() {
       setDeleteConfirmId(null);
     },
   });
+
+  const updateWalkMutation = useMutation({
+    mutationFn: async (data: { id: string; date: string; dogwalker: string; walkTime: string; notes: string }) => {
+      return apiRequest(`/api/dog-walks/${data.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ date: data.date, dogwalker: data.dogwalker, walkTime: data.walkTime || null, notes: data.notes || null }),
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/dog-walks'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/dog-walks/pending'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/dog-walks/monthly-summaries'] });
+      setEditingWalk(null);
+    },
+  });
+
+  const handleEditClick = (walk: DogWalk) => {
+    setEditingWalk(walk);
+    setEditForm({ date: walk.date, dogwalker: walk.dogwalker, walkTime: walk.walkTime || '', notes: walk.notes || '' });
+  };
+
+  const handleEditSave = () => {
+    if (!editingWalk) return;
+    updateWalkMutation.mutate({ id: editingWalk.id, ...editForm });
+  };
   
   const handleDeleteClick = (id: string) => {
     setDeleteConfirmId(id);
@@ -566,6 +593,13 @@ export default function DogWalking() {
                           <span className="text-green-600 font-medium">Approve</span>
                         </button>
                         <button
+                          onClick={() => handleEditClick(walk)}
+                          className="text-blue-500 hover:text-blue-700 p-2"
+                          title="Edit"
+                        >
+                          <Edit2 className="h-4 w-4" />
+                        </button>
+                        <button
                           onClick={() => handleDeleteClick(walk.id)}
                           disabled={deleteWalkMutation.isPending}
                           className="text-red-500 hover:text-red-700 p-2"
@@ -661,6 +695,13 @@ export default function DogWalking() {
                           <td className="px-6 py-4 whitespace-nowrap text-gray-700">{walk.notes || '-'}</td>
                           {isAdmin && (
                             <td className="px-6 py-4 whitespace-nowrap text-right">
+                              <button
+                                onClick={() => handleEditClick(walk)}
+                                className="text-blue-500 hover:text-blue-700 p-2 mr-1"
+                                title="Edit"
+                              >
+                                <Edit2 className="h-4 w-4" />
+                              </button>
                               <button
                                 onClick={() => handleDeleteClick(walk.id)}
                                 disabled={deleteWalkMutation.isPending}
@@ -821,6 +862,14 @@ export default function DogWalking() {
                               </div>
                             </div>
                             {isAdmin && (
+                              <div className="flex items-center gap-1">
+                              <button
+                                onClick={() => handleEditClick(walk)}
+                                className="text-blue-600 hover:text-blue-800 p-1"
+                                title="Edit"
+                              >
+                                <Edit2 className="h-4 w-4" />
+                              </button>
                               <button
                                 onClick={() => setDeleteConfirmId(walk.id)}
                                 className="text-red-600 hover:text-red-800 p-1"
