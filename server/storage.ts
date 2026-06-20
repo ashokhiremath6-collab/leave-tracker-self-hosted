@@ -210,6 +210,7 @@ export interface IStorage {
   createSalaryChild(child: InsertSalaryChild): Promise<SalaryChild>;
   deleteSalaryChild(id: string, tenantId: string): Promise<boolean>;
   getSalaryCustomComponents(employeeId: string, tenantId: string): Promise<SalaryCustomComponent[]>;
+  getSalaryCustomComponentById(id: string, tenantId: string): Promise<SalaryCustomComponent | undefined>;
   createSalaryCustomComponent(component: InsertSalaryCustomComponent): Promise<SalaryCustomComponent>;
   updateSalaryCustomComponent(id: string, data: Partial<InsertSalaryCustomComponent>, tenantId: string): Promise<SalaryCustomComponent | undefined>;
   deleteSalaryCustomComponent(id: string, tenantId: string): Promise<boolean>;
@@ -880,6 +881,9 @@ export class MemStorage implements IStorage {
   }
   async getSalaryCustomComponents(employeeId: string, tenantId: string): Promise<SalaryCustomComponent[]> {
     return [];
+  }
+  async getSalaryCustomComponentById(id: string, tenantId: string): Promise<SalaryCustomComponent | undefined> {
+    return undefined;
   }
   async createSalaryCustomComponent(component: InsertSalaryCustomComponent): Promise<SalaryCustomComponent> {
     throw new Error("Not implemented");
@@ -2087,6 +2091,12 @@ export class DatabaseStorage implements IStorage {
   async getSalaryCustomComponents(employeeId: string, tenantId: string): Promise<SalaryCustomComponent[]> {
     return db.select().from(salaryCustomComponents)
       .where(and(eq(salaryCustomComponents.employeeId, employeeId), eq(salaryCustomComponents.tenantId, tenantId)));
+  }
+
+  async getSalaryCustomComponentById(id: string, tenantId: string): Promise<SalaryCustomComponent | undefined> {
+    const [result] = await db.select().from(salaryCustomComponents)
+      .where(and(eq(salaryCustomComponents.id, id), eq(salaryCustomComponents.tenantId, tenantId)));
+    return result;
   }
 
   async createSalaryCustomComponent(component: InsertSalaryCustomComponent): Promise<SalaryCustomComponent> {
