@@ -645,6 +645,16 @@ router.get('/api/employees/:id/salary-revisions', async (req, res) => {
   }
 });
 
+router.delete('/api/salary-revisions/:revisionId', isAdmin, async (req, res) => {
+  try {
+    const deleted = await storage.deleteSalaryRevision(req.params.revisionId, req.tenantId);
+    if (!deleted) return res.status(404).json({ error: 'Revision not found' });
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to delete salary revision' });
+  }
+});
+
 router.post('/api/employees/:id/salary-revisions', isAdmin, async (req, res) => {
   try {
     const { previousSalary, newSalary, effectiveDate, notes } = req.body;

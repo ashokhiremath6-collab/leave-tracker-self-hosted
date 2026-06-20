@@ -218,6 +218,7 @@ export interface IStorage {
   // Salary revision methods (tenant-scoped)
   getSalaryRevisions(employeeId: string, tenantId: string): Promise<SalaryRevision[]>;
   createSalaryRevision(revision: InsertSalaryRevision & { tenantId: string }): Promise<SalaryRevision>;
+  deleteSalaryRevision(id: string, tenantId: string): Promise<boolean>;
 }
 
 // In-memory storage implementation for development
@@ -899,6 +900,9 @@ export class MemStorage implements IStorage {
   }
   async createSalaryRevision(revision: InsertSalaryRevision & { tenantId: string }): Promise<SalaryRevision> {
     throw new Error("Not implemented in MemStorage");
+  }
+  async deleteSalaryRevision(id: string, tenantId: string): Promise<boolean> {
+    return false;
   }
 }
 
@@ -2127,6 +2131,12 @@ export class DatabaseStorage implements IStorage {
   async createSalaryRevision(revision: InsertSalaryRevision & { tenantId: string }): Promise<SalaryRevision> {
     const [result] = await db.insert(salaryRevisions).values(revision).returning();
     return result;
+  }
+
+  async deleteSalaryRevision(id: string, tenantId: string): Promise<boolean> {
+    const result = await db.delete(salaryRevisions)
+      .where(and(eq(salaryRevisions.id, id), eq(salaryRevisions.tenantId, tenantId)));
+    return (result.rowCount ?? 0) > 0;
   }
 }
 

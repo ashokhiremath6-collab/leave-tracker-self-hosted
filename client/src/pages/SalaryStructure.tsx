@@ -225,6 +225,18 @@ export default function SalaryStructure() {
     },
   });
 
+  const deleteRevision = useMutation({
+    mutationFn: async (revisionId: string) => {
+      return apiRequest(`/api/salary-revisions/${revisionId}`, { method: 'DELETE' });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/employees/${activeEmployeeId}/salary-revisions`] });
+    },
+    onError: () => {
+      alert("Failed to delete revision");
+    },
+  });
+
   const startEditing = () => {
     const s = salaryData?.structure;
     setEditForm({
@@ -687,6 +699,7 @@ export default function SalaryStructure() {
                         <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">New</th>
                         <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Change</th>
                         <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Notes</th>
+                        {isAdmin && <th className="px-4 py-2 w-8"></th>}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
@@ -710,6 +723,21 @@ export default function SalaryStructure() {
                               </span>
                             </td>
                             <td className="px-4 py-3 text-gray-500 dark:text-gray-400">{rev.notes || '—'}</td>
+                            {isAdmin && (
+                              <td className="px-4 py-3 text-right">
+                                <button
+                                  onClick={() => {
+                                    if (confirm('Delete this revision entry?')) {
+                                      deleteRevision.mutate(rev.id);
+                                    }
+                                  }}
+                                  className="text-gray-300 hover:text-red-500 dark:text-gray-600 dark:hover:text-red-400 transition-colors"
+                                  title="Delete"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </td>
+                            )}
                           </tr>
                         );
                       })}
