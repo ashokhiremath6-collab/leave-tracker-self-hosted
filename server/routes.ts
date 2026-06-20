@@ -2235,8 +2235,9 @@ router.put('/api/salary-structure/:employeeId', isAdmin, async (req, res) => {
     
     const { basicSalary, railwayPass, dogWalkingFees, carWashingFees, otherActivityFees, medicalInsurance, uniforms, childrenExpenditure } = req.body;
 
-    // Capture grand total (fixed + children + custom) before and after the save
+    // Capture grand total and old fixed values before the save
     const oldTotal = await getGrandTotal(req.params.employeeId, req.tenantId);
+    const oldStructure = await storage.getSalaryStructure(req.params.employeeId, req.tenantId);
 
     const result = await storage.upsertSalaryStructure({
       tenantId: req.tenantId,
@@ -2252,7 +2253,29 @@ router.put('/api/salary-structure/:employeeId', isAdmin, async (req, res) => {
     });
 
     const newTotal = await getGrandTotal(req.params.employeeId, req.tenantId);
-    await recordRevisionIfChanged(oldTotal, newTotal, req.params.employeeId, req.tenantId, 'Salary structure updated');
+
+    // Build a descriptive note listing exactly which components changed
+    const LABELS: Record<string, string> = {
+      basicSalary: 'Basic Salary',
+      railwayPass: 'Railway Pass',
+      dogWalkingFees: 'Dog Walking Fees',
+      carWashingFees: 'Car Washing Fees',
+      otherActivityFees: 'Other Activity Fees',
+      medicalInsurance: 'Medical Insurance',
+      uniforms: 'Uniforms',
+      childrenExpenditure: 'Children Expenditure',
+    };
+    const newValues: Record<string, number> = { basicSalary: basicSalary ?? 0, railwayPass: railwayPass ?? 0, dogWalkingFees: dogWalkingFees ?? 0, carWashingFees: carWashingFees ?? 0, otherActivityFees: otherActivityFees ?? 0, medicalInsurance: medicalInsurance ?? 0, uniforms: uniforms ?? 0, childrenExpenditure: childrenExpenditure ?? 0 };
+    const changedParts: string[] = [];
+    for (const key of Object.keys(LABELS)) {
+      const oldVal = oldStructure ? ((oldStructure as any)[key] ?? 0) : 0;
+      const newVal = newValues[key];
+      if (oldVal !== newVal) {
+        changedParts.push(`${LABELS[key]}: ₹${oldVal.toLocaleString('en-IN')} → ₹${newVal.toLocaleString('en-IN')}`);
+      }
+    }
+    const revisionNote = changedParts.length > 0 ? changedParts.join('; ') : 'Salary structure updated';
+    await recordRevisionIfChanged(oldTotal, newTotal, req.params.employeeId, req.tenantId, revisionNote);
     
     await logAction(req, 'update', 'salary_structure', req.params.employeeId, '', 'Updated salary structure');
     res.json(result);
