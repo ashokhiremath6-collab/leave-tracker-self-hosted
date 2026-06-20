@@ -7,6 +7,47 @@ import { verifyLocation } from './imageVerification';
 
 const router = Router({ mergeParams: true });
 
+// Helper: compute grand total salary for an employee (fixed + children + custom)
+async function getGrandTotal(employeeId: string, tenantId: string): Promise<number> {
+  const structure = await storage.getSalaryStructure(employeeId, tenantId);
+  const customs = await storage.getSalaryCustomComponents(employeeId, tenantId);
+  const fixed = structure
+    ? (structure.basicSalary + structure.railwayPass + structure.dogWalkingFees +
+       structure.carWashingFees + structure.otherActivityFees + structure.medicalInsurance +
+       structure.uniforms + structure.childrenExpenditure)
+    : 0;
+  const customTotal = customs.reduce((sum, c) => sum + c.monthlyAmount, 0);
+  return fixed + customTotal;
+}
+
+// Helper: record a salary revision entry if the total actually changed
+async function recordRevisionIfChanged(
+  oldTotal: number, newTotal: number,
+  employeeId: string, tenantId: string, notes: string
+): Promise<void> {
+  if (oldTotal === newTotal) {
+    console.log(`[salary-revision] No change detected (${oldTotal} → ${newTotal}), skipping revision`);
+    return;
+  }
+  try {
+    const today = new Date();
+    const dd = String(today.getDate()).padStart(2, '0');
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const yyyy = today.getFullYear();
+    await storage.createSalaryRevision({
+      tenantId,
+      employeeId,
+      previousSalary: oldTotal,
+      newSalary: newTotal,
+      effectiveDate: `${dd}/${mm}/${yyyy}`,
+      notes,
+    });
+    console.log(`[salary-revision] Recorded revision for employee ${employeeId}: ${oldTotal} → ${newTotal} (${notes})`);
+  } catch (err) {
+    console.error('[salary-revision] Failed to record salary revision:', err);
+  }
+}
+
 // Convert UTC timestamp to IST (UTC+5:30) and extract time/date components
 function toIST(utcDate: Date) {
   const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
@@ -2259,6 +2300,7 @@ router.put('/api/salary-structure/:employeeId', isAdmin, async (req, res) => {
     const newFixedTotal = FIXED_KEYS.reduce((sum, k) => sum + newValues[k], 0);
     const oldGrand = oldFixedTotal + customTotal;
     const newGrand = newFixedTotal + customTotal;
+    console.log(`[salary-structure PUT] emp=${req.params.employeeId} oldFixed=${oldFixedTotal} newFixed=${newFixedTotal} customTotal=${customTotal} oldGrand=${oldGrand} newGrand=${newGrand}`);
 
     const changedParts: string[] = [];
     for (const key of FIXED_KEYS) {
@@ -2329,42 +2371,6 @@ router.delete('/api/salary-structure/children/:id', isAdmin, async (req, res) =>
     res.status(500).json({ error: 'Failed to delete child' });
   }
 });
-
-// Helper: compute grand total salary for an employee (fixed + children + custom)
-async function getGrandTotal(employeeId: string, tenantId: string): Promise<number> {
-  const structure = await storage.getSalaryStructure(employeeId, tenantId);
-  const customs = await storage.getSalaryCustomComponents(employeeId, tenantId);
-  const fixed = structure
-    ? (structure.basicSalary + structure.railwayPass + structure.dogWalkingFees +
-       structure.carWashingFees + structure.otherActivityFees + structure.medicalInsurance +
-       structure.uniforms + structure.childrenExpenditure)
-    : 0;
-  const customTotal = customs.reduce((sum, c) => sum + c.monthlyAmount, 0);
-  return fixed + customTotal;
-}
-
-async function recordRevisionIfChanged(
-  oldTotal: number, newTotal: number,
-  employeeId: string, tenantId: string, notes: string
-) {
-  if (oldTotal === newTotal) return;
-  try {
-    const today = new Date();
-    const dd = String(today.getDate()).padStart(2, '0');
-    const mm = String(today.getMonth() + 1).padStart(2, '0');
-    const yyyy = today.getFullYear();
-    await storage.createSalaryRevision({
-      tenantId,
-      employeeId,
-      previousSalary: oldTotal,
-      newSalary: newTotal,
-      effectiveDate: `${dd}/${mm}/${yyyy}`,
-      notes,
-    });
-  } catch (err) {
-    console.error('Failed to record salary revision (non-fatal):', err);
-  }
-}
 
 router.post('/api/salary-structure/:employeeId/custom-components', isAdmin, async (req, res) => {
   try {
