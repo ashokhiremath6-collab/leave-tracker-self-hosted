@@ -110,6 +110,7 @@ export default function SalaryStructure() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/salary-structure/${activeEmployeeId}`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/employees/${activeEmployeeId}/salary-revisions`] });
       setIsEditing(false);
       alert("Salary structure updated");
     },
@@ -127,6 +128,7 @@ export default function SalaryStructure() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/salary-structure/${activeEmployeeId}`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/employees/${activeEmployeeId}/salary-revisions`] });
       setNewChildName("");
       setShowChildForm(false);
       alert("Child added");
@@ -144,6 +146,7 @@ export default function SalaryStructure() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/salary-structure/${activeEmployeeId}`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/employees/${activeEmployeeId}/salary-revisions`] });
       alert("Child removed");
     },
     onError: () => {
@@ -160,6 +163,7 @@ export default function SalaryStructure() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/salary-structure/${activeEmployeeId}`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/employees/${activeEmployeeId}/salary-revisions`] });
       setCustomForm({ componentName: "", monthlyAmount: "" });
       setShowCustomForm(false);
       alert("Component added");
@@ -178,6 +182,7 @@ export default function SalaryStructure() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/salary-structure/${activeEmployeeId}`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/employees/${activeEmployeeId}/salary-revisions`] });
       setEditingCustomId(null);
       alert("Component updated");
     },
@@ -194,6 +199,7 @@ export default function SalaryStructure() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/salary-structure/${activeEmployeeId}`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/employees/${activeEmployeeId}/salary-revisions`] });
       alert("Component removed");
     },
     onError: () => {
