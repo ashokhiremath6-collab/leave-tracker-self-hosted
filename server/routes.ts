@@ -594,6 +594,27 @@ router.get('/api/employees/:id/salary-revisions', isAdmin, async (req, res) => {
   }
 });
 
+router.post('/api/employees/:id/salary-revisions', isAdmin, async (req, res) => {
+  try {
+    const { previousSalary, newSalary, effectiveDate, notes } = req.body;
+    if (previousSalary === undefined || newSalary === undefined || !effectiveDate) {
+      return res.status(400).json({ error: 'previousSalary, newSalary, and effectiveDate are required' });
+    }
+    const revision = await storage.createSalaryRevision({
+      tenantId: req.tenantId,
+      employeeId: req.params.id,
+      previousSalary: Number(previousSalary),
+      newSalary: Number(newSalary),
+      effectiveDate,
+      notes: notes || null,
+    });
+    res.json(revision);
+  } catch (error) {
+    console.error('Failed to create manual salary revision:', error);
+    res.status(500).json({ error: 'Failed to create salary revision' });
+  }
+});
+
 router.patch('/api/employees/:id/toggle-active', isAdmin, async (req, res) => {
   console.log('[BACKEND] Toggle active request received for employee:', req.params.id, 'tenant:', req.tenantId);
   try {
@@ -2231,18 +2252,22 @@ router.put('/api/salary-structure/:employeeId', isAdmin, async (req, res) => {
 
     // Record salary revision if fixed-component total changed
     if (oldTotal !== newTotal) {
-      const today = new Date();
-      const dd = String(today.getDate()).padStart(2, '0');
-      const mm = String(today.getMonth() + 1).padStart(2, '0');
-      const yyyy = today.getFullYear();
-      await storage.createSalaryRevision({
-        tenantId: req.tenantId,
-        employeeId: req.params.employeeId,
-        previousSalary: oldTotal,
-        newSalary: newTotal,
-        effectiveDate: `${dd}/${mm}/${yyyy}`,
-        notes: 'Salary structure updated',
-      });
+      try {
+        const today = new Date();
+        const dd = String(today.getDate()).padStart(2, '0');
+        const mm = String(today.getMonth() + 1).padStart(2, '0');
+        const yyyy = today.getFullYear();
+        await storage.createSalaryRevision({
+          tenantId: req.tenantId,
+          employeeId: req.params.employeeId,
+          previousSalary: oldTotal,
+          newSalary: newTotal,
+          effectiveDate: `${dd}/${mm}/${yyyy}`,
+          notes: 'Salary structure updated',
+        });
+      } catch (revErr) {
+        console.error('Failed to record salary revision (non-fatal):', revErr);
+      }
     }
     
     await logAction(req, 'update', 'salary_structure', req.params.employeeId, '', 'Updated salary structure');

@@ -68,6 +68,8 @@ export default function SalaryStructure() {
   const [showChildForm, setShowChildForm] = useState(false);
   const [customForm, setCustomForm] = useState({ componentName: "", monthlyAmount: "" });
   const [showCustomForm, setShowCustomForm] = useState(false);
+  const [showManualRevision, setShowManualRevision] = useState(false);
+  const [manualRevForm, setManualRevForm] = useState({ previousSalary: '', newSalary: '', effectiveDate: '', notes: '' });
   const [editingCustomId, setEditingCustomId] = useState<string | null>(null);
   const [editCustomForm, setEditCustomForm] = useState({ componentName: "", monthlyAmount: "" });
 
@@ -196,6 +198,24 @@ export default function SalaryStructure() {
     },
     onError: () => {
       alert("Failed to remove component");
+    },
+  });
+
+  const addManualRevision = useMutation({
+    mutationFn: async (data: { previousSalary: number; newSalary: number; effectiveDate: string; notes: string }) => {
+      return apiRequest(`/api/employees/${activeEmployeeId}/salary-revisions`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/employees/${activeEmployeeId}/salary-revisions`] });
+      setShowManualRevision(false);
+      setManualRevForm({ previousSalary: '', newSalary: '', effectiveDate: '', notes: '' });
+      alert("Revision recorded");
+    },
+    onError: () => {
+      alert("Failed to record revision");
     },
   });
 
@@ -632,13 +652,24 @@ export default function SalaryStructure() {
           {/* Salary Revision History — admin only */}
           {isAdmin && (
             <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-6">
-              <h3 className="text-base font-semibold text-gray-800 dark:text-gray-200 mb-4 flex items-center gap-2">
-                <History className="h-5 w-5 text-indigo-500" />
-                Salary Revision History
-              </h3>
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-base font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
+                  <History className="h-5 w-5 text-indigo-500" />
+                  Salary Revision History
+                </h3>
+                {activeEmployeeId && (
+                  <button
+                    onClick={() => setShowManualRevision(true)}
+                    className="flex items-center gap-1 text-sm px-3 py-1.5 bg-indigo-600 text-white rounded-md hover:bg-indigo-700"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Add Entry
+                  </button>
+                )}
+              </div>
               {salaryRevisions.length === 0 ? (
                 <p className="text-sm text-gray-500 dark:text-gray-400 text-center py-4">
-                  No salary revisions recorded yet. Changes to gross monthly salary are tracked automatically.
+                  No salary revisions recorded yet. Changes to the salary structure are tracked automatically.
                 </p>
               ) : (
                 <div className="overflow-x-auto">
@@ -682,6 +713,82 @@ export default function SalaryStructure() {
               )}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Manual Revision Dialog */}
+      {showManualRevision && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white dark:bg-gray-800 rounded-lg p-6 max-w-md w-full mx-4 shadow-xl">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Add Salary Revision Entry</h3>
+              <button onClick={() => setShowManualRevision(false)} className="text-gray-400 hover:text-gray-600">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Previous Salary (₹)</label>
+                <input
+                  type="number"
+                  value={manualRevForm.previousSalary}
+                  onChange={(e) => setManualRevForm(f => ({ ...f, previousSalary: e.target.value }))}
+                  placeholder="e.g. 87500"
+                  className="w-full border border-gray-300 dark:border-gray-600 rounded-md px-3 py-2 text-sm dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">New Salary (₹)</label>
+                <input
+                  type="number"
+                  value={manualRevForm.newSalary}
+                  onChange={(e) => setManualRevForm(f => ({ ...f, newSalary: e.target.value }))}
+                  placeholder="e.g. 93500"
+                  className="w-full border border-gray-300 dark:border-gray-600 rounded-md px-3 py-2 text-sm dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Effective Date (DD/MM/YYYY)</label>
+                <input
+                  type="text"
+                  value={manualRevForm.effectiveDate}
+                  onChange={(e) => setManualRevForm(f => ({ ...f, effectiveDate: e.target.value }))}
+                  placeholder="e.g. 20/06/2026"
+                  className="w-full border border-gray-300 dark:border-gray-600 rounded-md px-3 py-2 text-sm dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Notes (optional)</label>
+                <input
+                  type="text"
+                  value={manualRevForm.notes}
+                  onChange={(e) => setManualRevForm(f => ({ ...f, notes: e.target.value }))}
+                  placeholder="e.g. Annual increment"
+                  className="w-full border border-gray-300 dark:border-gray-600 rounded-md px-3 py-2 text-sm dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-3 mt-6">
+              <button
+                onClick={() => setShowManualRevision(false)}
+                className="px-4 py-2 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-700"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => addManualRevision.mutate({
+                  previousSalary: Number(manualRevForm.previousSalary),
+                  newSalary: Number(manualRevForm.newSalary),
+                  effectiveDate: manualRevForm.effectiveDate,
+                  notes: manualRevForm.notes,
+                })}
+                disabled={addManualRevision.isPending || !manualRevForm.previousSalary || !manualRevForm.newSalary || !manualRevForm.effectiveDate}
+                className="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 disabled:opacity-50"
+              >
+                {addManualRevision.isPending ? "Saving..." : "Save Revision"}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
