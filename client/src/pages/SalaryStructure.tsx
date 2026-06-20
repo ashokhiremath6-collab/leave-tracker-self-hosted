@@ -94,7 +94,7 @@ export default function SalaryStructure() {
 
   const { data: salaryRevisions = [] } = useQuery<SalaryRevision[]>({
     queryKey: [`/api/employees/${activeEmployeeId}/salary-revisions`],
-    enabled: !!activeEmployeeId && isAdmin,
+    enabled: !!activeEmployeeId,
   });
 
   const activeEmployee = isAdmin 
@@ -649,15 +649,15 @@ export default function SalaryStructure() {
             </div>
           </div>
 
-          {/* Salary Revision History — admin only */}
-          {isAdmin && (
+          {/* Salary Revision History — visible to all */}
+          {activeEmployeeId && (
             <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-6">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-base font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
                   <History className="h-5 w-5 text-indigo-500" />
                   Salary Revision History
                 </h3>
-                {activeEmployeeId && (
+                {isAdmin && (
                   <button
                     onClick={() => setShowManualRevision(true)}
                     className="flex items-center gap-1 text-sm px-3 py-1.5 bg-indigo-600 text-white rounded-md hover:bg-indigo-700"
@@ -748,12 +748,11 @@ export default function SalaryStructure() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Effective Date (DD/MM/YYYY)</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Effective Date</label>
                 <input
-                  type="text"
+                  type="date"
                   value={manualRevForm.effectiveDate}
                   onChange={(e) => setManualRevForm(f => ({ ...f, effectiveDate: e.target.value }))}
-                  placeholder="e.g. 20/06/2026"
                   className="w-full border border-gray-300 dark:border-gray-600 rounded-md px-3 py-2 text-sm dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
@@ -776,12 +775,17 @@ export default function SalaryStructure() {
                 Cancel
               </button>
               <button
-                onClick={() => addManualRevision.mutate({
-                  previousSalary: Number(manualRevForm.previousSalary),
-                  newSalary: Number(manualRevForm.newSalary),
-                  effectiveDate: manualRevForm.effectiveDate,
-                  notes: manualRevForm.notes,
-                })}
+                onClick={() => {
+                  // Convert YYYY-MM-DD → DD/MM/YYYY for storage
+                  const [yyyy, mm, dd] = manualRevForm.effectiveDate.split('-');
+                  const formattedDate = `${dd}/${mm}/${yyyy}`;
+                  addManualRevision.mutate({
+                    previousSalary: Number(manualRevForm.previousSalary),
+                    newSalary: Number(manualRevForm.newSalary),
+                    effectiveDate: formattedDate,
+                    notes: manualRevForm.notes,
+                  });
+                }}
                 disabled={addManualRevision.isPending || !manualRevForm.previousSalary || !manualRevForm.newSalary || !manualRevForm.effectiveDate}
                 className="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 disabled:opacity-50"
               >

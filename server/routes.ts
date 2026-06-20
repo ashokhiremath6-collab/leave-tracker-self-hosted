@@ -585,8 +585,17 @@ router.put('/api/employees/:id', isAdmin, async (req, res) => {
   }
 });
 
-router.get('/api/employees/:id/salary-revisions', isAdmin, async (req, res) => {
+router.get('/api/employees/:id/salary-revisions', async (req, res) => {
   try {
+    // Employees can only see their own revisions; admins can see anyone's
+    if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
+    const isAdminUser = req.user.role === 'admin' || req.user.role === 'super_admin';
+    if (!isAdminUser) {
+      const employee = await storage.getEmployee(req.params.id, req.tenantId);
+      if (!employee || employee.email !== req.user.email) {
+        return res.status(403).json({ error: 'Forbidden' });
+      }
+    }
     const revisions = await storage.getSalaryRevisions(req.params.id, req.tenantId);
     res.json(revisions);
   } catch (error) {
