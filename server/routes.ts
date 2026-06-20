@@ -2235,17 +2235,9 @@ router.put('/api/salary-structure/:employeeId', isAdmin, async (req, res) => {
     
     const { basicSalary, railwayPass, dogWalkingFees, carWashingFees, otherActivityFees, medicalInsurance, uniforms, childrenExpenditure } = req.body;
 
-    // Fetch old structure to detect total change for revision tracking
-    const oldStructure = await storage.getSalaryStructure(req.params.employeeId, req.tenantId);
-    const oldTotal = oldStructure
-      ? (oldStructure.basicSalary + oldStructure.railwayPass + oldStructure.dogWalkingFees +
-         oldStructure.carWashingFees + oldStructure.otherActivityFees + oldStructure.medicalInsurance +
-         oldStructure.uniforms + oldStructure.childrenExpenditure)
-      : 0;
-    const newTotal = (basicSalary ?? 0) + (railwayPass ?? 0) + (dogWalkingFees ?? 0) +
-      (carWashingFees ?? 0) + (otherActivityFees ?? 0) + (medicalInsurance ?? 0) +
-      (uniforms ?? 0) + (childrenExpenditure ?? 0);
-    
+    // Capture grand total (fixed + children + custom) before and after the save
+    const oldTotal = await getGrandTotal(req.params.employeeId, req.tenantId);
+
     const result = await storage.upsertSalaryStructure({
       tenantId: req.tenantId,
       employeeId: req.params.employeeId,
@@ -2259,25 +2251,8 @@ router.put('/api/salary-structure/:employeeId', isAdmin, async (req, res) => {
       childrenExpenditure: childrenExpenditure ?? 0,
     });
 
-    // Record salary revision if fixed-component total changed
-    if (oldTotal !== newTotal) {
-      try {
-        const today = new Date();
-        const dd = String(today.getDate()).padStart(2, '0');
-        const mm = String(today.getMonth() + 1).padStart(2, '0');
-        const yyyy = today.getFullYear();
-        await storage.createSalaryRevision({
-          tenantId: req.tenantId,
-          employeeId: req.params.employeeId,
-          previousSalary: oldTotal,
-          newSalary: newTotal,
-          effectiveDate: `${dd}/${mm}/${yyyy}`,
-          notes: 'Salary structure updated',
-        });
-      } catch (revErr) {
-        console.error('Failed to record salary revision (non-fatal):', revErr);
-      }
-    }
+    const newTotal = await getGrandTotal(req.params.employeeId, req.tenantId);
+    await recordRevisionIfChanged(oldTotal, newTotal, req.params.employeeId, req.tenantId, 'Salary structure updated');
     
     await logAction(req, 'update', 'salary_structure', req.params.employeeId, '', 'Updated salary structure');
     res.json(result);
@@ -2324,6 +2299,42 @@ router.delete('/api/salary-structure/children/:id', isAdmin, async (req, res) =>
   }
 });
 
+// Helper: compute grand total salary for an employee (fixed + children + custom)
+async function getGrandTotal(employeeId: string, tenantId: string): Promise<number> {
+  const structure = await storage.getSalaryStructure(employeeId, tenantId);
+  const customs = await storage.getSalaryCustomComponents(employeeId, tenantId);
+  const fixed = structure
+    ? (structure.basicSalary + structure.railwayPass + structure.dogWalkingFees +
+       structure.carWashingFees + structure.otherActivityFees + structure.medicalInsurance +
+       structure.uniforms + structure.childrenExpenditure)
+    : 0;
+  const customTotal = customs.reduce((sum, c) => sum + c.monthlyAmount, 0);
+  return fixed + customTotal;
+}
+
+async function recordRevisionIfChanged(
+  oldTotal: number, newTotal: number,
+  employeeId: string, tenantId: string, notes: string
+) {
+  if (oldTotal === newTotal) return;
+  try {
+    const today = new Date();
+    const dd = String(today.getDate()).padStart(2, '0');
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const yyyy = today.getFullYear();
+    await storage.createSalaryRevision({
+      tenantId,
+      employeeId,
+      previousSalary: oldTotal,
+      newSalary: newTotal,
+      effectiveDate: `${dd}/${mm}/${yyyy}`,
+      notes,
+    });
+  } catch (err) {
+    console.error('Failed to record salary revision (non-fatal):', err);
+  }
+}
+
 router.post('/api/salary-structure/:employeeId/custom-components', isAdmin, async (req, res) => {
   try {
     const employee = await storage.getEmployee(req.params.employeeId, req.tenantId);
@@ -2331,12 +2342,15 @@ router.post('/api/salary-structure/:employeeId/custom-components', isAdmin, asyn
       return res.status(404).json({ error: 'Employee not found in this organization' });
     }
     const { componentName, monthlyAmount } = req.body;
+    const oldTotal = await getGrandTotal(req.params.employeeId, req.tenantId);
     const result = await storage.createSalaryCustomComponent({
       tenantId: req.tenantId,
       employeeId: req.params.employeeId,
       componentName,
       monthlyAmount: monthlyAmount ?? 0,
     });
+    const newTotal = await getGrandTotal(req.params.employeeId, req.tenantId);
+    await recordRevisionIfChanged(oldTotal, newTotal, req.params.employeeId, req.tenantId, `Added: ${componentName}`);
     await logAction(req, 'create', 'salary_custom_component', result.id, '', `Added custom component: ${componentName}`);
     res.json(result);
   } catch (error) {
@@ -2348,9 +2362,17 @@ router.post('/api/salary-structure/:employeeId/custom-components', isAdmin, asyn
 router.put('/api/salary-structure/custom-components/:id', isAdmin, async (req, res) => {
   try {
     const { componentName, monthlyAmount } = req.body;
+    // Need employeeId for grand total — fetch the existing component first
+    const existing = await storage.updateSalaryCustomComponent(req.params.id, {}, req.tenantId);
+    const employeeId = existing?.employeeId;
+    const oldTotal = employeeId ? await getGrandTotal(employeeId, req.tenantId) : 0;
     const result = await storage.updateSalaryCustomComponent(req.params.id, { componentName, monthlyAmount }, req.tenantId);
     if (!result) {
       return res.status(404).json({ error: 'Custom component not found' });
+    }
+    if (employeeId) {
+      const newTotal = await getGrandTotal(employeeId, req.tenantId);
+      await recordRevisionIfChanged(oldTotal, newTotal, employeeId, req.tenantId, `Updated: ${componentName}`);
     }
     res.json(result);
   } catch (error) {
@@ -2361,9 +2383,21 @@ router.put('/api/salary-structure/custom-components/:id', isAdmin, async (req, r
 
 router.delete('/api/salary-structure/custom-components/:id', isAdmin, async (req, res) => {
   try {
+    // Fetch the component before deleting so we know employeeId and name
+    const allCustoms = await storage.getSalaryCustomComponents('', req.tenantId);
+    // We can't easily get one by id from storage — compute totals via a different approach:
+    // Get the component by doing a no-op update to retrieve it
+    const componentRecord = await storage.updateSalaryCustomComponent(req.params.id, {}, req.tenantId);
+    const employeeId = componentRecord?.employeeId;
+    const componentName = componentRecord?.componentName ?? '';
+    const oldTotal = employeeId ? await getGrandTotal(employeeId, req.tenantId) : 0;
     const deleted = await storage.deleteSalaryCustomComponent(req.params.id, req.tenantId);
     if (!deleted) {
       return res.status(404).json({ error: 'Custom component not found' });
+    }
+    if (employeeId) {
+      const newTotal = await getGrandTotal(employeeId, req.tenantId);
+      await recordRevisionIfChanged(oldTotal, newTotal, employeeId, req.tenantId, `Removed: ${componentName}`);
     }
     await logAction(req, 'delete', 'salary_custom_component', req.params.id, '', 'Deleted custom component');
     res.json({ success: true });
