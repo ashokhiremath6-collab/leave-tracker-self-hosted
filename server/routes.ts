@@ -95,31 +95,30 @@ async function autoCreateOvertimeFromClockOut(record: any, tenantId: string) {
       return;
     }
 
-    // ── SUNDAY WORKED WITH < 4 MONTHLY WEEKLY OFFS → FULL DAY OT ────────────
+    // ── SUNDAY WORKED WITHOUT A WEEKLY OFF THAT WEEK → FULL DAY OT ──────────
     // If the employee is weekly-off entitled and this clock-out is on a Sunday,
-    // count how many approved weekly_off records they have in the current calendar
-    // month. If fewer than 4, they are giving up an entitled rest day — treat the
-    // entire working time (clock-in → clock-out) as overtime.
+    // check whether they already took a weekly_off on ANY day in the same
+    // Mon–Sun week. If they did, Sunday is not extra OT. If they didn't, they
+    // are giving up their only rest day — treat the entire shift as overtime.
     if (employee.weeklyOffEntitled) {
       const clockOutUTC = new Date(Date.UTC(year, month - 1, date));
       const dayOfWeek = clockOutUTC.getUTCDay(); // 0 = Sunday
 
       if (dayOfWeek === 0) {
-        // Calendar month window (UTC dates; weekly_offs submitted during business
-        // hours are well within the UTC month boundary, so this is accurate enough)
-        const monthStartUTC = new Date(Date.UTC(year, month - 1, 1));
-        const monthEndUTC   = new Date(Date.UTC(year, month, 1));
+        // Mon–Sun week window: Monday is 6 days before the Sunday
+        const weekStartUTC = new Date(clockOutUTC.getTime() - 6 * 24 * 60 * 60 * 1000); // Monday
+        const weekEndUTC   = new Date(clockOutUTC.getTime() + 24 * 60 * 60 * 1000);     // Monday after Sunday (exclusive)
 
         const allRecords = await storage.getAttendanceRecordsByEmployee(record.employeeId, tenantId);
-        const monthlyWeeklyOffCount = allRecords.filter(r => {
+        const hadWeeklyOffThisWeek = allRecords.some(r => {
           const d = new Date(r.timestamp);
-          return d >= monthStartUTC && d < monthEndUTC
+          return d >= weekStartUTC && d < weekEndUTC
             && r.approvalStatus === 'approved'
             && r.clockType === 'weekly_off';
-        }).length;
+        });
 
-        if (monthlyWeeklyOffCount < 4) {
-          // Find today's clock-in to use as the OT start time
+        if (!hadWeeklyOffThisWeek) {
+          // No weekly off taken this week — full day counts as OT
           const todayStartUTC = clockOutUTC;
           const todayEndUTC   = new Date(clockOutUTC.getTime() + 86400000);
           const todayRecords  = allRecords.filter(r => {
@@ -141,8 +140,11 @@ async function autoCreateOvertimeFromClockOut(record: any, tenantId: string) {
             startTime,
             endTime,
           });
-          console.log(`[Auto-Overtime] Sunday OT (${monthlyWeeklyOffCount}/4 weekly offs taken this month) for ${record.employeeId}: ${dateStr} ${startTime}–${endTime}, amount=₹${entry.amount}`);
+          console.log(`[Auto-Overtime] Sunday OT (no weekly off taken this week) for ${record.employeeId}: ${dateStr} ${startTime}–${endTime}, amount=₹${entry.amount}`);
           return; // Full day counted as OT — skip regular late-OT logic
+        } else {
+          console.log(`[Auto-Overtime] Sunday ${dateStr} skipped — employee already had weekly off this week`);
+          // Fall through to regular 6 PM OT logic below
         }
       }
     }
