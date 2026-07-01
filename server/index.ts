@@ -99,14 +99,14 @@ async function startServer() {
       log('🏗️ Setting up production server with static files');
       serveStatic(app);
       server.listen(PORT, '0.0.0.0', () => {
-        log(`🚀 Leave Tracker server running on port ${PORT} (production)`);
+        log(`🚀 Employee Manager server running on port ${PORT} (production)`);
       });
     } else {
       // In development, setup Vite
       log('🏗️ Setting up development server with Vite');
       await setupVite(app, server);
       server.listen(PORT, '0.0.0.0', () => {
-        log(`🚀 Leave Tracker server running on port ${PORT} (development)`);
+        log(`🚀 Employee Manager server running on port ${PORT} (development)`);
       });
     }
   } catch (error) {
