@@ -1356,9 +1356,9 @@ export class DatabaseStorage implements IStorage {
       throw new Error('Clock out time must be after start time');
     }
     
-    const hoursWorked = (endMinutes - startMinutes) / 60;
+    const hoursWorked = Math.round(((endMinutes - startMinutes) / 60) * 100) / 100;
     const hourlyRate = (employee.grossMonthlySalary || 0) / 200;
-    const amount = hoursWorked * hourlyRate;
+    const amount = Math.round(hoursWorked * hourlyRate * 100) / 100;
 
     const newEntry = {
       ...entry,
