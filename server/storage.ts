@@ -1094,18 +1094,29 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteEmployee(id: string, tenantId: string): Promise<boolean> {
-    // Check for related leave requests before deleting
-    const relatedLeaveRequests = await this.getLeaveRequestsByEmployee(id, tenantId);
-    if (relatedLeaveRequests.length > 0) {
-      throw new Error(`Cannot delete employee: ${relatedLeaveRequests.length} leave records exist. Please delete leave records first.`);
-    }
-    
-    // Check for related overtime entries before deleting
-    const relatedOvertimeEntries = await this.getOvertimeEntries(tenantId, id);
-    if (relatedOvertimeEntries.length > 0) {
-      throw new Error(`Cannot delete employee: ${relatedOvertimeEntries.length} overtime entries exist. Please delete overtime entries first.`);
-    }
-    
+    // Verify employee exists in this tenant
+    const existing = await db.select().from(employees).where(and(eq(employees.id, id), eq(employees.tenantId, tenantId))).limit(1);
+    if (existing.length === 0) return false;
+
+    // Cascade-delete all related records in dependency order
+    await db.delete(loanTransactions).where(and(eq(loanTransactions.employeeId, id), eq(loanTransactions.tenantId, tenantId)));
+    await db.delete(loanAccounts).where(and(eq(loanAccounts.employeeId, id), eq(loanAccounts.tenantId, tenantId)));
+    await db.delete(leaveRequests).where(and(eq(leaveRequests.employeeId, id), eq(leaveRequests.tenantId, tenantId)));
+    await db.delete(overtimeEntries).where(and(eq(overtimeEntries.employeeId, id), eq(overtimeEntries.tenantId, tenantId)));
+    await db.delete(lateAttendance).where(and(eq(lateAttendance.employeeId, id), eq(lateAttendance.tenantId, tenantId)));
+    await db.delete(penalties).where(and(eq(penalties.employeeId, id), eq(penalties.tenantId, tenantId)));
+    await db.delete(attendanceRecords).where(and(eq(attendanceRecords.employeeId, id), eq(attendanceRecords.tenantId, tenantId)));
+    await db.delete(absenceRecords).where(and(eq(absenceRecords.employeeId, id), eq(absenceRecords.tenantId, tenantId)));
+    await db.delete(employeeWorkLocations).where(and(eq(employeeWorkLocations.employeeId, id), eq(employeeWorkLocations.tenantId, tenantId)));
+    await db.delete(salaryChildren).where(and(eq(salaryChildren.employeeId, id), eq(salaryChildren.tenantId, tenantId)));
+    await db.delete(salaryCustomComponents).where(and(eq(salaryCustomComponents.employeeId, id), eq(salaryCustomComponents.tenantId, tenantId)));
+    await db.delete(salaryRevisions).where(and(eq(salaryRevisions.employeeId, id), eq(salaryRevisions.tenantId, tenantId)));
+    await db.delete(salaryStructures).where(and(eq(salaryStructures.employeeId, id), eq(salaryStructures.tenantId, tenantId)));
+
+    // Unlink any user account tied to this employee (don't delete the user, just sever the link)
+    await db.update(users).set({ employeeId: null }).where(and(eq(users.employeeId, id), eq(users.tenantId, tenantId)));
+
+    // Finally delete the employee
     const result = await db.delete(employees).where(and(eq(employees.id, id), eq(employees.tenantId, tenantId))).returning();
     return result.length > 0;
   }
