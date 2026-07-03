@@ -14,7 +14,8 @@ export default function Dashboard() {
   const { tenantPath } = useTenant();
 
   const { data: stats, isLoading } = useQuery<DashboardStats>({
-    queryKey: ["/api/dashboard/stats"]
+    queryKey: ["/api/dashboard/stats"],
+    staleTime: 0,
   });
 
   const { data: employees = [] } = useQuery<any[]>({

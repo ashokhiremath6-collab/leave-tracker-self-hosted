@@ -558,6 +558,7 @@ export default function Attendance() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/absence-records'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats'] });
       setAbsenceModal(null);
       setAbsenceNotes("");
       setAbsenceType('with_intimation');
@@ -570,6 +571,7 @@ export default function Attendance() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/absence-records'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats'] });
     },
   });
 
