@@ -90,8 +90,11 @@ async function autoCreateOvertimeFromClockOut(record: any, tenantId: string) {
     const endTime = `${String(ist.hours).padStart(2, '0')}:${String(ist.minutes).padStart(2, '0')}`;
 
     const existingEntries = await storage.getOvertimeEntries(tenantId, record.employeeId);
-    if (existingEntries.some(e => e.date === dateStr)) {
-      console.log(`[Auto-Overtime] Entry already exists for employee ${record.employeeId} on ${dateStr}, skipping`);
+    const todayEntries = existingEntries.filter(e => e.date === dateStr);
+    // An early-morning OT entry always ends at '09:30'; full-day or late-evening entries do not.
+    const hasNonEarlyOT = todayEntries.some(e => e.endTime !== '09:30');
+    if (hasNonEarlyOT) {
+      console.log(`[Auto-Overtime] Non-early OT entry already exists for employee ${record.employeeId} on ${dateStr}, skipping`);
       return;
     }
 
@@ -118,6 +121,11 @@ async function autoCreateOvertimeFromClockOut(record: any, tenantId: string) {
         });
 
         if (!hadWeeklyOffThisWeek) {
+          // Delete any early-morning OT for this date — the full-day entry covers it
+          for (const e of todayEntries.filter(e => e.endTime === '09:30')) {
+            await storage.deleteOvertimeEntry(e.id, tenantId);
+          }
+
           // No weekly off taken this week — full day counts as OT
           const todayStartUTC = clockOutUTC;
           const todayEndUTC   = new Date(clockOutUTC.getTime() + 86400000);
@@ -184,6 +192,48 @@ async function autoCreateOvertimeFromClockOut(record: any, tenantId: string) {
     console.log(`[Auto-Overtime] Created overtime entry for employee ${record.employeeId}: ${dateStr} 18:00–${adjustedEndTime}, amount=₹${entry.amount}`);
   } catch (error) {
     console.error('[Auto-Overtime] Failed to auto-create overtime entry:', error);
+  }
+}
+
+// Early-morning overtime: if a driver clocks in between 06:00 and 09:29 IST,
+// the time from clock-in to 09:30 counts as overtime.
+// Clock-ins before 06:00 are treated as overnight stays and do NOT qualify.
+async function autoCreateOvertimeFromClockIn(record: any, tenantId: string) {
+  try {
+    if (record.clockType !== 'clock_in' || record.approvalStatus !== 'approved') return;
+
+    const employee = await storage.getEmployee(record.employeeId, tenantId);
+    if (!employee || !employee.overtimeEligible) return;
+
+    const ist = toIST(new Date(record.timestamp));
+
+    // Before 06:00 = overnight stay — no early-morning OT
+    if (ist.hours < 6) return;
+
+    // 09:30 or later = not early enough to qualify
+    const clockInMinutes = ist.hours * 60 + ist.minutes;
+    const earlyOTCutoff = 9 * 60 + 30; // 09:30
+    if (clockInMinutes >= earlyOTCutoff) return;
+
+    const dateStr = `${String(ist.date).padStart(2, '0')}/${String(ist.month).padStart(2, '0')}/${ist.year}`;
+
+    // Skip if a full-day or late-evening OT entry already exists for this date
+    const existingEntries = await storage.getOvertimeEntries(tenantId, record.employeeId);
+    const todayEntries = existingEntries.filter(e => e.date === dateStr);
+    if (todayEntries.some(e => e.endTime !== '09:30')) return; // Full-day/late OT already covers today
+    if (todayEntries.some(e => e.endTime === '09:30')) return; // Early morning OT already created
+
+    const startTime = `${String(ist.hours).padStart(2, '0')}:${String(ist.minutes).padStart(2, '0')}`;
+    const entry = await storage.createOvertimeEntry({
+      employeeId: record.employeeId,
+      tenantId,
+      date: dateStr,
+      startTime,
+      endTime: '09:30',
+    });
+    console.log(`[Auto-Overtime] Early morning OT for ${record.employeeId}: ${dateStr} ${startTime}–09:30, amount=₹${entry.amount}`);
+  } catch (error) {
+    console.error('[Auto-Overtime] Failed to create early-morning overtime entry:', error);
   }
 }
 
@@ -1200,16 +1250,29 @@ router.post('/api/overtime/recalculate', isAdmin, async (req, res) => {
     const { employeeId } = req.body;
     if (!employeeId) return res.status(400).json({ error: 'employeeId required' });
     const allRecords = await storage.getAttendanceRecordsByEmployee(employeeId, req.tenantId);
-    const clockOuts = allRecords.filter(r => r.clockType === 'clock_out' && r.approvalStatus === 'approved');
-    let created = 0;
-    for (const record of clockOuts) {
-      const dateStr = getOTDateStr(new Date(record.timestamp));
+
+    // Collect all unique work-day dates with approved records
+    const approvedRecords = allRecords.filter(r => r.approvalStatus === 'approved' &&
+      (r.clockType === 'clock_in' || r.clockType === 'clock_out'));
+    const uniqueDates = [...new Set(approvedRecords.map(r => getOTDateStr(new Date(r.timestamp))))];
+
+    // Delete all existing OT entries for these dates, then recreate from scratch
+    for (const dateStr of uniqueDates) {
       await deleteOTForDate(employeeId, req.tenantId, dateStr);
-      await autoCreateOvertimeFromClockOut(record, req.tenantId);
-      created++;
     }
-    console.log(`[OT Recalculate] Processed ${created} clock-outs for employee ${employeeId}`);
-    res.json({ processed: created });
+    // Process early-morning OT from clock-ins first
+    const clockIns = allRecords.filter(r => r.clockType === 'clock_in' && r.approvalStatus === 'approved');
+    for (const record of clockIns) {
+      await autoCreateOvertimeFromClockIn(record, req.tenantId);
+    }
+    // Then process clock-outs (late-evening and Sunday OT)
+    const clockOuts = allRecords.filter(r => r.clockType === 'clock_out' && r.approvalStatus === 'approved');
+    for (const record of clockOuts) {
+      await autoCreateOvertimeFromClockOut(record, req.tenantId);
+    }
+
+    console.log(`[OT Recalculate] Processed ${clockIns.length} clock-ins + ${clockOuts.length} clock-outs for employee ${employeeId}`);
+    res.json({ processed: clockOuts.length + clockIns.length });
   } catch (error) {
     console.error('[OT Recalculate] Error:', error);
     res.status(500).json({ error: 'Failed to recalculate overtime' });
@@ -2021,6 +2084,7 @@ router.post('/api/attendance', isAuthenticated, async (req, res) => {
     });
     console.log(`[POST /api/attendance] ✅ Created record: id=${record.id}, employeeId=${record.employeeId}, tenantId=${record.tenantId}`);
     
+    await autoCreateOvertimeFromClockIn(record, req.tenantId);
     await autoCreateOvertimeFromClockOut(record, req.tenantId);
     await autoAdjustCompensatoryOff(record, req.tenantId);
     
@@ -2081,17 +2145,19 @@ router.put('/api/attendance/:id', isAdmin, async (req, res) => {
         await deleteOTForDate(record.employeeId, req.tenantId, newDateStr);
         await autoCreateOvertimeFromClockOut(record, req.tenantId);
       } else if (record.clockType === 'clock_in') {
-        // If a clock-in was edited (e.g. start time on a Sunday), find the paired clock-out
-        // and re-run OT so the Sunday OT start time updates
+        // Clock-in edited: recalculate early-morning OT and re-run paired clock-out OT
         const allRecords = await storage.getAttendanceRecordsByEmployee(record.employeeId, req.tenantId);
         const newDateStr = getOTDateStr(new Date(record.timestamp));
+        await deleteOTForDate(record.employeeId, req.tenantId, newDateStr);
+        // Recreate early-morning OT based on the new clock-in time
+        await autoCreateOvertimeFromClockIn(record, req.tenantId);
+        // Then re-run any paired clock-out OT for that same day
         const pairedClockOut = allRecords.find(r =>
           r.clockType === 'clock_out' &&
           r.approvalStatus === 'approved' &&
           getOTDateStr(new Date(r.timestamp)) === newDateStr
         );
         if (pairedClockOut) {
-          await deleteOTForDate(record.employeeId, req.tenantId, newDateStr);
           await autoCreateOvertimeFromClockOut(pairedClockOut, req.tenantId);
         }
       }
@@ -2137,6 +2203,7 @@ router.post('/api/attendance/:id/approve', isAdmin, async (req, res) => {
     const employee = await storage.getEmployee(record.employeeId, req.tenantId);
     await logAction(req, 'approve', 'attendance', record.id, employee?.name || 'Unknown', 'Attendance record approved');
     
+    await autoCreateOvertimeFromClockIn(record, req.tenantId);
     await autoCreateOvertimeFromClockOut(record, req.tenantId);
     await autoAdjustCompensatoryOff(record, req.tenantId);
     
