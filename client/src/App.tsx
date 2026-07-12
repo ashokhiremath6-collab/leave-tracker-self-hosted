@@ -833,15 +833,25 @@ function SessionExpiredScreen() {
   );
 }
 
+const LAST_SLUG_KEY = 'em_last_org_slug';
+
 function Router() {
   const { isAuthenticated, isLoading, needsAuth, user } = useAuth();
   const [location] = useLocation();
   const [sessionExpired, setSessionExpired] = useState(false);
 
-  const { data: tenantConfig } = useQuery<{ organizationSlug: string }>({
+  const { data: tenantConfig, isLoading: tenantConfigLoading } = useQuery<{ organizationSlug: string }>({
     queryKey: ['/api/tenant/config'],
     enabled: isAuthenticated,
+    staleTime: 0,
   });
+
+  // Persist the real slug in localStorage so next open can redirect instantly
+  useEffect(() => {
+    if (tenantConfig?.organizationSlug) {
+      localStorage.setItem(LAST_SLUG_KEY, tenantConfig.organizationSlug);
+    }
+  }, [tenantConfig?.organizationSlug]);
 
   // Listen for session-expired events fired by the query client
   useEffect(() => {
@@ -863,14 +873,27 @@ function Router() {
 
   // Redirect authenticated users at root to their organisation dashboard
   if (location === '/') {
-    if (isAuthenticated && tenantConfig?.organizationSlug) {
-      return <Redirect to={`/t/${tenantConfig.organizationSlug}/dashboard`} />;
-    }
-    // Unauthenticated users at '/' see the Landing page — fall through
     if (!isAuthenticated) {
       return <Landing />;
     }
-    return <Redirect to="/t/default/" />;
+    // Use known slug immediately (from cache or localStorage) to avoid a flash of Landing
+    const slug = tenantConfig?.organizationSlug || localStorage.getItem(LAST_SLUG_KEY);
+    if (slug) {
+      return <Redirect to={`/t/${slug}/dashboard`} />;
+    }
+    // Tenant config still loading — show spinner so we never flash Landing or redirect to a bogus slug
+    if (tenantConfigLoading) {
+      return (
+        <div className="min-h-screen flex items-center justify-center">
+          <div className="animate-pulse text-center">
+            <div className="h-8 bg-gray-200 rounded w-32 mx-auto mb-4"></div>
+            <div className="h-4 bg-gray-200 rounded w-24 mx-auto"></div>
+          </div>
+        </div>
+      );
+    }
+    // Config loaded but no slug (unexpected) — fall back to hiremath-organization
+    return <Redirect to="/t/hiremath-organization/dashboard" />;
   }
 
   return (

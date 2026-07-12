@@ -373,6 +373,14 @@ export const isAuthenticated: RequestHandler = async (req, res, next) => {
     // we don't re-attempt the failing refresh on every single request.
     console.log(`[Auth] Token refresh failed for ${user.claims?.email} on ${requestPath} — keeping session alive:`, (error as any)?.error || error);
     user.expires_at = Math.floor(Date.now() / 1000) + 3600;
+    // Save extended expires_at to the session store so it persists across server restarts
+    if (req.session) {
+      req.session.save((err) => {
+        if (err) {
+          console.log(`[Auth] Warning: Failed to save session after refresh failure:`, err);
+        }
+      });
+    }
     return next();
   }
 };
