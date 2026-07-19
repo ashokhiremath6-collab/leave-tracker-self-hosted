@@ -10,6 +10,7 @@ export default function AddEmployee() {
   const [formData, setFormData] = useState({
     name: "",
     email: "",
+    mobileNumber: "",
     grossMonthlySalary: "",
     overtimeRate: "",
     joinDate: "",
@@ -33,7 +34,7 @@ export default function AddEmployee() {
       queryClient.invalidateQueries({ queryKey: ["/api/employees"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
       // Reset form
-      setFormData({ name: "", email: "", grossMonthlySalary: "", overtimeRate: "", joinDate: "", isDogwalker: false, weeklyOffEntitled: false, overtimeEligible: false });
+      setFormData({ name: "", email: "", mobileNumber: "", grossMonthlySalary: "", overtimeRate: "", joinDate: "", isDogwalker: false, weeklyOffEntitled: false, overtimeEligible: false });
       // Navigate back to employees list
       setLocation(tenantPath("/employees"));
     },
@@ -92,6 +93,22 @@ export default function AddEmployee() {
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 placeholder="Enter email address"
                 data-testid="input-email"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="mobileNumber" className="block text-sm font-medium text-gray-700 mb-1">
+                Mobile Number <span className="text-gray-400 font-normal">(optional)</span>
+              </label>
+              <input
+                type="tel"
+                id="mobileNumber"
+                name="mobileNumber"
+                value={formData.mobileNumber}
+                onChange={handleChange}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                placeholder="e.g. +91 98765 43210"
+                data-testid="input-mobile"
               />
             </div>
 

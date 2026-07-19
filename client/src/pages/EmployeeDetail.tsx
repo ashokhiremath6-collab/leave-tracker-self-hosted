@@ -199,6 +199,12 @@ export default function EmployeeDetail() {
                 <label className="text-sm font-medium text-gray-500">Email</label>
                 <p className="text-gray-900">{employee.email}</p>
               </div>
+              {employee.mobileNumber && (
+                <div>
+                  <label className="text-sm font-medium text-gray-500">Mobile</label>
+                  <p className="text-gray-900">{employee.mobileNumber}</p>
+                </div>
+              )}
               <div>
                 <label className="text-sm font-medium text-gray-500">Join Date</label>
                 <p className="text-gray-900">{employee.joinDate}</p>
