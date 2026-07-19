@@ -1506,6 +1506,10 @@ router.delete('/api/dog-walks/:id', isAdmin, async (req, res) => {
 // Dashboard routes
 router.get('/api/dashboard/stats', async (req, res) => {
   try {
+    const dbUser = req.dbUser as any;
+    if (!dbUser || (dbUser.role !== 'admin' && dbUser.role !== 'super_admin')) {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
     const stats = await storage.getDashboardStats(req.tenantId);
     res.json(stats);
   } catch (error) {

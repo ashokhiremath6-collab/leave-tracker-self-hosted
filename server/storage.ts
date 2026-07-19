@@ -167,7 +167,7 @@ export interface IStorage {
   deleteDogWalk(id: string, tenantId: string): Promise<boolean>;
   getDogWalkMonthlySummaries(tenantId: string): Promise<DogWalkMonthlySummary[]>;
   getWalksWithExpiredPhotos(daysAfterApproval: number): Promise<DogWalk[]>;
-  clearDogWalkPhoto(id: string): Promise<boolean>;
+  clearDogWalkPhoto(id: string, tenantId: string): Promise<boolean>;
   
   // Audit log methods (tenant-scoped)
   getAuditLogs(tenantId: string, limit?: number): Promise<AuditLog[]>;
@@ -748,7 +748,7 @@ export class MemStorage implements IStorage {
     return [];
   }
 
-  async clearDogWalkPhoto(id: string): Promise<boolean> {
+  async clearDogWalkPhoto(id: string, tenantId: string): Promise<boolean> {
     return false;
   }
 
@@ -1821,7 +1821,7 @@ export class DatabaseStorage implements IStorage {
     return walks;
   }
 
-  async clearDogWalkPhoto(id: string): Promise<boolean> {
+  async clearDogWalkPhoto(id: string, tenantId: string): Promise<boolean> {
     const [result] = await db.update(dogWalks)
       .set({ 
         photoUrl: null, 
@@ -1830,7 +1830,7 @@ export class DatabaseStorage implements IStorage {
         photoLatitude: null,
         photoLongitude: null
       })
-      .where(eq(dogWalks.id, id))
+      .where(and(eq(dogWalks.id, id), eq(dogWalks.tenantId, tenantId)))
       .returning();
     return !!result;
   }

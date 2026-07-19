@@ -198,16 +198,18 @@ async function upsertUser(claims: any, tenantSlug?: string, pendingOrgName?: str
     return undefined;
   }
 
-  // User doesn't exist - create new user in target org
+  // User doesn't exist - only create them if they have a matching employee record
+  // OR are on the admin email whitelist. This prevents arbitrary Replit users from
+  // self-registering in any org just by knowing its URL slug.
   const existingEmployee = await storage.getEmployeeByEmail(userEmail, targetOrg.id);
-  
-  let role: "employee" | "admin" = isAdminEmail(userEmail) ? "admin" : "employee";
-  let employeeId: string | null = null;
-  
-  if (existingEmployee) {
-    employeeId = existingEmployee.id;
-    role = isAdminEmail(userEmail) ? "admin" : "employee";
+
+  if (!existingEmployee && !isAdminEmail(userEmail)) {
+    console.warn(`⚠️ Blocked self-registration: ${userEmail} has no employee record in org "${targetOrg.name}". An admin must add their email as an employee first.`);
+    return undefined;
   }
+
+  let role: "employee" | "admin" = isAdminEmail(userEmail) ? "admin" : "employee";
+  const employeeId: string | null = existingEmployee ? existingEmployee.id : null;
   
   const newUser = await storage.createUser({
     email: userEmail,

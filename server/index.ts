@@ -81,7 +81,7 @@ async function startServer() {
         if (walk.photoUrl) {
           const deleted = await objectStorage.deleteObjectEntity(walk.photoUrl);
           if (deleted) {
-            await storage.clearDogWalkPhoto(walk.id);
+            await storage.clearDogWalkPhoto(walk.id, walk.tenantId);
             cleanedCount++;
           }
         }
