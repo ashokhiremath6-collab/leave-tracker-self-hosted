@@ -286,6 +286,9 @@ export default function EmployeeList() {
                   Email
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Mobile
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Join Date
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -320,6 +323,12 @@ export default function EmployeeList() {
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="text-gray-600">{employee.email}</div>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    {employee.mobileNumber
+                      ? <div className="text-gray-600">{employee.mobileNumber}</div>
+                      : <div className="text-gray-400 italic text-sm">Not set</div>
+                    }
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="text-gray-600">{employee.joinDate}</div>
