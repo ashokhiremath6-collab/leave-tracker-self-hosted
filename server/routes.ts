@@ -159,7 +159,10 @@ async function autoCreateOvertimeFromClockOut(record: any, tenantId: string) {
     // ── END SUNDAY WEEKLY OFF OT CHECK ───────────────────────────────────────
 
     // Regular overtime: only if clock-out is after 18:00 IST
-    const totalMinutes = ist.hours * 60 + ist.minutes;
+    // For cross-midnight clock-outs (hours < 6), treat them as 24+ hours
+    // e.g. 01:30 AM → 25*60+30 = 1530 minutes, not 90
+    const rawMinutes = ist.hours * 60 + ist.minutes;
+    const totalMinutes = ist.hours < 6 ? rawMinutes + 24 * 60 : rawMinutes;
     const overtimeThreshold = 18 * 60;
     if (totalMinutes <= overtimeThreshold) {
       return;
@@ -180,7 +183,9 @@ async function autoCreateOvertimeFromClockOut(record: any, tenantId: string) {
       return;
     }
 
-    const adjustedEndTime = `${String(Math.floor(effectiveEndMinutes / 60)).padStart(2, '0')}:${String(effectiveEndMinutes % 60).padStart(2, '0')}`;
+    // Modulo 24h so cross-midnight times display correctly (e.g. 1530 min → 01:30, not 25:30)
+    const adjustedClockMinutes = effectiveEndMinutes % (24 * 60);
+    const adjustedEndTime = `${String(Math.floor(adjustedClockMinutes / 60)).padStart(2, '0')}:${String(adjustedClockMinutes % 60).padStart(2, '0')}`;
 
     const entry = await storage.createOvertimeEntry({
       employeeId: record.employeeId,
@@ -1207,7 +1212,9 @@ router.post('/api/overtime/backfill', isAdmin, async (req, res) => {
       }
 
       // Deduct half of late minutes from overtime if employee was late that day
-      let effectiveEndMinutes = ist.hours * 60 + ist.minutes;
+      // Cross-midnight clock-outs (hours < 6) are treated as 24+ hour minutes so threshold is met
+      const rawMinutesBackfill = ist.hours * 60 + ist.minutes;
+      let effectiveEndMinutes = ist.hours < 6 ? rawMinutesBackfill + 24 * 60 : rawMinutesBackfill;
       const lateRecords = await storage.getLateAttendanceRecords(req.tenantId, record.employeeId);
       const lateRecord = lateRecords.find(r => r.date === dateStr);
       if (lateRecord && lateRecord.lateMinutes > 0) {
@@ -1222,7 +1229,9 @@ router.post('/api/overtime/backfill', isAdmin, async (req, res) => {
         continue;
       }
 
-      const adjustedEndTime = `${String(Math.floor(effectiveEndMinutes / 60)).padStart(2, '0')}:${String(effectiveEndMinutes % 60).padStart(2, '0')}`;
+      // Modulo 24h so cross-midnight times display correctly (e.g. 1530 min → 01:30, not 25:30)
+      const adjustedClockMinutesBackfill = effectiveEndMinutes % (24 * 60);
+      const adjustedEndTime = `${String(Math.floor(adjustedClockMinutesBackfill / 60)).padStart(2, '0')}:${String(adjustedClockMinutesBackfill % 60).padStart(2, '0')}`;
 
       await storage.createOvertimeEntry({
         employeeId: record.employeeId,
