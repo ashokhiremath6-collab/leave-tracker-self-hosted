@@ -1362,9 +1362,10 @@ export class DatabaseStorage implements IStorage {
     const [sh, sm] = startTime.split(':').map(Number);
     const [eh, em] = endTime.split(':').map(Number);
     const startMinutes = sh * 60 + sm;
-    const endMinutes = eh * 60 + em;
+    let endMinutes = eh * 60 + em;
+    // Handle cross-midnight shifts: if end is before start (e.g. 18:00→01:30), add 24h
     if (endMinutes <= startMinutes) {
-      throw new Error('Clock out time must be after start time');
+      endMinutes += 24 * 60;
     }
     
     const hoursWorked = Math.round(((endMinutes - startMinutes) / 60) * 100) / 100;
