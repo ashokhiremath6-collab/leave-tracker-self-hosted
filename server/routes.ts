@@ -1184,7 +1184,9 @@ router.post('/api/overtime/backfill', isAdmin, async (req, res) => {
 
       const ts = new Date(record.timestamp);
       const ist = toIST(ts);
-      const totalMinutes = ist.hours * 60 + ist.minutes;
+      // Cross-midnight clock-outs (hours < 6) add 24h so the threshold comparison is correct
+      const rawMinutesThreshold = ist.hours * 60 + ist.minutes;
+      const totalMinutes = ist.hours < 6 ? rawMinutesThreshold + 24 * 60 : rawMinutesThreshold;
       const overtimeThreshold = 18 * 60; // 18:00 IST
 
       if (totalMinutes <= overtimeThreshold) {
