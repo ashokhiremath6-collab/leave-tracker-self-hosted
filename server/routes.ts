@@ -118,7 +118,7 @@ async function autoCreateOvertimeFromClockOut(record: any, tenantId: string) {
           const prev = new Date(Date.UTC(y, m - 1, d) - 86400000);
           d = prev.getUTCDate(); m = prev.getUTCMonth() + 1; y = prev.getUTCFullYear();
         }
-        if (m === month && y === year) workedDates.add(`${d}/${m}/${y}`);
+        if (m === month && y === year) workedDates.add(`${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`);
       }
       workedDates.add(dateStr); // always include today
 
