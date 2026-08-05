@@ -98,65 +98,67 @@ async function autoCreateOvertimeFromClockOut(record: any, tenantId: string) {
       return;
     }
 
-    // ── SUNDAY WORKED WITHOUT A WEEKLY OFF THAT WEEK → FULL DAY OT ──────────
-    // If the employee is weekly-off entitled and this clock-out is on a Sunday,
-    // check whether they already took a weekly_off on ANY day in the same
-    // Mon–Sun week. If they did, Sunday is not extra OT. If they didn't, they
-    // are giving up their only rest day — treat the entire shift as overtime.
+    // ── MONTHLY WORKING DAYS THRESHOLD → FULL DAY OT ────────────────────────
+    // Entitlement: one day off per week. Threshold = daysInMonth − floor(daysInMonth÷7).
+    // If the employee has worked MORE distinct days this month than the threshold,
+    // the current day is a full-day OT — regardless of which day of the week it is.
+    // The weekly off can be taken on any day; we don't require a weekly_off record.
     if (employee.weeklyOffEntitled) {
-      const clockOutUTC = new Date(Date.UTC(year, month - 1, date));
-      const dayOfWeek = clockOutUTC.getUTCDay(); // 0 = Sunday
+      const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+      const threshold = daysInMonth - Math.floor(daysInMonth / 7);
 
-      if (dayOfWeek === 0) {
-        // Mon–Sun week window: Monday is 6 days before the Sunday
-        const weekStartUTC = new Date(clockOutUTC.getTime() - 6 * 24 * 60 * 60 * 1000); // Monday
-        const weekEndUTC   = new Date(clockOutUTC.getTime() + 24 * 60 * 60 * 1000);     // Monday after Sunday (exclusive)
-
-        const allRecords = await storage.getAttendanceRecordsByEmployee(record.employeeId, tenantId);
-        const hadWeeklyOffThisWeek = allRecords.some(r => {
-          const d = new Date(r.timestamp);
-          return d >= weekStartUTC && d < weekEndUTC
-            && r.approvalStatus === 'approved'
-            && r.clockType === 'weekly_off';
-        });
-
-        if (!hadWeeklyOffThisWeek) {
-          // Delete any early-morning OT for this date — the full-day entry covers it
-          for (const e of todayEntries.filter(e => e.endTime === '09:30')) {
-            await storage.deleteOvertimeEntry(e.id, tenantId);
-          }
-
-          // No weekly off taken this week — full day counts as OT
-          const todayStartUTC = clockOutUTC;
-          const todayEndUTC   = new Date(clockOutUTC.getTime() + 86400000);
-          const todayRecords  = allRecords.filter(r => {
-            const d = new Date(r.timestamp);
-            return d >= todayStartUTC && d < todayEndUTC && r.approvalStatus === 'approved';
-          });
-          const clockInRecord = todayRecords.find(r => r.clockType === 'clock_in');
-
-          let startTime = '10:00'; // default if clock-in not found
-          if (clockInRecord) {
-            const ciIST = toIST(new Date(clockInRecord.timestamp));
-            startTime = `${String(ciIST.hours).padStart(2, '0')}:${String(ciIST.minutes).padStart(2, '0')}`;
-          }
-
-          const entry = await storage.createOvertimeEntry({
-            employeeId: record.employeeId,
-            tenantId,
-            date: dateStr,
-            startTime,
-            endTime,
-          });
-          console.log(`[Auto-Overtime] Sunday OT (no weekly off taken this week) for ${record.employeeId}: ${dateStr} ${startTime}–${endTime}, amount=₹${entry.amount}`);
-          return; // Full day counted as OT — skip regular late-OT logic
-        } else {
-          console.log(`[Auto-Overtime] Sunday ${dateStr} skipped — employee already had weekly off this week`);
-          // Fall through to regular 6 PM OT logic below
+      // Count distinct attributed dates worked this month
+      const allRecords = await storage.getAttendanceRecordsByEmployee(record.employeeId, tenantId);
+      const workedDates = new Set<string>();
+      for (const r of allRecords) {
+        if (r.clockType !== 'clock_out' || r.approvalStatus !== 'approved') continue;
+        const ist2 = toIST(new Date(r.timestamp));
+        let { date: d, month: m, year: y } = ist2;
+        if (ist2.hours < 6) {
+          const prev = new Date(Date.UTC(y, m - 1, d) - 86400000);
+          d = prev.getUTCDate(); m = prev.getUTCMonth() + 1; y = prev.getUTCFullYear();
         }
+        if (m === month && y === year) workedDates.add(`${d}/${m}/${y}`);
+      }
+      workedDates.add(dateStr); // always include today
+
+      if (workedDates.size > threshold) {
+        // Delete any early-morning OT for this date — full-day entry covers it
+        for (const e of todayEntries.filter(e => e.endTime === '09:30')) {
+          await storage.deleteOvertimeEntry(e.id, tenantId);
+        }
+
+        // Find clock-in for this day to use as start time
+        const clockOutUTC = new Date(Date.UTC(year, month - 1, date));
+        const todayStartUTC = clockOutUTC;
+        const todayEndUTC = new Date(clockOutUTC.getTime() + 86400000);
+        const todayRecs = allRecords.filter(r => {
+          const d2 = new Date(r.timestamp);
+          return d2 >= todayStartUTC && d2 < todayEndUTC && r.approvalStatus === 'approved';
+        });
+        const clockInRecord = todayRecs.find(r => r.clockType === 'clock_in');
+
+        let startTime = '10:00'; // default if clock-in not found
+        if (clockInRecord) {
+          const ciIST = toIST(new Date(clockInRecord.timestamp));
+          startTime = `${String(ciIST.hours).padStart(2, '0')}:${String(ciIST.minutes).padStart(2, '0')}`;
+        }
+
+        const entry = await storage.createOvertimeEntry({
+          employeeId: record.employeeId,
+          tenantId,
+          date: dateStr,
+          startTime,
+          endTime,
+        });
+        console.log(`[Auto-Overtime] Extra working day OT (${workedDates.size}/${threshold} days in ${month}/${year}) for ${record.employeeId}: ${dateStr} ${startTime}–${endTime}, amount=₹${entry.amount}`);
+        return; // Full day counted as OT — skip regular late-OT logic
+      } else {
+        console.log(`[Auto-Overtime] Day ${dateStr} within monthly limit (${workedDates.size}/${threshold}), no extra-day OT`);
+        // Fall through to regular 6 PM OT logic below
       }
     }
-    // ── END SUNDAY WEEKLY OFF OT CHECK ───────────────────────────────────────
+    // ── END MONTHLY WORKING DAYS OT CHECK ────────────────────────────────────
 
     // Regular overtime: only if clock-out is after 18:00 IST
     // For cross-midnight clock-outs (hours < 6), treat them as 24+ hours
@@ -242,36 +244,43 @@ async function autoCreateOvertimeFromClockIn(record: any, tenantId: string) {
   }
 }
 
-// Compensatory off adjustment: when a weekly_off is recorded (or approved) for a week,
-// cancel any "missed weekly off" overtime that was auto-created for that week's Sunday.
-// "Missed weekly off" OT entries always have a startTime before 18:00 (full-day OT),
-// unlike regular late-overtime which always starts at 18:00.
-async function autoAdjustCompensatoryOff(weeklyOffRecord: any, tenantId: string) {
+// Compensatory off adjustment: no-op since overtime is now based on monthly working-day
+// threshold (daysInMonth - floor(daysInMonth/7)) rather than per-week Sunday checks.
+// Use the admin Recalculate button to retroactively fix OT if weekly-off days change.
+async function autoAdjustCompensatoryOff(_weeklyOffRecord: any, _tenantId: string) {
+  // Intentionally empty — monthly threshold logic in autoCreateOvertimeFromClockOut handles this.
+}
+
+// Auto-create a late attendance record when a clock-in is approved after 09:30 IST.
+// Deduction = (minutes late from 09:30) × hourlyRate (grossMonthlySalary / 200 / 60).
+async function autoCreateLateAttendanceFromClockIn(record: any, tenantId: string) {
   try {
-    if (weeklyOffRecord.clockType !== 'weekly_off' || weeklyOffRecord.approvalStatus !== 'approved') return;
+    if (record.clockType !== 'clock_in' || record.approvalStatus !== 'approved') return;
 
-    const employee = await storage.getEmployee(weeklyOffRecord.employeeId, tenantId);
-    if (!employee?.weeklyOffEntitled) return;
+    const ist = toIST(new Date(record.timestamp));
+    const clockInMinutes = ist.hours * 60 + ist.minutes;
+    const scheduledMinutes = 9 * 60 + 30; // 09:30
 
-    // Determine the Sunday of the week this weekly_off belongs to
-    const ist = toIST(new Date(weeklyOffRecord.timestamp));
-    const recordDateUTC = new Date(Date.UTC(ist.year, ist.month - 1, ist.date));
-    const dayOfWeek = recordDateUTC.getUTCDay(); // 0 = Sunday
-    const daysToSunday = dayOfWeek === 0 ? 0 : 7 - dayOfWeek;
-    const sundayUTC = new Date(recordDateUTC.getTime() + daysToSunday * 86400000);
-    const sunIST = toIST(sundayUTC);
-    const sundayDateStr = `${String(sunIST.date).padStart(2, '0')}/${String(sunIST.month).padStart(2, '0')}/${sunIST.year}`;
+    if (clockInMinutes <= scheduledMinutes) return; // on time or early
 
-    // Find a "missed weekly off" OT entry on that Sunday — these always start before 18:00
-    const existingEntries = await storage.getOvertimeEntries(tenantId, weeklyOffRecord.employeeId);
-    const missedWeeklyOffOT = existingEntries.find(e => e.date === sundayDateStr && e.startTime < '18:00');
+    const dateStr = `${String(ist.date).padStart(2, '0')}/${String(ist.month).padStart(2, '0')}/${ist.year}`;
 
-    if (missedWeeklyOffOT) {
-      await storage.deleteOvertimeEntry(missedWeeklyOffOT.id, tenantId);
-      console.log(`[Compensatory Off] Removed Sunday OT for ${weeklyOffRecord.employeeId} on ${sundayDateStr} — weekly off taken on another day`);
-    }
+    // Skip if a late record already exists for this date
+    const existing = await storage.getLateAttendanceRecords(tenantId, record.employeeId);
+    if (existing.some(r => r.date === dateStr)) return;
+
+    const actualTime = `${String(ist.hours).padStart(2, '0')}:${String(ist.minutes).padStart(2, '0')}`;
+
+    const late = await storage.createLateAttendance({
+      employeeId: record.employeeId,
+      tenantId,
+      date: dateStr,
+      scheduledTime: '09:30',
+      actualTime,
+    });
+    console.log(`[Auto-Late] ${record.employeeId} on ${dateStr}: arrived ${actualTime}, deduction ₹${late.deductionAmount}`);
   } catch (error) {
-    console.error('[Compensatory Off] Failed to adjust OT:', error);
+    console.error('[Auto-Late] Failed to create late attendance record:', error);
   }
 }
 
@@ -1275,6 +1284,7 @@ router.post('/api/overtime/recalculate', isAdmin, async (req, res) => {
     const clockIns = allRecords.filter(r => r.clockType === 'clock_in' && r.approvalStatus === 'approved');
     for (const record of clockIns) {
       await autoCreateOvertimeFromClockIn(record, req.tenantId);
+      await autoCreateLateAttendanceFromClockIn(record, req.tenantId);
     }
     // Then process clock-outs (late-evening and Sunday OT)
     const clockOuts = allRecords.filter(r => r.clockType === 'clock_out' && r.approvalStatus === 'approved');
@@ -2100,6 +2110,7 @@ router.post('/api/attendance', isAuthenticated, async (req, res) => {
     console.log(`[POST /api/attendance] ✅ Created record: id=${record.id}, employeeId=${record.employeeId}, tenantId=${record.tenantId}`);
     
     await autoCreateOvertimeFromClockIn(record, req.tenantId);
+    await autoCreateLateAttendanceFromClockIn(record, req.tenantId);
     await autoCreateOvertimeFromClockOut(record, req.tenantId);
     await autoAdjustCompensatoryOff(record, req.tenantId);
     
@@ -2164,8 +2175,9 @@ router.put('/api/attendance/:id', isAdmin, async (req, res) => {
         const allRecords = await storage.getAttendanceRecordsByEmployee(record.employeeId, req.tenantId);
         const newDateStr = getOTDateStr(new Date(record.timestamp));
         await deleteOTForDate(record.employeeId, req.tenantId, newDateStr);
-        // Recreate early-morning OT based on the new clock-in time
+        // Recreate early-morning OT and late attendance based on the new clock-in time
         await autoCreateOvertimeFromClockIn(record, req.tenantId);
+        await autoCreateLateAttendanceFromClockIn(record, req.tenantId);
         // Then re-run any paired clock-out OT for that same day
         const pairedClockOut = allRecords.find(r =>
           r.clockType === 'clock_out' &&
@@ -2219,6 +2231,7 @@ router.post('/api/attendance/:id/approve', isAdmin, async (req, res) => {
     await logAction(req, 'approve', 'attendance', record.id, employee?.name || 'Unknown', 'Attendance record approved');
     
     await autoCreateOvertimeFromClockIn(record, req.tenantId);
+    await autoCreateLateAttendanceFromClockIn(record, req.tenantId);
     await autoCreateOvertimeFromClockOut(record, req.tenantId);
     await autoAdjustCompensatoryOff(record, req.tenantId);
     

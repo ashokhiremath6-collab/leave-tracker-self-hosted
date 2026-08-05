@@ -140,6 +140,7 @@ export async function bootstrapDatabase() {
     await sql`ALTER TABLE employees ADD COLUMN IF NOT EXISTS custom_location_name varchar`;
     await sql`ALTER TABLE employees ADD COLUMN IF NOT EXISTS overtime_eligible boolean NOT NULL DEFAULT false`;
     await sql`ALTER TABLE employees ADD COLUMN IF NOT EXISTS mobile_number varchar`;
+    await sql`ALTER TABLE late_attendance ADD COLUMN IF NOT EXISTS deduction_amount real NOT NULL DEFAULT 0`;
 
     // One-time migration: recalculate overtime entries that used 18:30 start time → 18:00
     await sql`

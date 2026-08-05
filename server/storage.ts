@@ -1566,9 +1566,15 @@ export class DatabaseStorage implements IStorage {
     const actualMinutes = actualHour * 60 + actualMin;
     const lateMinutes = Math.max(0, actualMinutes - scheduledMinutes);
 
+    // Deduction = lateMinutes × hourlyRate (grossMonthlySalary / 200)
+    const employee = await this.getEmployee(record.employeeId, record.tenantId);
+    const hourlyRate = (employee?.grossMonthlySalary || 0) / 200;
+    const deductionAmount = Math.round((lateMinutes / 60) * hourlyRate * 100) / 100;
+
     const result = await db.insert(lateAttendance).values({
       ...record,
       lateMinutes,
+      deductionAmount,
     }).returning();
     return result[0];
   }

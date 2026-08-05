@@ -194,6 +194,7 @@ export const lateAttendance = pgTable("late_attendance", {
   scheduledTime: varchar("scheduled_time").notNull(), // HH:MM format (24-hour) - when they should arrive
   actualTime: varchar("actual_time").notNull(), // HH:MM format (24-hour) - when they actually arrived
   lateMinutes: integer("late_minutes").notNull(), // Calculated difference in minutes
+  deductionAmount: real("deduction_amount").notNull().default(0), // Salary deducted for late arrival (lateMinutes/60 × hourlyRate)
   reason: varchar("reason"), // Optional reason for being late
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => [
@@ -418,6 +419,7 @@ export const insertLateAttendanceSchema = createInsertSchema(lateAttendance).omi
   id: true,
   tenantId: true, // Will be injected by middleware
   lateMinutes: true, // Will be calculated
+  deductionAmount: true, // Will be calculated
   createdAt: true,
 }).extend({
   employeeId: z.string().min(1, "Employee is required"),
