@@ -41,10 +41,11 @@ export function getSession() {
   
   // Use PostgreSQL session store if DATABASE_URL is available, otherwise use memory store
   let sessionStore;
-  if (process.env.DATABASE_URL) {
+  const dbUrl = process.env.DATABASE_URL || process.env.NEON_DATABASE_URL;
+  if (dbUrl) {
     const pgStore = connectPg(session);
     sessionStore = new pgStore({
-      conString: process.env.DATABASE_URL,
+      conString: dbUrl,
       createTableIfMissing: true, // Allow table creation for easier setup
       ttl: sessionTtl,
       tableName: "sessions",
