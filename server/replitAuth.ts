@@ -66,6 +66,7 @@ export function getSession() {
     store: sessionStore,
     resave: false,
     saveUninitialized: false,
+    rolling: true, // Reset cookie maxAge on every response — keeps active users logged in
     cookie: {
       httpOnly: true,
       secure: isProduction, // Only secure cookies in production
@@ -375,7 +376,7 @@ export const isAuthenticated: RequestHandler = async (req, res, next) => {
     // external API, so it is safe to let them continue. Extend expires_at by 1 hour so
     // we don't re-attempt the failing refresh on every single request.
     console.log(`[Auth] Token refresh failed for ${user.claims?.email} on ${requestPath} — keeping session alive:`, (error as any)?.error || error);
-    user.expires_at = Math.floor(Date.now() / 1000) + 3600;
+    user.expires_at = Math.floor(Date.now() / 1000) + 7 * 24 * 3600; // extend 7 days so refresh failures don't cause frequent logouts
     // Save extended expires_at to the session store so it persists across server restarts
     if (req.session) {
       req.session.save((err) => {

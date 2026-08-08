@@ -20,9 +20,19 @@ function addTenantPrefix(url: string): string {
 }
 
 // Signal a session expiry to the app without doing an immediate redirect.
-// The App component listens for this and shows a friendly re-login screen.
-function signalSessionExpired() {
-  window.dispatchEvent(new CustomEvent('session-expired'));
+// First verify with /api/auth/user to avoid false positives (e.g. a 401 from
+// "user not found in org" when the Replit session is actually still valid).
+async function signalSessionExpired() {
+  try {
+    const check = await fetch('/api/auth/user', { credentials: 'include' });
+    if (check.status === 401) {
+      window.dispatchEvent(new CustomEvent('session-expired'));
+    }
+    // If /api/auth/user returns 200, session is fine — ignore the stray 401
+  } catch {
+    // Network error — assume session is gone
+    window.dispatchEvent(new CustomEvent('session-expired'));
+  }
 }
 
 // Default fetcher for React Query
