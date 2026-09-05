@@ -36,7 +36,8 @@ const getOidcConfig = memoize(
 );
 
 export function getSession() {
-  const sessionTtl = 7 * 24 * 60 * 60 * 1000; // 1 week
+  const sessionTtlMs = 365 * 24 * 60 * 60 * 1000; // 1 year
+  const sessionTtlSeconds = Math.floor(sessionTtlMs / 1000);
   const isProduction = process.env.NODE_ENV === 'production';
   
   // Use PostgreSQL session store if DATABASE_URL is available, otherwise use memory store
@@ -47,7 +48,7 @@ export function getSession() {
     sessionStore = new pgStore({
       conString: dbUrl,
       createTableIfMissing: true, // Allow table creation for easier setup
-      ttl: sessionTtl,
+      ttl: sessionTtlSeconds,
       tableName: "sessions",
     });
   } // Let express-session use default memory store if no DATABASE_URL
@@ -71,7 +72,7 @@ export function getSession() {
       httpOnly: true,
       secure: isProduction, // Only secure cookies in production
       sameSite: 'lax', // CSRF protection
-      maxAge: sessionTtl,
+      maxAge: sessionTtlMs,
     },
   });
 }
@@ -376,7 +377,7 @@ export const isAuthenticated: RequestHandler = async (req, res, next) => {
     // external API, so it is safe to let them continue. Extend expires_at by 1 hour so
     // we don't re-attempt the failing refresh on every single request.
     console.log(`[Auth] Token refresh failed for ${user.claims?.email} on ${requestPath} — keeping session alive:`, (error as any)?.error || error);
-    user.expires_at = Math.floor(Date.now() / 1000) + 7 * 24 * 3600; // extend 7 days so refresh failures don't cause frequent logouts
+    user.expires_at = Math.floor(Date.now() / 1000) + 365 * 24 * 3600; // preserve the authenticated app session for one year
     // Save extended expires_at to the session store so it persists across server restarts
     if (req.session) {
       req.session.save((err) => {
