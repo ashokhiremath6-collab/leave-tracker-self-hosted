@@ -171,6 +171,15 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
       return res.status(401).json({ message: "User not found or inactive" });
     }
 
+    // Removing an employee's email also prevents any previously linked account
+    // from accessing their now admin-managed record. Admin access is unchanged.
+    if (dbUser.role === 'employee' && dbUser.employeeId) {
+      const linkedEmployee = await storage.getEmployee(dbUser.employeeId, req.tenantId);
+      if (linkedEmployee && !linkedEmployee.email) {
+        return res.status(403).json({ message: "This employee record is admin-managed and has no app access" });
+      }
+    }
+
     // For employees: also get their employee record using email matching
     const employee = await storage.getEmployeeByEmail(userEmail, req.tenantId);
     

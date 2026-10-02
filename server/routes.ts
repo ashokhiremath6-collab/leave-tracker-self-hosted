@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { storage } from './storage';
-import { insertEmployeeSchema, insertLeaveRequestSchema, insertOvertimeEntrySchema, insertOrganizationSchema, insertLoanAccountSchema, insertLoanTransactionSchema, insertLateAttendanceSchema, insertDogWalkSchema, insertPenaltySchema, insertAttendanceRecordSchema, insertWorkLocationSchema, User, InsertAuditLog } from '@shared/schema';
+import { insertEmployeeSchema, updateEmployeeSchema, insertLeaveRequestSchema, insertOvertimeEntrySchema, insertOrganizationSchema, insertLoanAccountSchema, insertLoanTransactionSchema, insertLateAttendanceSchema, insertDogWalkSchema, insertPenaltySchema, insertAttendanceRecordSchema, insertWorkLocationSchema, User, InsertAuditLog } from '@shared/schema';
 import { tenantMiddleware, authMiddleware } from './middleware';
 import { isAuthenticated, isAdmin, isSuperAdmin } from './replitAuth';
 import { verifyLocation } from './imageVerification';
@@ -651,7 +651,7 @@ router.post('/api/employees', isAdmin, async (req, res) => {
   try {
     const validatedData = insertEmployeeSchema.parse(req.body);
     const employee = await storage.createEmployee({ ...validatedData, tenantId: req.tenantId });
-    await logAction(req, 'create', 'employee', employee.id, employee.name, `Created employee with email ${employee.email}`);
+    await logAction(req, 'create', 'employee', employee.id, employee.name, employee.email ? `Created employee with email ${employee.email}` : 'Created admin-managed employee without email');
     res.status(201).json(employee);
   } catch (error) {
     res.status(400).json({ error: 'Invalid employee data', details: error });
@@ -660,8 +660,12 @@ router.post('/api/employees', isAdmin, async (req, res) => {
 
 router.put('/api/employees/:id', isAdmin, async (req, res) => {
   try {
-    const validatedData = insertEmployeeSchema.partial().parse(req.body);
+    const validatedData = updateEmployeeSchema.parse(req.body);
     const existing = await storage.getEmployee(req.params.id, req.tenantId);
+    if (!existing) {
+      return res.status(404).json({ error: 'Employee not found' });
+    }
+    insertEmployeeSchema.parse({ ...existing, ...validatedData });
     const employee = await storage.updateEmployee(req.params.id, validatedData, req.tenantId);
     if (!employee) {
       return res.status(404).json({ error: 'Employee not found' });
@@ -1687,6 +1691,9 @@ router.put('/api/users/:id/employee', isSuperAdmin, async (req, res) => {
       const employee = await storage.getEmployee(employeeId, req.tenantId);
       if (!employee) {
         return res.status(404).json({ error: 'Employee not found' });
+      }
+      if (!employee.email) {
+        return res.status(400).json({ error: 'Employees without email are admin-managed and cannot be linked to an app login' });
       }
     }
     

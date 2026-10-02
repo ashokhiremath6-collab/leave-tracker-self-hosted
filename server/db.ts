@@ -52,7 +52,7 @@ export async function bootstrapDatabase() {
         id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
         tenant_id varchar NOT NULL REFERENCES organizations(id),
         name varchar NOT NULL,
-        email varchar NOT NULL,
+        email varchar,
         gross_monthly_salary real NOT NULL,
         join_date varchar NOT NULL,
         active boolean NOT NULL DEFAULT true

@@ -189,7 +189,7 @@ export default function EditEmployee() {
 
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
-                Email Address
+                Email Address <span className="text-gray-400 font-normal">(optional)</span>
               </label>
               <input
                 type="email"
@@ -197,16 +197,16 @@ export default function EditEmployee() {
                 name="email"
                 value={formData.email}
                 onChange={handleChange}
-                required
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 placeholder="Enter email address"
                 data-testid="input-email"
               />
+              <p className="mt-1 text-sm text-gray-500">Without email, this employee is admin-managed and cannot access the app.</p>
             </div>
 
             <div>
               <label htmlFor="mobileNumber" className="block text-sm font-medium text-gray-700 mb-1">
-                Mobile Number <span className="text-gray-400 font-normal">(optional)</span>
+                Mobile Number <span className="text-gray-400 font-normal">{formData.email.trim() ? "(optional)" : "(required without email)"}</span>
               </label>
               <input
                 type="tel"
@@ -214,6 +214,7 @@ export default function EditEmployee() {
                 name="mobileNumber"
                 value={formData.mobileNumber}
                 onChange={handleChange}
+                required={!formData.email.trim()}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 placeholder="e.g. +91 98765 43210"
                 data-testid="input-mobile"

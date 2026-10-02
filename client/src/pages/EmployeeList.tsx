@@ -322,7 +322,10 @@ export default function EmployeeList() {
                     <div className="font-medium text-gray-900">{employee.name}</div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="text-gray-600">{employee.email}</div>
+                    {employee.email
+                      ? <div className="text-gray-600">{employee.email}</div>
+                      : <div className="text-gray-500 text-sm">No email — admin-managed</div>
+                    }
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     {employee.mobileNumber

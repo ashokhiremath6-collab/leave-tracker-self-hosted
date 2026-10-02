@@ -197,7 +197,7 @@ export default function EmployeeDetail() {
               </div>
               <div>
                 <label className="text-sm font-medium text-gray-500">Email</label>
-                <p className="text-gray-900">{employee.email}</p>
+                <p className="text-gray-900">{employee.email || "No email — admin-managed (no app access)"}</p>
               </div>
               <div>
                 <label className="text-sm font-medium text-gray-500">Mobile</label>

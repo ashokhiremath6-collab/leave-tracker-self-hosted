@@ -83,7 +83,7 @@ export const employees = pgTable("employees", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   tenantId: varchar("tenant_id").notNull().references(() => organizations.id),
   name: varchar("name").notNull(),
-  email: varchar("email").notNull(),
+  email: varchar("email"), // Null for admin-managed employees without app access
   grossMonthlySalary: real("gross_monthly_salary").notNull(),
   overtimeRate: real("overtime_rate").default(0), // Hourly overtime rate
   joinDate: varchar("join_date").notNull(), // DD/MM/YYYY format
@@ -346,16 +346,34 @@ export const insertUserSchema = createInsertSchema(users).omit({
   role: z.enum(["admin", "employee", "super_admin"]).default("employee"),
 });
 
-export const insertEmployeeSchema = createInsertSchema(employees).omit({
+const employeeFieldsSchema = createInsertSchema(employees).omit({
   id: true,
   active: true,
   tenantId: true, // Will be injected by middleware
 }).extend({
   grossMonthlySalary: z.number().positive("Salary must be positive"),
   overtimeRate: z.number().min(0, "Overtime rate cannot be negative").optional(),
-  email: z.string().email("Invalid email format"),
+  email: z.preprocess(
+    value => typeof value === "string" ? value.trim() || null : value,
+    z.string().email("Invalid email format").nullable().optional(),
+  ),
+  mobileNumber: z.preprocess(
+    value => typeof value === "string" ? value.trim() || null : value,
+    z.string().refine(
+      value => /^[+\d\s().-]+$/.test(value) && value.replace(/\D/g, "").length >= 7 && value.replace(/\D/g, "").length <= 15,
+      "Enter a valid mobile number (7–15 digits)",
+    ).nullable().optional(),
+  ),
   joinDate: z.string().min(1, "Join date is required"),
 });
+
+export const insertEmployeeSchema = employeeFieldsSchema.refine(
+  employee => !!employee.email || !!employee.mobileNumber,
+  { message: "A mobile number is required when no email is provided", path: ["mobileNumber"] },
+);
+
+// Validate the merged employee with insertEmployeeSchema before saving an edit.
+export const updateEmployeeSchema = employeeFieldsSchema.partial();
 
 export const insertLeaveRequestSchema = createInsertSchema(leaveRequests).omit({
   id: true,

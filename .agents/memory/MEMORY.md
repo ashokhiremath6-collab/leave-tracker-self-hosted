@@ -1,0 +1,1 @@
+- [Admin-managed employees](admin-managed-employees.md) — mobile-only records are for the organisation admin’s private leave diary, not employee sign-in.

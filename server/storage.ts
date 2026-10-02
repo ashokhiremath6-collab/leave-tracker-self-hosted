@@ -410,6 +410,7 @@ export class MemStorage implements IStorage {
   }
 
   async getEmployeeByEmail(email: string, tenantId: string): Promise<Employee | undefined> {
+    if (!email?.trim()) return undefined;
     return Array.from(this.employees.values())
       .find(emp => emp.email === email && emp.tenantId === tenantId);
   }
@@ -419,6 +420,7 @@ export class MemStorage implements IStorage {
     const newEmployee: Employee = {
       id,
       ...employee,
+      email: employee.email ?? null,
       overtimeRate: employee.overtimeRate ?? null,
       active: true,
     };
@@ -1068,6 +1070,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getEmployeeByEmail(email: string, tenantId: string): Promise<Employee | undefined> {
+    if (!email?.trim()) return undefined;
     const result = await db.select().from(employees).where(and(eq(employees.email, email), eq(employees.tenantId, tenantId))).limit(1);
     return result[0];
   }
