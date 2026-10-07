@@ -5,6 +5,9 @@ import { useAuth } from "../hooks/useAuth";
 import { useTenant } from "../contexts/TenantContext";
 import { HouseholdReturnBar, openedFromHousehold } from "../components/household/HouseholdReturnBar";
 import { SalaryPaidCard } from "../components/salary/SalaryPaidCard";
+import { SalaryMonthSummary } from "../components/salary/SalaryMonthSummary";
+import { useSalaryMonthSummary } from "../hooks/useSalaryPayment";
+import { previousSalaryMonth } from "@shared/salary-payments";
 import { Users, IndianRupee, Plus, Trash2, Edit2, Save, X, GraduationCap, Baby, Loader2, History, TrendingUp, TrendingDown } from "lucide-react";
 
 interface SalaryRevision {
@@ -66,6 +69,18 @@ export default function SalaryStructure() {
   const { user } = useAuth();
   const { tenantSlug, tenantPath } = useTenant();
   const searchParams = new URLSearchParams(window.location.search);
+  const initialReportPeriod = (() => {
+    const monthParam = searchParams.get("month");
+    const yearParam = searchParams.get("year");
+    const month = monthParam === null ? NaN : Number(monthParam);
+    const year = yearParam === null ? NaN : Number(yearParam);
+    if (Number.isInteger(month) && month >= 1 && month <= 12 && Number.isInteger(year) && year >= 1900 && year <= 2100) {
+      return { month, year };
+    }
+    return previousSalaryMonth();
+  })();
+  const [reportMonth, setReportMonth] = useState(initialReportPeriod.month);
+  const [reportYear, setReportYear] = useState(initialReportPeriod.year);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>(() => searchParams.get("employeeId") || "");
   const [isEditing, setIsEditing] = useState(false);
   const [editForm, setEditForm] = useState<Record<string, number>>({});
@@ -79,6 +94,7 @@ export default function SalaryStructure() {
   const [editCustomForm, setEditCustomForm] = useState({ componentName: "", monthlyAmount: "" });
 
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
+  const monthSummary = useSalaryMonthSummary(reportMonth, reportYear, isAdmin);
   const invalidateSalaryPaymentQueries = () => {
     queryClient.invalidateQueries({ queryKey: ["salary-payments", tenantSlug] });
     queryClient.invalidateQueries({ queryKey: ["household-expenses", tenantSlug] });
@@ -286,16 +302,32 @@ export default function SalaryStructure() {
     : fixedTotal + childrenExpenditure + customMonthlyTotal;
 
   return (
-    <div className="p-4 md:p-6 max-w-4xl mx-auto">
+    <div className="p-4 md:p-6 max-w-6xl mx-auto">
       {openedFromHousehold(window.location.search) && <HouseholdReturnBar href={tenantPath("/household-expenses")} />}
       <div className="flex items-center gap-3 mb-6">
         <IndianRupee className="h-6 w-6 text-green-600" />
-        <h1 className="text-2xl font-bold dark:text-white">Salary Structure</h1>
+        <h1 className="text-2xl font-bold dark:text-white">Salary</h1>
       </div>
 
       {isAdmin && (
-        <div className="mb-6">
-          <label className="block text-sm font-medium mb-2 dark:text-gray-300">Select Employee</label>
+        <SalaryMonthSummary
+          month={reportMonth}
+          year={reportYear}
+          onMonthChange={setReportMonth}
+          onYearChange={setReportYear}
+          query={monthSummary}
+          initialUrlYear={initialReportPeriod.year > new Date().getFullYear() ? initialReportPeriod.year : undefined}
+          onSelectEmployee={employeeId => {
+            setSelectedEmployeeId(employeeId);
+            setIsEditing(false);
+          }}
+        />
+      )}
+
+      {isAdmin && (
+        <div className="mb-6 mt-8">
+          <label className="block text-sm font-medium mb-2 dark:text-gray-300">Employee salary details (optional)</label>
+          <p className="mb-2 text-sm text-gray-600 dark:text-gray-400">Choose an employee to view their current salary structure. Salary Paid opens for the reporting month selected above.</p>
           <select
             value={selectedEmployeeId}
             onChange={(e) => {
@@ -346,8 +378,9 @@ export default function SalaryStructure() {
           <SalaryPaidCard
             employeeId={activeEmployeeId}
             isAdmin={isAdmin}
-            initialMonth={searchParams.has("month") ? Number(searchParams.get("month")) : undefined}
-            initialYear={searchParams.has("year") ? Number(searchParams.get("year")) : undefined}
+            initialMonth={isAdmin ? reportMonth : searchParams.has("month") ? Number(searchParams.get("month")) : undefined}
+            initialYear={isAdmin ? reportYear : searchParams.has("year") ? Number(searchParams.get("year")) : undefined}
+            key={`${activeEmployeeId}-${reportMonth}-${reportYear}`}
           />
 
           {/* Fixed Salary Components */}

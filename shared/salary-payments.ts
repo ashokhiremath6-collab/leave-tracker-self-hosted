@@ -22,6 +22,33 @@ export interface SalaryPaymentSummary {
   source: "assumed" | "saved" | "legacy";
   notes: string | null;
 }
+
+export interface SalaryMonthSummary {
+  period: Period;
+  employeeCount: number;
+  monthlySalaryTotal: string;
+  overtimeTotal: string;
+  salaryDueTotal: string;
+  salaryPaidTotal: string;
+  employees: SalaryPaymentSummary[];
+  warnings: string[];
+}
+
+export function previousSalaryMonth(today = indiaToday()): { month: number; year: number } {
+  const year = Number(today.slice(0, 4));
+  const month = Number(today.slice(5, 7));
+  return month === 1 ? { month: 12, year: year - 1 } : { month: month - 1, year };
+}
+
+export function salaryMonthSummary(period: Period, records: SalaryPaymentSummary[], warnings: string[] = []): SalaryMonthSummary {
+  const total = (field: "monthlySalary" | "overtime" | "salaryDue" | "salaryPaid") =>
+    fromPaisa(records.reduce((sum, record) => sum + toPaisa(record[field]), BigInt(0)));
+  return {
+    period, employeeCount: records.length, monthlySalaryTotal: total("monthlySalary"),
+    overtimeTotal: total("overtime"), salaryDueTotal: total("salaryDue"), salaryPaidTotal: total("salaryPaid"),
+    employees: [...records].sort((a, b) => a.employeeName.localeCompare(b.employeeName)), warnings,
+  };
+}
 interface Staff {
   id: string; name: string; active: boolean; joinDate: string; grossMonthlySalary: number;
 }

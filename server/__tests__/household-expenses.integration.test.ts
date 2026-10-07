@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { eq } from "drizzle-orm";
+import { previousSalaryMonth } from "../../shared/salary-payments";
 
 // Explicit opt-in: fixtures are temporary development records, never production.
 const enabled = process.env.RUN_DATABASE_TESTS === "true" && process.env.NODE_ENV !== "production";
@@ -196,6 +197,32 @@ describe.skipIf(!enabled)("Household expenses HTTP + development database", () =
     expect((await call(`/salary-payments/${employeeId}`, "PUT", { ...value, salaryPaid: "-1" })).status).toBe(400);
     expect((await call(`/salary-payments/${employeeId}`, "PUT", { ...value, paymentDate: "2026-10-01" })).status).toBe(400);
   });
+  it("shows a last-month salary summary by default and employee breakdown for other months", async () => {
+    const previous = previousSalaryMonth();
+    const defaultReport = await call("/salary-payments/summary");
+    expect(defaultReport.status).toBe(200);
+    expect(defaultReport.data.period).toMatchObject(previous);
+    const august = await call("/salary-payments/summary?month=8&year=2026");
+    expect(august.status).toBe(200);
+    expect(august.data).toMatchObject({ employeeCount: 1, monthlySalaryTotal: "20000.00", overtimeTotal: "0.00", salaryDueTotal: "20000.00", salaryPaidTotal: "20000.00" });
+    expect(august.data.employees[0]).toMatchObject({ employeeId, source: "assumed", salaryPaid: "20000.00" });
+    const september = (await call("/salary-payments/summary?month=9&year=2026")).data;
+    const household = (await call("/report?month=9&year=2026")).data;
+    expect(september.salaryPaidTotal).toBe(household.salaryTotal);
+    expect(september.employees[0].salaryPaid).toBe("17000.50");
+    expect(september.employees[0].source).toBe("saved");
+    const beforeJoin = (await call("/salary-payments/summary?month=12&year=2025")).data;
+    expect(beforeJoin).toMatchObject({ employeeCount: 0, salaryPaidTotal: "0.00", employees: [] });
+  });
+
+  it("keeps organisation salary summaries admin-only and isolated by tenant", async () => {
+    expect((await call("/salary-payments/summary", "GET", undefined, tenant, "anonymous")).status).toBe(401);
+    expect((await call("/salary-payments/summary", "GET", undefined, tenant, "employee")).status).toBe(403);
+    expect((await call("/salary-payments/summary?month=9&year=2026", "GET", undefined, otherTenant)).data).toMatchObject({ employeeCount: 0, salaryPaidTotal: "0.00", employees: [] });
+    expect((await call("/salary-payments/summary?month=13&year=2026")).status).toBe(400);
+    expect((await call("/salary-payments/summary?month=9&year=invalid")).status).toBe(400);
+  });
+
   it("enters regular vendors and allocates them to categories and subcategories", async () => {
     expect((await call("/vendors")).data).toEqual([]);
     expect((await call("/vendors", "GET", undefined, tenant, "employee")).status).toBe(403);

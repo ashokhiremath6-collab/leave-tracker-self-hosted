@@ -1,7 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "../lib/queryClient";
 import { useTenant } from "../contexts/TenantContext";
-import type { SalaryPaymentSummary } from "@shared/salary-payments";
+import type { SalaryPaymentSummary, SalaryMonthSummary } from "@shared/salary-payments";
+
+export function useSalaryMonthSummary(month: number, year: number, enabled = true) {
+  const { tenantSlug } = useTenant();
+  return useQuery<SalaryMonthSummary>({
+    queryKey: ["salary-payments", tenantSlug, "summary", month, year],
+    queryFn: () => apiRequest(`/api/salary-payments/summary?month=${month}&year=${year}`),
+    enabled,
+    staleTime: 0,
+  });
+}
 
 export function useSalaryPayment(employeeId: string, month: number, year: number) {
   const { tenantSlug } = useTenant();

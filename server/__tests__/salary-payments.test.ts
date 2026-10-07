@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { monthPeriod } from "../../shared/household-expenses";
-import { salaryPaymentInputSchema, salaryPaymentsForPeriod, type SalaryInputs } from "../../shared/salary-payments";
+import { salaryPaymentInputSchema, salaryPaymentsForPeriod, salaryMonthSummary, previousSalaryMonth, type SalaryInputs } from "../../shared/salary-payments";
 
 const period = monthPeriod(9, 2026, "2026-10-07");
 const inputs = (): SalaryInputs => ({
@@ -10,6 +10,21 @@ const inputs = (): SalaryInputs => ({
 const summary = (data: SalaryInputs, selected = period) => salaryPaymentsForPeriod(selected, data, "2026-10-07").summaries[0];
 
 describe("Salary page paid-equals-due policy", () => {
+  it("defaults to the last calendar month, including across a January year boundary", () => {
+    expect(previousSalaryMonth("2026-10-07")).toEqual({ month: 9, year: 2026 });
+    expect(previousSalaryMonth("2026-01-01")).toEqual({ month: 12, year: 2025 });
+  });
+  it("aggregates each employee once with exact money and employee-wise detail", () => {
+    const first = { ...summary(inputs()), employeeName: "Zed", monthlySalary: "100.10", overtime: "0.20", salaryDue: "100.30", salaryPaid: "99.99" };
+    const second = { ...first, employeeId: "staff2", employeeName: "Amy", monthlySalary: "200.20", overtime: "0.30", salaryDue: "200.50", salaryPaid: "200.01" };
+    const report = salaryMonthSummary(period, [first, second], ["Fixture warning"]);
+    expect(report).toMatchObject({ employeeCount: 2, monthlySalaryTotal: "300.30", overtimeTotal: "0.50", salaryDueTotal: "300.80", salaryPaidTotal: "300.00", warnings: ["Fixture warning"] });
+    expect(report.employees.map(item => item.employeeName)).toEqual(["Amy", "Zed"]);
+    expect(report.employees[0]).toEqual(second);
+  });
+  it("returns explicit empty employee breakdown with zero totals for a successful empty period", () => {
+    expect(salaryMonthSummary(period, [])).toMatchObject({ employeeCount: 0, monthlySalaryTotal: "0.00", overtimeTotal: "0.00", salaryDueTotal: "0.00", salaryPaidTotal: "0.00", employees: [] });
+  });
   it("automatically assumes due equals paid without a new payment entry", () => {
     const result = summary(inputs());
     expect(result.salaryDue).toBe("20000.00");

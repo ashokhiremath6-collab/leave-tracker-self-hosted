@@ -4,7 +4,7 @@ import { ZodError } from "zod";
 import { householdDb as db } from "./household-db";
 import { employees, loanTransactions, overtimeEntries, salaryCustomComponents, salaryPeriodPayments, salaryRevisions, salaryStructures } from "@shared/schema";
 import { indiaToday, legacyDate, monthPeriod, fromPaisa, toPaisa, type Period } from "@shared/household-expenses";
-import { salaryPaymentInputSchema, salaryPaymentsForPeriod } from "@shared/salary-payments";
+import { salaryPaymentInputSchema, salaryPaymentsForPeriod, salaryMonthSummary, previousSalaryMonth } from "@shared/salary-payments";
 import { isAdmin } from "./replitAuth";
 
 export async function getSalaryPayments(tenantId: string, period: Period) {
@@ -45,6 +45,15 @@ function readPeriod(month: unknown, year: unknown) {
   const today = indiaToday();
   return monthPeriod(month === undefined ? Number(today.slice(5, 7)) : Number(month), year === undefined ? Number(today.slice(0, 4)) : Number(year), today);
 }
+salaryPaymentRouter.get("/summary", isAdmin, handle(async (req, res) => {
+  const previous = previousSalaryMonth();
+  let period: Period;
+  try { period = readPeriod(req.query.month ?? previous.month, req.query.year ?? previous.year); }
+  catch { return res.status(400).json({ error: "Invalid reporting month or year" }); }
+  const result = await getSalaryPayments(req.tenantId, period);
+  res.json(salaryMonthSummary(period, result.records, result.warnings));
+}));
+
 salaryPaymentRouter.get("/:employeeId", handle(async (req, res) => {
   const user = req.dbUser as unknown as { role: string; employeeId: string | null } | undefined;
   if (user?.role !== "admin" && user?.employeeId !== req.params.employeeId) return res.status(403).json({ error: "You can only view your own salary payment" });
