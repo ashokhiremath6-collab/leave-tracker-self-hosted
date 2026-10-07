@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { AlertCircle, ArrowLeft, RefreshCw, Store } from "lucide-react";
 import { Link } from "wouter";
-import { eligibleVendors, expenseInputSchema, indiaToday, categoryAvailable, type ExpenseInput, type HouseholdCategory, type HouseholdExpense, type HouseholdExpenseItem, type HouseholdVendor } from "@shared/household-expenses";
+import { eligibleVendors, expenseInputSchema, expenseItemsTotal, indiaToday, categoryAvailable, type ExpenseInput, type HouseholdCategory, type HouseholdExpense, type HouseholdExpenseItem, type HouseholdVendor } from "@shared/household-expenses";
 import { useTenant } from "../../contexts/TenantContext";
 import { ExpenseItems, type ExpenseItemDraft } from "./ExpenseItems";
 
@@ -20,9 +20,14 @@ export function ExpenseForm({ categories, vendors, vendorLoading, vendorError, o
   const [form, setForm] = useState<FormState>(() => emptyForm());
   const [items, setItems] = useState<ExpenseItemDraft[]>([]);
   const [itemsTouched, setItemsTouched] = useState(false);
+  const [entryMode, setEntryMode] = useState<"quick" | "itemised">(() => initial?.items?.length || initial?.quantity ? "itemised" : "quick");
+  const [confirmQuick, setConfirmQuick] = useState(false);
+  const [quickAmountStarted, setQuickAmountStarted] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
-    if (!initial) { setForm(emptyForm()); setItems([]); setItemsTouched(false); return; }
+    setConfirmQuick(false);
+    setQuickAmountStarted(false);
+    if (!initial) { setForm(emptyForm()); setItems([]); setItemsTouched(false); setEntryMode("quick"); return; }
     const regularVendor = initial.vendorId ? vendors.find(vendor => vendor.id === initial.vendorId) : undefined;
     setForm({
       expenseDate: initial.expenseDate.slice(0, 10), amount: initial.amount, description: initial.description,
@@ -31,13 +36,14 @@ export function ExpenseForm({ categories, vendors, vendorLoading, vendorError, o
       vendorId: initial.vendorId || "", vendorMode: regularVendor || initial.vendorId ? "regular" : initial.vendor ? "other" : "none",
       paymentMethod: initial.paymentMethod || "", notes: initial.notes || "",
     });
-    const savedItems = initial.items?.length
-      ? initial.items.map((item: HouseholdExpenseItem) => ({ id: newItemId(), name: item.name, quantity: item.quantity, unit: item.unit || "" }))
+     const savedItems = initial.items?.length
+       ? initial.items.map((item: HouseholdExpenseItem) => ({ id: newItemId(), name: item.name, quantity: item.quantity, unit: item.unit || "", ...(item.rate == null ? {} : { rate: item.rate }) }))
       : initial.quantity && /^\d{1,10}(\.\d{1,4})?$/.test(initial.quantity) && Number(initial.quantity) > 0
         ? [{ id: newItemId(), name: initial.description, quantity: initial.quantity, unit: initial.unit || "" }]
         : [];
     setItems(savedItems);
-    setItemsTouched(!!initial.items?.length);
+    setItemsTouched(false);
+    setEntryMode(initial.items?.length || initial.quantity ? "itemised" : "quick");
   }, [initial]);
 
   const get = (id: string) => categories.find(category => category.id === id);
@@ -55,14 +61,34 @@ export function ExpenseForm({ categories, vendors, vendorLoading, vendorError, o
   if (unchanged && initial?.vendorId && selectedRegular && !visibleRegular.some(vendor => vendor.id === selectedRegular.id)) visibleRegular.push(selectedRegular);
 
   const update = (key: keyof FormState, value: string) => setForm(previous => ({ ...previous, [key]: value }));
-  const updateItem = (id: string, field: "name" | "quantity" | "unit", value: string) => {
+  const hasAnyRate = entryMode === "itemised" && items.some(item => !!item.rate?.trim());
+  let calculatedTotal: string | null = null;
+  if (hasAnyRate) {
+    try { calculatedTotal = expenseItemsTotal(items); } catch { calculatedTotal = null; }
+  }
+  const chooseMode = (nextMode: "quick" | "itemised", confirmed = false) => {
+    if (nextMode === entryMode) return;
+    const hasSavedItemDetails = !!initial && (!!initial.items?.length || !!initial.quantity);
+    if (nextMode === "quick" && hasSavedItemDetails && !confirmed) {
+      setConfirmQuick(true);
+      return;
+    }
+    if (nextMode === "quick" && !quickAmountStarted) {
+      if (initial) setForm(previous => ({ ...previous, amount: initial.amount }));
+      setQuickAmountStarted(true);
+    }
+    setConfirmQuick(false);
+    setEntryMode(nextMode);
+    setError("");
+  };
+  const updateItem = (id: string, field: "name" | "quantity" | "unit" | "rate", value: string) => {
     setItemsTouched(true);
     setItems(previous => previous.map(item => item.id === id ? { ...item, [field]: value } : item));
   };
   const addItem = () => {
     if (items.length >= 100) return;
     setItemsTouched(true);
-    setItems(previous => previous.length >= 100 ? previous : [...previous, { id: newItemId(), name: "", quantity: "", unit: "" }]);
+    setItems(previous => previous.length >= 100 ? previous : [...previous, { id: newItemId(), name: "", quantity: "", unit: "", rate: "" }]);
   };
   const removeItem = (id: string) => {
     setItemsTouched(true);
@@ -98,17 +124,30 @@ export function ExpenseForm({ categories, vendors, vendorLoading, vendorError, o
     if (form.vendorMode === "regular" && vendorLoading) { setError("Wait for the regular vendor list to finish loading."); return; }
     if (form.vendorMode === "regular" && !visibleRegular.some(vendor => vendor.id === form.vendorId)) { setError("This regular vendor is not available for the selected category path."); return; }
     if (form.vendorMode === "other" && !form.vendor.trim()) { setError("Enter the vendor name."); return; }
-    if (items.length > 100) { setError("An expense can have at most 100 items."); return; }
-    for (const item of items) {
+    if (entryMode === "itemised" && items.length > 100) { setError("An expense can have at most 100 items."); return; }
+    if (entryMode === "itemised" && !items.length) { setError("Add at least one item, or switch to Quick total."); return; }
+    if (entryMode === "itemised") for (const item of items) {
       if (!item.name.trim() || !item.quantity.trim()) { setError("Complete the item name and quantity for each row, or remove the incomplete row."); return; }
       if (!/^\d{1,10}(\.\d{1,4})?$/.test(item.quantity.trim()) || Number(item.quantity) <= 0) { setError("Each item quantity must be a positive number with up to four decimal places."); return; }
     }
-    const itemValues = items.map(item => ({ name: item.name.trim(), quantity: item.quantity.trim(), unit: item.unit.trim() || null }));
+    const allowUnpricedExisting = !!initial && !itemsTouched;
+    if (entryMode === "itemised" && items.length && hasAnyRate && items.some(item => !item.rate?.trim())) { setError("Add a rate for every item before calculating the purchase total."); return; }
+    if (entryMode === "itemised" && items.length && !hasAnyRate && !allowUnpricedExisting) { setError("Enter a rate for each item to calculate the purchase total."); return; }
+    if (entryMode === "itemised") for (const item of items) {
+      const rate = item.rate?.trim();
+      if (rate && !/^\d{1,12}(\.\d{1,2})?$/.test(rate)) { setError("Each rate must be a non-negative INR amount with up to 12 digits and two decimal places."); return; }
+    }
+    if (entryMode === "itemised" && hasAnyRate && calculatedTotal === null) { setError("Complete valid quantities and rates for every item to calculate a purchase total."); return; }
+    const itemValues = entryMode === "quick" ? [] : items.map(item => ({
+      name: item.name.trim(), quantity: item.quantity.trim(), unit: item.unit.trim() || null,
+      ...(item.rate?.trim() ? { rate: item.rate.trim() } : {}),
+    }));
     const keepLegacyOnly = !!initial && !initial.items?.length && !items.length && !itemsTouched;
-    const legacyQuantity = items.length ? itemValues[0].quantity : keepLegacyOnly ? form.quantity || null : null;
-    const legacyUnit = items.length ? itemValues[0].unit : keepLegacyOnly ? form.unit || null : null;
+    const legacyQuantity = entryMode === "quick" ? null : items.length ? itemValues[0].quantity : keepLegacyOnly ? form.quantity || null : null;
+    const legacyUnit = entryMode === "quick" ? keepLegacyOnly ? form.unit || null : null : items.length ? itemValues[0].unit : keepLegacyOnly ? form.unit || null : null;
     const parsed = expenseInputSchema.safeParse({
       ...form,
+      amount: entryMode === "itemised" && items.length && hasAnyRate ? calculatedTotal! : form.amount,
       subcategoryId: form.subcategoryId || null, subsubcategoryId: form.subsubcategoryId || null,
       quantity: legacyQuantity, unit: legacyUnit, ...(keepLegacyOnly ? {} : { items: itemValues }), vendor: form.vendorMode === "none" ? null : form.vendor || null,
       vendorId: form.vendorMode === "regular" ? form.vendorId : null,
@@ -125,9 +164,23 @@ export function ExpenseForm({ categories, vendors, vendorLoading, vendorError, o
         <button type="button" disabled={saving} onClick={onCancel} aria-label="Back to Household Expenses" className="flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-lg border border-slate-300 px-3 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"><ArrowLeft size={18} /> Back</button>
       </div>
       <form onSubmit={submit} className="space-y-5 px-5 py-5 sm:px-6">
+        <fieldset className="rounded-xl border border-[#d8dfd7] bg-[#f3f5ef] p-3.5">
+          <legend className="px-1 text-sm font-semibold text-slate-800">How would you like to record this?</legend>
+          <div role="radiogroup" aria-label="Expense entry mode" className="grid gap-2 sm:grid-cols-2">
+            <button type="button" role="radio" aria-checked={entryMode === "quick"} onClick={() => chooseMode("quick")} className={`min-h-[76px] rounded-lg border px-3.5 py-3 text-left transition-colors ${entryMode === "quick" ? "border-teal-800 bg-white ring-2 ring-teal-800/15" : "border-slate-200 bg-white/60 hover:border-teal-700/50 hover:bg-white"}`}>
+              <span className="block text-sm font-semibold text-slate-900">Quick total</span>
+              <span className="mt-1 block text-xs leading-5 text-slate-600">One description and a manually entered purchase amount.</span>
+            </button>
+            <button type="button" role="radio" aria-checked={entryMode === "itemised"} onClick={() => chooseMode("itemised")} className={`min-h-[76px] rounded-lg border px-3.5 py-3 text-left transition-colors ${entryMode === "itemised" ? "border-teal-800 bg-white ring-2 ring-teal-800/15" : "border-slate-200 bg-white/60 hover:border-teal-700/50 hover:bg-white"}`}>
+              <span className="block text-sm font-semibold text-slate-900">Itemised</span>
+              <span className="mt-1 block text-xs leading-5 text-slate-600">Record quantities and rates; calculate line amounts and the purchase total.</span>
+            </button>
+          </div>
+          {entryMode === "quick" && items.length > 0 && <p className="mt-2 px-1 text-xs leading-5 text-slate-600">Item details stay in this form if you switch back, but are not included in a Quick total.</p>}
+        </fieldset>
         <div className="grid gap-4 sm:grid-cols-2">
           <div><label htmlFor="expense-date" className="mb-1.5 block text-sm font-medium text-slate-700">Date <span className="text-rose-700">*</span></label><input id="expense-date" type="date" required value={form.expenseDate} onChange={e => update("expenseDate", e.target.value)} className={controlClass} /></div>
-          <div><label htmlFor="expense-amount" className="mb-1.5 block text-sm font-medium text-slate-700">Amount (INR) <span className="text-rose-700">*</span></label><div className="relative"><span aria-hidden="true" className="absolute left-3 top-3 text-sm text-slate-500">₹</span><input id="expense-amount" type="number" inputMode="decimal" min="0" step="0.01" required value={form.amount} onChange={e => update("amount", e.target.value)} placeholder="0.00" className={`${controlClass} pl-8`} /></div><p className="mt-1 text-xs text-slate-500">Up to two decimal places.</p></div>
+          <div><label htmlFor="expense-amount" className="mb-1.5 block text-sm font-medium text-slate-700">{entryMode === "quick" ? "Amount (INR)" : "Purchase total (INR)"} <span className="text-rose-700">*</span></label><div className="relative"><span aria-hidden="true" className="absolute left-3 top-3 text-sm text-slate-500">₹</span><input id="expense-amount" type="text" inputMode="decimal" required readOnly={hasAnyRate} value={hasAnyRate ? calculatedTotal ?? "" : form.amount} onChange={e => update("amount", e.target.value)} placeholder={hasAnyRate ? "Complete all item rates" : "0.00"} className={`${controlClass} pl-8 ${hasAnyRate ? "cursor-not-allowed bg-[#f1f3ed] font-semibold tabular-nums" : ""}`} /></div><p className="mt-1 text-xs text-slate-500">{entryMode === "quick" ? "Enter the full purchase amount. Item details are not included in Quick total." : hasAnyRate ? calculatedTotal === null ? "Add a valid rate for every item to calculate this total." : "Calculated from each item amount (quantity × rate)." : "Enter the saved purchase amount, or add rates below to calculate it."}</p></div>
           <div className="sm:col-span-2"><label htmlFor="expense-description" className="mb-1.5 block text-sm font-medium text-slate-700">Description <span className="text-rose-700">*</span></label><input id="expense-description" required maxLength={250} value={form.description} onChange={e => update("description", e.target.value)} placeholder="What was purchased?" className={controlClass} /></div>
         </div>
         <fieldset className="rounded-xl border border-slate-200 bg-[#f7f7f1] p-4"><legend className="px-1 text-sm font-semibold text-slate-800">Category</legend><div className="grid gap-3 sm:grid-cols-3">
@@ -137,7 +190,7 @@ export function ExpenseForm({ categories, vendors, vendorLoading, vendorError, o
         </div><p className="mt-2 text-xs text-slate-500">Archived category selections can stay on an existing expense, but cannot be newly assigned.</p>
           {rootOptions.length === 0 && <p className="mt-2 text-sm text-amber-900">No active categories are available. <Link href={tenantPath("/household-expenses/categories")} className="font-semibold underline">Manage categories</Link></p>}
         </fieldset>
-         <ExpenseItems items={items} onChange={updateItem} onRemove={removeItem} onAdd={addItem} />
+          {entryMode === "itemised" && <ExpenseItems items={items} onChange={updateItem} onRemove={removeItem} onAdd={addItem} />}
          <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="expense-vendor-choice" className="mb-1.5 block text-sm font-medium text-slate-700">Shop or vendor <span className="text-xs font-normal text-slate-500">Optional</span></label>
@@ -160,6 +213,16 @@ export function ExpenseForm({ categories, vendors, vendorLoading, vendorError, o
           <button type="submit" disabled={saving || (vendorLoading && form.vendorMode === "regular")} className="min-h-11 rounded-lg bg-teal-900 px-5 text-sm font-semibold text-white hover:bg-teal-950 disabled:opacity-60">{saving ? "Saving…" : initial ? "Save changes" : "Save expense"}</button>
         </div>
       </form>
+      {confirmQuick && <div className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/45 p-0 sm:items-center sm:p-4" onMouseDown={event => { if (event.target === event.currentTarget) setConfirmQuick(false); }}>
+        <section role="alertdialog" aria-modal="true" aria-labelledby="switch-quick-title" className="w-full max-w-md rounded-t-2xl border border-slate-200 bg-[#fffefa] p-5 shadow-2xl sm:rounded-2xl">
+          <h3 id="switch-quick-title" className="text-base font-semibold text-slate-900">Switch to Quick total?</h3>
+          <p className="mt-2 text-sm leading-6 text-slate-600">Saving in Quick total keeps one description and the purchase amount, and removes the saved item details. The existing total will be used as your starting amount.</p>
+          <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button type="button" onClick={() => setConfirmQuick(false)} className="min-h-11 rounded-lg border border-slate-300 px-4 text-sm font-medium text-slate-700 hover:bg-slate-50">Keep item details</button>
+            <button type="button" onClick={() => chooseMode("quick", true)} className="min-h-11 rounded-lg bg-teal-900 px-4 text-sm font-semibold text-white hover:bg-teal-950">Continue with Quick total</button>
+          </div>
+        </section>
+      </div>}
     </section>
   </div>;
 }

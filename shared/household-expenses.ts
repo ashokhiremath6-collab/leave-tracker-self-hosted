@@ -72,11 +72,33 @@ export function eligibleVendors(vendors: HouseholdVendor[], categoryIds: string[
   return vendors.filter(vendor => !vendor.archived && vendor.categoryIds.some(id => categoryIds.includes(id)));
 }
 
+function itemAmountPaisa(item: { quantity: string; rate?: string | null }): bigint | null {
+  if (item.rate === undefined || item.rate === null || item.rate.trim() === "") return null;
+  const quantity = item.quantity.trim();
+  if (!/^\d{1,10}(\.\d{1,4})?$/.test(quantity) || Number(quantity) <= 0) throw new Error("Enter a valid positive quantity");
+  const [whole, fraction = ""] = quantity.split(".");
+  const scaledQuantity = BigInt(whole) * BigInt(10000) + BigInt(fraction.padEnd(4, "0"));
+  return (scaledQuantity * toPaisa(item.rate.trim()) + BigInt(5000)) / BigInt(10000);
+}
+
+export function expenseItemAmount(item: { quantity: string; rate?: string | null }): string | null {
+  const amount = itemAmountPaisa(item);
+  return amount === null ? null : fromPaisa(amount);
+}
+
+export function expenseItemsTotal(items: readonly { quantity: string; rate?: string | null }[]): string | null {
+  if (!items.length) return null;
+  const amounts = items.map(itemAmountPaisa);
+  if (amounts.some(amount => amount === null)) return null;
+  return fromPaisa(amounts.reduce<bigint>((sum, amount) => sum + amount!, BigInt(0)));
+}
+
 export const householdExpenseItemSchema = z.object({
   name: z.string().trim().min(1, "Item name is required").max(250),
   quantity: z.string().trim().regex(/^\d{1,10}(\.\d{1,4})?$/, "Enter a valid item quantity")
     .refine(value => Number(value) > 0, "Item quantity must be positive"),
   unit: optionalText(50),
+  rate: z.string().trim().regex(/^\d{1,12}(\.\d{1,2})?$/, "Enter a non-negative rate with at most two decimal places").transform(money).nullish(),
 });
 export type HouseholdExpenseItem = z.output<typeof householdExpenseItemSchema>;
 
@@ -94,10 +116,20 @@ export const expenseInputSchema = z.object({
   vendorMode: z.enum(["none", "regular", "other"]).optional(),
   paymentMethod: optionalText(80), notes: optionalText(2000),
 }).superRefine((value, context) => {
+  const priced = value.items?.some(item => item.rate !== undefined && item.rate !== null);
+  if (priced && value.items?.some(item => item.rate === undefined || item.rate === null)) {
+    context.addIssue({ code: "custom", path: ["items"], message: "Enter a rate for every item to calculate the purchase total" });
+  } else if (priced && value.items!.every(item => householdExpenseItemSchema.safeParse(item).success)) {
+    const total = expenseItemsTotal(value.items!);
+    if (total !== null && !/^\d{1,12}\.\d{2}$/.test(total)) context.addIssue({ code: "custom", path: ["amount"], message: "Purchase total cannot exceed 999999999999.99" });
+  }
   if (value.vendorMode === "other" && !value.vendor) context.addIssue({ code: "custom", path: ["vendor"], message: "Enter the new vendor's name" });
   if (value.vendorMode === "regular" && !value.vendorId) context.addIssue({ code: "custom", path: ["vendorId"], message: "Select a regular vendor" });
   if (value.vendorId && (value.vendorMode === "other" || value.vendorMode === "none")) context.addIssue({ code: "custom", path: ["vendorId"], message: "Choose either a regular vendor or Other" });
-}).transform(({ vendorMode, ...values }) => values);
+}).transform(({ vendorMode, ...values }) => {
+  const total = values.items ? expenseItemsTotal(values.items) : null;
+  return { ...values, amount: total ?? values.amount };
+});
 export type ExpenseInput = z.input<typeof expenseInputSchema>;
 export type ExpenseValues = z.output<typeof expenseInputSchema>;
 export interface HouseholdCategory {

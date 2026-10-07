@@ -326,4 +326,23 @@ describe.skipIf(!enabled)("Household expenses HTTP + development database", () =
     const retained = await call(`/entries/${unitOnly.data.id}`, "PUT", { ...input, quantity: null, description: "Updated unit-only description" });
     expect(retained.data).toMatchObject({ quantity: null, unit: "kg", items: [] });
   });
+  it("calculates priced expense totals on the server, recomputes edits and supports a grouped quick total", async () => {
+    const input = { expenseDate: "2026-10-01", amount: "4150.00", description: "Priced vegetables", categoryId: vendorElse };
+    const items = [{ name: "Tomatoes", quantity: "2.5", unit: "kg", rate: "40.10" }, { name: "Beans", quantity: "3", unit: "kg", rate: "10" }];
+    const before = (await call("/report?month=10&year=2026")).data.householdTotal;
+    const created = await call("/entries", "POST", { ...input, items });
+    expect(created.status).toBe(201);
+    expect(created.data.amount).toBe("130.25");
+    expect(created.data.items[1].rate).toBe("10.00");
+    expect(toPaisa((await call("/report?month=10&year=2026")).data.householdTotal) - toPaisa(before)).toBe(BigInt(13025));
+    const edited = await call(`/entries/${created.data.id}`, "PUT", { ...input, items: [{ ...items[0], quantity: "1.25" }, items[1]] });
+    expect(edited.data.amount).toBe("80.13");
+    const metadata = await call(`/entries/${created.data.id}`, "PUT", { ...input, description: "Updated description only" });
+    expect(metadata.data.amount).toBe("80.13");
+    const grouped = await call(`/entries/${created.data.id}`, "PUT", { ...input, amount: "600", items: [], quantity: null, unit: null });
+    expect(grouped.data).toMatchObject({ amount: "600.00", items: [], quantity: null, unit: null });
+    expect(toPaisa((await call("/report?month=10&year=2026")).data.householdTotal) - toPaisa(before)).toBe(BigInt(60000));
+    expect((await call("/entries", "POST", { ...input, items: [{ ...items[0], rate: "abc" }] })).status).toBe(400);
+    expect((await call("/entries", "POST", { ...input, items: [items[0], { name: "Other", quantity: "1" }] })).status).toBe(400);
+  });
 }, 15000);

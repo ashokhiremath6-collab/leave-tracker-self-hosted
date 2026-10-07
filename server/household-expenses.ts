@@ -8,7 +8,7 @@ import { SALARY_PAGE_BASIS } from "@shared/salary-payments";
 import {
   categoryInputSchema, categoryUpdateSchema, expenseInputSchema, expenditureReport,
   monthPeriod, indiaToday, categoryAvailable, legacyDate, validateExpenseCategories,
-  fromPaisa, toPaisa, vendorInputSchema, vendorUpdateSchema, eligibleVendors,
+  fromPaisa, toPaisa, vendorInputSchema, vendorUpdateSchema, eligibleVendors, expenseItemsTotal,
   type ExpenseValues, type HouseholdExpense,
 } from "@shared/household-expenses";
 
@@ -152,7 +152,8 @@ householdRouter.put("/entries/:id", handle(async (req, res) => {
   const vendor = await expenseVendor(req.tenantId, values, existing);
   const first = values.items?.[0];
   const itemFields = values.items === undefined ? {} : { items: values.items, quantity: first?.quantity || null, unit: first?.unit || null };
-  const [entry] = await db.update(householdExpenses).set({ ...values, ...itemFields, ...vendor, updatedAt: new Date() }).where(where).returning();
+  const amount = (values.items === undefined ? expenseItemsTotal(existing.items) : null) ?? values.amount;
+  const [entry] = await db.update(householdExpenses).set({ ...values, ...itemFields, ...vendor, amount, updatedAt: new Date() }).where(where).returning();
   if (!entry) throw new InputError("Expense not found", 404);
   res.json(entry);
 }));
