@@ -4,3 +4,4 @@
 - [Database connector verification](database-connector-verification.md) — verify empty results and write-returned rows, not just a successful connectivity query.
 - [Household navigation](household-navigation.md) — user requires an always-visible back button on every Household Expenses sub-screen.
 - [Household vendors](household-vendors.md) — regular vendors are category-linked; choosing Other requires a name; past expense vendor names must remain stable.
+- [Household item quantities](household-items.md) — multiple item quantities belong to one purchase; count the purchase amount only once.

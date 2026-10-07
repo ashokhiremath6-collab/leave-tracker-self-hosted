@@ -136,7 +136,9 @@ householdRouter.post("/entries", handle(async (req, res) => {
   try { validateExpenseCategories(values, await categoriesFor(req.tenantId)); }
   catch (error: any) { throw new InputError(error.message); }
   const vendor = await expenseVendor(req.tenantId, values);
-  const [entry] = await db.insert(householdExpenses).values({ ...values, ...vendor, tenantId: req.tenantId }).returning();
+  const first = values.items?.[0];
+  const itemFields = values.items === undefined ? {} : { items: values.items, quantity: first?.quantity || null, unit: first?.unit || null };
+  const [entry] = await db.insert(householdExpenses).values({ ...values, ...itemFields, ...vendor, tenantId: req.tenantId }).returning();
   res.status(201).json(entry);
 }));
 
@@ -148,7 +150,9 @@ householdRouter.put("/entries/:id", handle(async (req, res) => {
   try { validateExpenseCategories(values, await categoriesFor(req.tenantId), existing); }
   catch (error: any) { throw new InputError(error.message); }
   const vendor = await expenseVendor(req.tenantId, values, existing);
-  const [entry] = await db.update(householdExpenses).set({ ...values, ...vendor, updatedAt: new Date() }).where(where).returning();
+  const first = values.items?.[0];
+  const itemFields = values.items === undefined ? {} : { items: values.items, quantity: first?.quantity || null, unit: first?.unit || null };
+  const [entry] = await db.update(householdExpenses).set({ ...values, ...itemFields, ...vendor, updatedAt: new Date() }).where(where).returning();
   if (!entry) throw new InputError("Expense not found", 404);
   res.json(entry);
 }));

@@ -61,7 +61,13 @@ function ExpenseRows({ entries, categories, onEdit, onDelete }: { entries: House
     return <article key={entry.id} className="flex items-start justify-between gap-3 px-4 py-3 sm:px-5">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><p className="truncate font-medium text-slate-800">{entry.description}</p><time className="shrink-0 text-xs text-slate-500">{formatDate(entry.expenseDate)}</time></div>
-        <p className="mt-1 truncate text-xs text-slate-500">{[category, subcategory, leaf].filter(Boolean).join(" / ")}{entry.vendor ? ` · ${entry.vendor}` : ""}{entry.quantity ? ` · ${entry.quantity}${entry.unit ? ` ${entry.unit}` : ""}` : ""}</p>
+        <p className="mt-1 text-xs text-slate-500">{[category, subcategory, leaf].filter(Boolean).join(" / ")}{entry.vendor ? ` · ${entry.vendor}` : ""}{!entry.items?.length && entry.quantity ? ` · ${entry.quantity}${entry.unit ? ` ${entry.unit}` : ""}` : ""}</p>
+        {!!entry.items?.length && <ul aria-label="Items in this expense" className="mt-2 space-y-1.5 text-xs text-slate-700">
+          {entry.items.map((item, index) => <li key={`${entry.id}-item-${index}`} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <span className="min-w-0 break-words font-medium">{item.name}</span>
+            <span className="text-slate-500">{item.quantity}{item.unit ? ` ${item.unit}` : ""}</span>
+          </li>)}
+        </ul>}
         {entry.paymentMethod && <p className="mt-1 text-xs text-slate-500">Paid by {entry.paymentMethod}</p>}
         {entry.notes && <p className="mt-1 break-words text-xs text-slate-600">{entry.notes}</p>}
       </div>

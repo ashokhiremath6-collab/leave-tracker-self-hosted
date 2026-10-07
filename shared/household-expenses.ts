@@ -72,6 +72,14 @@ export function eligibleVendors(vendors: HouseholdVendor[], categoryIds: string[
   return vendors.filter(vendor => !vendor.archived && vendor.categoryIds.some(id => categoryIds.includes(id)));
 }
 
+export const householdExpenseItemSchema = z.object({
+  name: z.string().trim().min(1, "Item name is required").max(250),
+  quantity: z.string().trim().regex(/^\d{1,10}(\.\d{1,4})?$/, "Enter a valid item quantity")
+    .refine(value => Number(value) > 0, "Item quantity must be positive"),
+  unit: optionalText(50),
+});
+export type HouseholdExpenseItem = z.output<typeof householdExpenseItemSchema>;
+
 export const expenseInputSchema = z.object({
   expenseDate: z.string().refine(validDate, "Enter a valid expense date"),
   amount: z.string().trim().regex(/^\d{1,12}(\.\d{1,2})?$/, "Enter a non-negative amount with at most two decimal places").transform(money),
@@ -81,6 +89,7 @@ export const expenseInputSchema = z.object({
   subsubcategoryId: z.string().min(1).nullish().transform(value => value || null),
   quantity: z.string().trim().regex(/^\d{1,10}(\.\d{1,4})?$/, "Enter a valid quantity").refine(value => Number(value) > 0, "Quantity must be positive").nullish().transform(value => value || null),
   unit: optionalText(50), vendor: optionalText(150),
+  items: z.array(householdExpenseItemSchema).max(100, "An expense can contain at most 100 items").optional(),
   vendorId: z.string().min(1).nullish(),
   vendorMode: z.enum(["none", "regular", "other"]).optional(),
   paymentMethod: optionalText(80), notes: optionalText(2000),

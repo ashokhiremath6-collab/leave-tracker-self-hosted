@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, ArrowLeft, RefreshCw, Store } from "lucide-react";
 import { Link } from "wouter";
-import { eligibleVendors, expenseInputSchema, indiaToday, categoryAvailable, type ExpenseInput, type HouseholdCategory, type HouseholdExpense, type HouseholdVendor } from "@shared/household-expenses";
+import { eligibleVendors, expenseInputSchema, indiaToday, categoryAvailable, type ExpenseInput, type HouseholdCategory, type HouseholdExpense, type HouseholdExpenseItem, type HouseholdVendor } from "@shared/household-expenses";
 import { useTenant } from "../../contexts/TenantContext";
+import { ExpenseItems, type ExpenseItemDraft } from "./ExpenseItems";
 
 type FormState = {
   expenseDate: string; amount: string; description: string; categoryId: string;
@@ -11,13 +12,17 @@ type FormState = {
 };
 const emptyForm = (): FormState => ({ expenseDate: indiaToday(), amount: "", description: "", categoryId: "", subcategoryId: "", subsubcategoryId: "", quantity: "", unit: "", vendor: "", vendorId: "", vendorMode: "none", paymentMethod: "", notes: "" });
 const controlClass = "min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-teal-800 focus:ring-2 focus:ring-teal-800/20";
+let itemIdCounter = 0;
+const newItemId = () => `expense-item-${++itemIdCounter}`;
 
 export function ExpenseForm({ categories, vendors, vendorLoading, vendorError, onRetryVendors, initial, saving, apiError, onCancel, onSubmit }: { categories: HouseholdCategory[]; vendors: HouseholdVendor[]; vendorLoading: boolean; vendorError: unknown; onRetryVendors: () => void; initial: HouseholdExpense | null; saving: boolean; apiError: string | null; onCancel: () => void; onSubmit: (values: ExpenseInput) => void }) {
   const { tenantPath } = useTenant();
   const [form, setForm] = useState<FormState>(() => emptyForm());
+  const [items, setItems] = useState<ExpenseItemDraft[]>([]);
+  const [itemsTouched, setItemsTouched] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
-    if (!initial) { setForm(emptyForm()); return; }
+    if (!initial) { setForm(emptyForm()); setItems([]); setItemsTouched(false); return; }
     const regularVendor = initial.vendorId ? vendors.find(vendor => vendor.id === initial.vendorId) : undefined;
     setForm({
       expenseDate: initial.expenseDate.slice(0, 10), amount: initial.amount, description: initial.description,
@@ -26,6 +31,13 @@ export function ExpenseForm({ categories, vendors, vendorLoading, vendorError, o
       vendorId: initial.vendorId || "", vendorMode: regularVendor || initial.vendorId ? "regular" : initial.vendor ? "other" : "none",
       paymentMethod: initial.paymentMethod || "", notes: initial.notes || "",
     });
+    const savedItems = initial.items?.length
+      ? initial.items.map((item: HouseholdExpenseItem) => ({ id: newItemId(), name: item.name, quantity: item.quantity, unit: item.unit || "" }))
+      : initial.quantity && /^\d{1,10}(\.\d{1,4})?$/.test(initial.quantity) && Number(initial.quantity) > 0
+        ? [{ id: newItemId(), name: initial.description, quantity: initial.quantity, unit: initial.unit || "" }]
+        : [];
+    setItems(savedItems);
+    setItemsTouched(!!initial.items?.length);
   }, [initial]);
 
   const get = (id: string) => categories.find(category => category.id === id);
@@ -43,6 +55,19 @@ export function ExpenseForm({ categories, vendors, vendorLoading, vendorError, o
   if (unchanged && initial?.vendorId && selectedRegular && !visibleRegular.some(vendor => vendor.id === selectedRegular.id)) visibleRegular.push(selectedRegular);
 
   const update = (key: keyof FormState, value: string) => setForm(previous => ({ ...previous, [key]: value }));
+  const updateItem = (id: string, field: "name" | "quantity" | "unit", value: string) => {
+    setItemsTouched(true);
+    setItems(previous => previous.map(item => item.id === id ? { ...item, [field]: value } : item));
+  };
+  const addItem = () => {
+    if (items.length >= 100) return;
+    setItemsTouched(true);
+    setItems(previous => previous.length >= 100 ? previous : [...previous, { id: newItemId(), name: "", quantity: "", unit: "" }]);
+  };
+  const removeItem = (id: string) => {
+    setItemsTouched(true);
+    setItems(previous => previous.filter(item => item.id !== id));
+  };
   const changeRoot = (categoryId: string) => setForm(previous => ({ ...previous, categoryId, subcategoryId: "", subsubcategoryId: "", vendor: "", vendorId: "", vendorMode: "none" }));
   const changeSub = (subcategoryId: string) => {
     const nextPath = [form.categoryId, subcategoryId].filter(Boolean);
@@ -73,10 +98,19 @@ export function ExpenseForm({ categories, vendors, vendorLoading, vendorError, o
     if (form.vendorMode === "regular" && vendorLoading) { setError("Wait for the regular vendor list to finish loading."); return; }
     if (form.vendorMode === "regular" && !visibleRegular.some(vendor => vendor.id === form.vendorId)) { setError("This regular vendor is not available for the selected category path."); return; }
     if (form.vendorMode === "other" && !form.vendor.trim()) { setError("Enter the vendor name."); return; }
+    if (items.length > 100) { setError("An expense can have at most 100 items."); return; }
+    for (const item of items) {
+      if (!item.name.trim() || !item.quantity.trim()) { setError("Complete the item name and quantity for each row, or remove the incomplete row."); return; }
+      if (!/^\d{1,10}(\.\d{1,4})?$/.test(item.quantity.trim()) || Number(item.quantity) <= 0) { setError("Each item quantity must be a positive number with up to four decimal places."); return; }
+    }
+    const itemValues = items.map(item => ({ name: item.name.trim(), quantity: item.quantity.trim(), unit: item.unit.trim() || null }));
+    const keepLegacyOnly = !!initial && !initial.items?.length && !items.length && !itemsTouched;
+    const legacyQuantity = items.length ? itemValues[0].quantity : keepLegacyOnly ? form.quantity || null : null;
+    const legacyUnit = items.length ? itemValues[0].unit : keepLegacyOnly ? form.unit || null : null;
     const parsed = expenseInputSchema.safeParse({
       ...form,
       subcategoryId: form.subcategoryId || null, subsubcategoryId: form.subsubcategoryId || null,
-      quantity: form.quantity || null, unit: form.unit || null, vendor: form.vendorMode === "none" ? null : form.vendor || null,
+      quantity: legacyQuantity, unit: legacyUnit, ...(keepLegacyOnly ? {} : { items: itemValues }), vendor: form.vendorMode === "none" ? null : form.vendor || null,
       vendorId: form.vendorMode === "regular" ? form.vendorId : null,
       paymentMethod: form.paymentMethod || null, notes: form.notes || null,
     });
@@ -103,8 +137,8 @@ export function ExpenseForm({ categories, vendors, vendorLoading, vendorError, o
         </div><p className="mt-2 text-xs text-slate-500">Archived category selections can stay on an existing expense, but cannot be newly assigned.</p>
           {rootOptions.length === 0 && <p className="mt-2 text-sm text-amber-900">No active categories are available. <Link href={tenantPath("/household-expenses/categories")} className="font-semibold underline">Manage categories</Link></p>}
         </fieldset>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="grid grid-cols-[1fr_1fr] gap-3"><div><label htmlFor="expense-quantity" className="mb-1.5 block text-sm font-medium text-slate-700">Quantity</label><input id="expense-quantity" type="number" inputMode="decimal" min="0" step="0.0001" value={form.quantity} onChange={e => update("quantity", e.target.value)} placeholder="Optional" className={controlClass} /></div><div><label htmlFor="expense-unit" className="mb-1.5 block text-sm font-medium text-slate-700">Unit</label><input id="expense-unit" maxLength={50} value={form.unit} onChange={e => update("unit", e.target.value)} placeholder="kg, litre…" className={controlClass} /></div></div>
+         <ExpenseItems items={items} onChange={updateItem} onRemove={removeItem} onAdd={addItem} />
+         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="expense-vendor-choice" className="mb-1.5 block text-sm font-medium text-slate-700">Shop or vendor <span className="text-xs font-normal text-slate-500">Optional</span></label>
             <div className="relative"><Store size={16} className="pointer-events-none absolute left-3 top-3 text-teal-800" /><select id="expense-vendor-choice" value={form.vendorMode === "regular" ? form.vendorId : form.vendorMode} onChange={e => {

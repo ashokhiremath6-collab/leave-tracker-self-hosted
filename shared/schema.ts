@@ -48,6 +48,7 @@ export const householdExpenses = pgTable("household_expenses", {
   subsubcategoryId: varchar("subsubcategory_id").references(() => householdCategories.id),
   quantity: numeric("quantity", { precision: 14, scale: 4 }),
   unit: varchar("unit", { length: 50 }),
+  items: jsonb("items").$type<{ name: string; quantity: string; unit: string | null }[]>().notNull().default(sql`'[]'::jsonb`),
   vendor: varchar("vendor", { length: 150 }),
   vendorId: varchar("vendor_id").references(() => householdVendors.id),
   paymentMethod: varchar("payment_method", { length: 80 }),

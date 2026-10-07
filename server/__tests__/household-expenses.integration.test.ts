@@ -5,6 +5,7 @@ import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { eq } from "drizzle-orm";
 import { previousSalaryMonth } from "../../shared/salary-payments";
+import { toPaisa } from "../../shared/household-expenses";
 
 // Explicit opt-in: fixtures are temporary development records, never production.
 const enabled = process.env.RUN_DATABASE_TESTS === "true" && process.env.NODE_ENV !== "production";
@@ -287,5 +288,42 @@ describe.skipIf(!enabled)("Household expenses HTTP + development database", () =
     expect((await call(`/entries/${vendorEntry}`, "PUT", { ...input, vendor: "New one-off shop" })).status).toBe(200);
     const updated = (await call("/report?month=10&year=2026")).data.entries.find((entry: any) => entry.id === vendorEntry);
     expect(updated).toMatchObject({ vendorId: null, vendor: "New one-off shop" });
+  });
+  it("saves multiple item quantities under one expense total and supports editing and removing them", async () => {
+    const input = { expenseDate: "2026-10-01", amount: "4150.00", description: "Vegetable purchase", categoryId: vendorElse };
+    const items = [{ name: "Tomatoes", quantity: "2.50", unit: "kg" }, { name: "Potatoes", quantity: "3", unit: "kg" }, { name: "Spinach", quantity: "4", unit: "bunches" }];
+    const before = (await call("/report?month=10&year=2026")).data;
+    const created = await call("/entries", "POST", { ...input, items });
+    expect(created.status).toBe(201);
+    expect(created.data.items).toEqual(items);
+    expect(Number(created.data.quantity)).toBe(2.5);
+    expect(created.data.unit).toBe("kg");
+    const after = (await call("/report?month=10&year=2026")).data;
+    expect(toPaisa(after.householdTotal) - toPaisa(before.householdTotal)).toBe(BigInt(415000));
+    expect(after.entries.filter((entry: any) => entry.id === created.data.id)).toHaveLength(1);
+    expect(after.entries.find((entry: any) => entry.id === created.data.id).items).toEqual(items);
+    const changedItems = [{ ...items[0], quantity: "1.25" }, { name: "Beans", quantity: "2", unit: null }];
+    const edited = await call(`/entries/${created.data.id}`, "PUT", { ...input, items: changedItems });
+    expect(edited.status).toBe(200);
+    expect(edited.data).toMatchObject({ items: changedItems, amount: "4150.00" });
+    expect((await call("/report?month=10&year=2026")).data.householdTotal).toBe(after.householdTotal);
+    const cleared = await call(`/entries/${created.data.id}`, "PUT", { ...input, items: [] });
+    expect(cleared.data).toMatchObject({ items: [], quantity: null, unit: null, amount: "4150.00" });
+  });
+
+  it("validates item rows and retains legacy quantity fields when itemisation is omitted", async () => {
+    const input = { expenseDate: "2026-10-01", amount: "10.00", description: "Legacy quantity fixture", categoryId: vendorElse, quantity: "2", unit: "kg" };
+    for (const item of [{ name: "", quantity: "2" }, { name: "Beans", quantity: "0" }, { name: "Beans", quantity: "-1" }]) {
+      expect((await call("/entries", "POST", { ...input, items: [item] })).status).toBe(400);
+    }
+    const legacy = await call("/entries", "POST", input);
+    expect(legacy.status).toBe(201);
+    expect(legacy.data.items).toEqual([]);
+    const edit = await call(`/entries/${legacy.data.id}`, "PUT", { ...input, description: "Updated legacy description" });
+    expect(Number(edit.data.quantity)).toBe(2);
+    expect(edit.data.unit).toBe("kg");
+    const unitOnly = await call("/entries", "POST", { ...input, quantity: null });
+    const retained = await call(`/entries/${unitOnly.data.id}`, "PUT", { ...input, quantity: null, description: "Updated unit-only description" });
+    expect(retained.data).toMatchObject({ quantity: null, unit: "kg", items: [] });
   });
 }, 15000);
