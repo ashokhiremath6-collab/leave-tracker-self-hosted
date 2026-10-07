@@ -14,3 +14,9 @@ Show loan and salary-advance disbursements separately from Total Expenditure. Re
 **Why:** The user explicitly requested avoidance of double counting, and approved the recorded-payment basis rather than an earned-salary estimate.
 
 **How to apply:** Keep household spending plus recorded salary payments distinct from loan/advance cash reporting. Preserve historical payroll records.
+
+Salary entry belongs on the Salary page; Household Expenses should only display those entries, without requiring a separate salary entry there.
+
+**Why:** The user explicitly said, “It should be on the salaries page and the entries there should merely be displayed on this page.”
+
+**How to apply:** Keep salary management separate from household expense entry. Share the salary records rather than duplicating them, and do not present household reporting as a second salary-entry workflow.
