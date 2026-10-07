@@ -152,6 +152,7 @@ export const employees = pgTable("employees", {
   workLocationId: varchar("work_location_id").references(() => workLocations.id), // Reference to predefined work location
   overtimeEligible: boolean("overtime_eligible").notNull().default(false), // If true, employee appears in overtime tracker
   mobileNumber: varchar("mobile_number"), // Optional contact number (not used for login)
+  jobRole: varchar("job_role", { length: 120 }), // Work description, independent of account permissions
 }, (table) => [
   // Composite unique constraint - email must be unique per tenant
   unique("employees_email_tenant_unique").on(table.email, table.tenantId),
@@ -420,6 +421,10 @@ const employeeFieldsSchema = createInsertSchema(employees).omit({
     ).nullable().optional(),
   ),
   joinDate: z.string().min(1, "Join date is required"),
+  jobRole: z.preprocess(
+    value => typeof value === "string" ? value.trim() || null : value,
+    z.string().max(120, "Role / work description must be 120 characters or fewer").nullable().optional(),
+  ),
 });
 
 export const insertEmployeeSchema = employeeFieldsSchema.refine(

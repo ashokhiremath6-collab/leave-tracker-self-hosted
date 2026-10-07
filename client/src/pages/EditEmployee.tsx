@@ -3,6 +3,7 @@ import { useRoute, useLocation } from "wouter";
 import { useState, useEffect } from "react";
 import { apiRequest } from "../lib/queryClient";
 import { useTenant } from "../contexts/TenantContext";
+import type { Employee } from "@shared/schema";
 
 interface WorkLocation {
   id: string;
@@ -19,6 +20,7 @@ export default function EditEmployee() {
   
   const [formData, setFormData] = useState({
     name: "",
+    jobRole: "",
     email: "",
     mobileNumber: "",
     grossMonthlySalary: "",
@@ -36,7 +38,7 @@ export default function EditEmployee() {
   const [selectedLocationIds, setSelectedLocationIds] = useState<string[]>([]);
 
   // Fetch existing employee data
-  const { data: employee, isLoading } = useQuery({
+  const { data: employee, isLoading } = useQuery<Employee>({
     queryKey: [`/api/employees/${params?.id}`],
     enabled: !!params?.id,
   });
@@ -57,6 +59,7 @@ export default function EditEmployee() {
     if (employee) {
       setFormData({
         name: employee.name || "",
+        jobRole: employee.jobRole || "",
         email: employee.email || "",
         mobileNumber: employee.mobileNumber || "",
         grossMonthlySalary: employee.grossMonthlySalary?.toString() || "",
@@ -202,6 +205,23 @@ export default function EditEmployee() {
                 data-testid="input-email"
               />
               <p className="mt-1 text-sm text-gray-500">Without email, this employee is admin-managed and cannot access the app.</p>
+            </div>
+
+            <div>
+              <label htmlFor="jobRole" className="block text-sm font-medium text-gray-700 mb-1">
+                Role / work description
+              </label>
+              <input
+                type="text"
+                id="jobRole"
+                name="jobRole"
+                value={formData.jobRole}
+                onChange={handleChange}
+                maxLength={120}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                placeholder="e.g. Nanny 1, Nanny 2, Cook, Driver"
+              />
+              <p className="mt-1 text-sm text-gray-500">Use any short description that helps identify their work.</p>
             </div>
 
             <div>

@@ -29,6 +29,7 @@ type Props = {
   query: UseQueryResult<SalaryMonthSummaryData>;
   initialUrlYear?: number;
   onSelectEmployee: (employeeId: string) => void;
+  employeeRoles?: Record<string, string | null | undefined>;
 };
 
 export function SalaryMonthSummary({
@@ -39,6 +40,7 @@ export function SalaryMonthSummary({
   query,
   initialUrlYear,
   onSelectEmployee,
+  employeeRoles = {},
 }: Props) {
   const currentYear = Number(indiaToday().slice(0, 4));
   const availableYears = Array.from({ length: currentYear - 1899 }, (_, index) => currentYear - index);
@@ -172,6 +174,11 @@ export function SalaryMonthSummary({
                             {employee.employeeName}
                             <ArrowUpRight size={14} className="opacity-0 transition-opacity group-hover:opacity-100 group-focus:opacity-100" />
                           </button>
+                          {employeeRoles[employee.employeeId] && (
+                            <p className="mt-1 text-xs font-medium text-[#668177]">
+                              {employeeRoles[employee.employeeId]}
+                            </p>
+                          )}
                           {employee.notes && <p className="mt-1 max-w-52 truncate text-xs text-[#7b8982]" title={employee.notes}>{employee.notes}</p>}
                         </td>
                         <td className="px-3 py-3.5 text-right text-sm tabular-nums text-[#41584d]">{money(employee.monthlySalary)}</td>

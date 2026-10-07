@@ -1,6 +1,6 @@
 - [Admin-managed employees](admin-managed-employees.md) — mobile-only records are for the organisation admin’s private leave diary, not employee sign-in.
 - [Expenditure accounting basis](expenditure-accounting.md) — Salary owns paid amounts; paid defaults to due unless overridden; loan/advance cash remains separate.
-- [Salary overview](salary-overview.md) — Salary opens to the previous calendar month’s totals and employee breakdown; period dropdowns browse history.
+- [Salary overview](salary-overview.md) — previous-month totals, employee details, historical periods and free-text work roles remain part of Salaries.
 - [Database connector verification](database-connector-verification.md) — verify empty results and write-returned rows, not just a successful connectivity query.
 - [Household navigation](household-navigation.md) — user requires an always-visible back button on every Household Expenses sub-screen.
 - [Household vendors](household-vendors.md) — regular vendors are category-linked; choosing Other requires a name; past expense vendor names must remain stable.

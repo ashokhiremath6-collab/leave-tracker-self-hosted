@@ -46,6 +46,19 @@ function handler(path: string, method: string) {
 beforeEach(() => vi.resetAllMocks());
 
 describe('Employee contact validation', () => {
+  it('accepts and trims work roles without making them account permissions', () => {
+    for (const jobRole of ['Nanny 1', 'Nanny 2', 'Top work', 'Cook', 'Bathroom cleaner', 'Driver']) {
+      expect(insertEmployeeSchema.parse({ ...employeeData, jobRole: ` ${jobRole} ` }).jobRole).toBe(jobRole);
+    }
+    expect(updateEmployeeSchema.parse({ jobRole: 'Cook', role: 'super_admin' })).toEqual({ jobRole: 'Cook' });
+  });
+
+  it('supports existing employees without a role and permits clearing a saved role', () => {
+    expect(insertEmployeeSchema.safeParse(employeeData).success).toBe(true);
+    expect(updateEmployeeSchema.parse({ jobRole: '  ' })).toEqual({ jobRole: null });
+    expect(updateEmployeeSchema.parse({ jobRole: null })).toEqual({ jobRole: null });
+    expect(updateEmployeeSchema.safeParse({ jobRole: 'x'.repeat(121) }).success).toBe(false);
+  });
   it('normalizes a blank email to null and accepts a mobile-only employee', () => {
     expect(insertEmployeeSchema.parse(employeeData).email).toBeNull();
     expect(insertEmployeeSchema.parse({ ...employeeData, email: '  ' }).email).toBeNull();
@@ -135,6 +148,20 @@ describe('Employee API handlers', () => {
     }, res);
     expect(res.status).toHaveBeenCalledWith(400);
     expect(storage.updateUserEmployeeId).not.toHaveBeenCalled();
+  });
+
+  it('saves role-only edits through the existing employee endpoint without changing salary', async () => {
+    const existing = { ...employeeData, id: 'employee-1', email: null, jobRole: 'Nanny 1' };
+    storage.getEmployee.mockResolvedValue(existing);
+    storage.updateEmployee.mockImplementation(async (_id, changes) => ({ ...existing, ...changes }));
+    const res = response();
+    await handler('/api/employees/:id', 'put')({
+      tenantId: 'admin-tenant', params: { id: 'employee-1' }, body: { jobRole: ' Cook ' },
+    }, res);
+    expect(storage.getEmployee).toHaveBeenCalledWith('employee-1', 'admin-tenant');
+    expect(storage.updateEmployee).toHaveBeenCalledWith('employee-1', { jobRole: 'Cook' }, 'admin-tenant');
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ jobRole: 'Cook', grossMonthlySalary: 15000 }));
+    expect(res.status).not.toHaveBeenCalledWith(400);
   });
 });
 

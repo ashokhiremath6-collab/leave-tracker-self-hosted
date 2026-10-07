@@ -6,6 +6,7 @@ import { useTenant } from "../contexts/TenantContext";
 import { HouseholdReturnBar, openedFromHousehold } from "../components/household/HouseholdReturnBar";
 import { SalaryPaidCard } from "../components/salary/SalaryPaidCard";
 import { SalaryMonthSummary } from "../components/salary/SalaryMonthSummary";
+import { EmployeeJobRole } from "../components/salary/EmployeeJobRole";
 import { useSalaryMonthSummary } from "../hooks/useSalaryPayment";
 import { previousSalaryMonth } from "@shared/salary-payments";
 import { Users, IndianRupee, Plus, Trash2, Edit2, Save, X, GraduationCap, Baby, Loader2, History, TrendingUp, TrendingDown } from "lucide-react";
@@ -24,6 +25,7 @@ interface Employee {
   name: string;
   email: string;
   grossMonthlySalary: number;
+  jobRole?: string | null;
 }
 
 interface SalaryStructureData {
@@ -316,6 +318,7 @@ export default function SalaryStructure() {
           onMonthChange={setReportMonth}
           onYearChange={setReportYear}
           query={monthSummary}
+          employeeRoles={Object.fromEntries(employees.map(employee => [employee.id, employee.jobRole]))}
           initialUrlYear={initialReportPeriod.year > new Date().getFullYear() ? initialReportPeriod.year : undefined}
           onSelectEmployee={employeeId => {
             setSelectedEmployeeId(employeeId);
@@ -326,7 +329,7 @@ export default function SalaryStructure() {
 
       {isAdmin && (
         <div className="mb-6 mt-8">
-          <label className="block text-sm font-medium mb-2 dark:text-gray-300">Employee salary details (optional)</label>
+          <label className="block text-sm font-medium mb-2 dark:text-gray-300">Employee salary details</label>
           <p className="mb-2 text-sm text-gray-600 dark:text-gray-400">Choose an employee to view their current salary structure. Salary Paid opens for the reporting month selected above.</p>
           <select
             value={selectedEmployeeId}
@@ -342,6 +345,14 @@ export default function SalaryStructure() {
             ))}
           </select>
         </div>
+      )}
+
+      {isAdmin && activeEmployeeId && (
+        <EmployeeJobRole
+          key={activeEmployeeId}
+          employeeId={activeEmployeeId}
+          jobRole={activeEmployee?.jobRole}
+        />
       )}
 
       {!activeEmployeeId && (
@@ -365,6 +376,9 @@ export default function SalaryStructure() {
               <div>
                 <h2 className="text-lg font-semibold dark:text-white">{activeEmployee.name}</h2>
                 <p className="text-sm text-gray-600 dark:text-gray-400">{activeEmployee.email}</p>
+                {!isAdmin && activeEmployee.jobRole && (
+                  <p className="mt-1 text-sm font-medium text-gray-700 dark:text-gray-300">Role / work description: {activeEmployee.jobRole}</p>
+                )}
               </div>
               <div className="text-right">
                 <p className="text-xs text-gray-500 dark:text-gray-400">Total Monthly Salary</p>

@@ -9,6 +9,7 @@ export default function AddEmployee() {
   const { tenantPath, overtimeEnabled } = useTenant();
   const [formData, setFormData] = useState({
     name: "",
+    jobRole: "",
     email: "",
     mobileNumber: "",
     grossMonthlySalary: "",
@@ -34,7 +35,7 @@ export default function AddEmployee() {
       queryClient.invalidateQueries({ queryKey: ["/api/employees"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
       // Reset form
-      setFormData({ name: "", email: "", mobileNumber: "", grossMonthlySalary: "", overtimeRate: "", joinDate: "", isDogwalker: false, weeklyOffEntitled: false, overtimeEligible: false });
+      setFormData({ name: "", jobRole: "", email: "", mobileNumber: "", grossMonthlySalary: "", overtimeRate: "", joinDate: "", isDogwalker: false, weeklyOffEntitled: false, overtimeEligible: false });
       // Navigate back to employees list
       setLocation(tenantPath("/employees"));
     },
@@ -94,6 +95,23 @@ export default function AddEmployee() {
                 data-testid="input-email"
               />
               <p className="mt-1 text-sm text-gray-500">Leave blank for an admin-managed employee with no app access.</p>
+            </div>
+
+            <div>
+              <label htmlFor="jobRole" className="block text-sm font-medium text-gray-700 mb-1">
+                Role / work description
+              </label>
+              <input
+                type="text"
+                id="jobRole"
+                name="jobRole"
+                value={formData.jobRole}
+                onChange={handleChange}
+                maxLength={120}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                placeholder="e.g. Nanny 1, Nanny 2, Cook, Driver"
+              />
+              <p className="mt-1 text-sm text-gray-500">Use any short description that helps identify their work.</p>
             </div>
 
             <div>

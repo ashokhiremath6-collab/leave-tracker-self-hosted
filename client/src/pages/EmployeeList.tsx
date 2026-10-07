@@ -320,6 +320,7 @@ export default function EmployeeList() {
                 <tr key={employee.id} data-testid={`row-employee-${employee.id}`} className="hover:bg-gray-50">
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="font-medium text-gray-900">{employee.name}</div>
+                    {employee.jobRole && <div className="mt-0.5 text-xs font-medium text-gray-500">{employee.jobRole}</div>}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     {employee.email

@@ -2,6 +2,7 @@ import { useState, useContext, createContext } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRoute, Link, useLocation } from "wouter";
 import { apiRequest } from "../lib/queryClient";
+import type { Employee } from "@shared/schema";
 
 // Tenant context helper
 interface TenantContextType {
@@ -42,7 +43,7 @@ export default function EmployeeDetail() {
     reason: "",
   });
 
-  const { data: employee, isLoading: employeeLoading } = useQuery({
+  const { data: employee, isLoading: employeeLoading } = useQuery<Employee>({
     queryKey: [`/api/employees/${params?.id}`],
     enabled: !!params?.id,
   });
@@ -198,6 +199,10 @@ export default function EmployeeDetail() {
               <div>
                 <label className="text-sm font-medium text-gray-500">Email</label>
                 <p className="text-gray-900">{employee.email || "No email — admin-managed (no app access)"}</p>
+              </div>
+              <div>
+                <label className="text-sm font-medium text-gray-500">Role / work description</label>
+                <p className="text-gray-900">{employee.jobRole || "—"}</p>
               </div>
               <div>
                 <label className="text-sm font-medium text-gray-500">Mobile</label>

@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SalaryMonthSummary } from "../../client/src/components/salary/SalaryMonthSummary";
 import { monthPeriod } from "../../shared/household-expenses";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { EmployeeJobRole } from "../../client/src/components/salary/EmployeeJobRole";
 import { salaryMonthSummary, type SalaryPaymentSummary } from "../../shared/salary-payments";
 
 const period = monthPeriod(9, 2026, "2026-10-07");
@@ -17,6 +19,25 @@ const render = (query: unknown) => renderToStaticMarkup(<SalaryMonthSummary
 />);
 
 describe("Salary monthly overview", () => {
+  it("provides a prefilled free-text role box and a separate Save role action", () => {
+    const html = renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}>
+      <EmployeeJobRole employeeId="staff" jobRole="Nanny 2" />
+    </QueryClientProvider>);
+    expect(html).toContain("Role / work description");
+    expect(html).toContain('value="Nanny 2"');
+    expect(html).toContain('maxLength="120"');
+    expect(html).toContain("Save role");
+    expect(html).not.toContain("optional");
+  });
+  it("shows work descriptions beside employee names without changing salary amounts", () => {
+    const html = renderToStaticMarkup(<SalaryMonthSummary
+      month={9} year={2026} query={{ data: salaryMonthSummary(period, [employee]), error: null, isLoading: false } as any}
+      employeeRoles={{ staff: "Nanny 1" }} onMonthChange={() => {}} onYearChange={() => {}} onSelectEmployee={() => {}}
+    />);
+    expect(html).toContain("Nanny 1");
+    expect(html).toContain("Example staff");
+    expect(html).toContain("₹1,010.30");
+  });
   it("shows totals and employee breakdown without requiring an employee selection", () => {
     const html = render({ data: salaryMonthSummary(period, [employee]), error: null, isLoading: false });
     expect(html).toContain("September 2026");
