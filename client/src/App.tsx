@@ -197,7 +197,10 @@ function AdminNavigation() {
                 Household
               </Link>
               <Link href={tenantPath("/salary-structure")} className="text-gray-600 hover:text-gray-900 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap" data-testid="nav-salary-structure">
-                Salary
+                Salaries
+              </Link>
+              <Link href={tenantPath("/attendance")} className="text-gray-600 hover:text-gray-900 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap" data-testid="nav-attendance">
+                Attendance
               </Link>
               <Link href={tenantPath("/late-attendance")} className="text-gray-600 hover:text-gray-900 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap" data-testid="nav-late-attendance">
                 Late Attendance
@@ -207,9 +210,6 @@ function AdminNavigation() {
               </Link>
               <Link href={tenantPath("/dog-walking")} className="text-gray-600 hover:text-gray-900 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap" data-testid="nav-dog-walking">
                 Other Activity
-              </Link>
-              <Link href={tenantPath("/attendance")} className="text-gray-600 hover:text-gray-900 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap" data-testid="nav-attendance">
-                Attendance
               </Link>
               <Link href={tenantPath("/locations")} className="text-gray-600 hover:text-gray-900 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap" data-testid="nav-locations">
                 Locations
@@ -324,7 +324,16 @@ function AdminNavigation() {
               onClick={closeMobileMenu}
               role="menuitem"
             >
-              Salary Structure
+              Salaries
+            </Link>
+            <Link 
+              href={tenantPath("/attendance")} 
+              className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
+              data-testid="mobile-nav-attendance"
+              onClick={closeMobileMenu}
+              role="menuitem"
+            >
+              Attendance
             </Link>
             <Link 
               href={tenantPath("/late-attendance")} 
@@ -352,15 +361,6 @@ function AdminNavigation() {
               role="menuitem"
             >
               Other Activity
-            </Link>
-            <Link 
-              href={tenantPath("/attendance")} 
-              className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
-              data-testid="mobile-nav-attendance"
-              onClick={closeMobileMenu}
-              role="menuitem"
-            >
-              Attendance
             </Link>
             <Link 
               href={tenantPath("/locations")} 
@@ -490,6 +490,16 @@ function EmployeeNavigation() {
                 Other Activity
               </Link>
               <Link
+                href={tenantPath("/salary-structure")}
+                className={`px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap ${
+                  location.includes('/salary-structure')
+                    ? 'text-indigo-600 bg-indigo-50'
+                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
+                }`}
+              >
+                Salaries
+              </Link>
+              <Link
                 href={tenantPath("/attendance")}
                 className={`px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap ${
                   location.includes('/attendance') && !location.includes('/late-attendance')
@@ -498,16 +508,6 @@ function EmployeeNavigation() {
                 }`}
               >
                 Attendance
-              </Link>
-              <Link
-                href={tenantPath("/salary-structure")}
-                className={`px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap ${
-                  location.includes('/salary-structure')
-                    ? 'text-indigo-600 bg-indigo-50'
-                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
-                }`}
-              >
-                Salary
               </Link>
               {overtimeEnabled && (
                 <Link
@@ -593,20 +593,20 @@ function EmployeeNavigation() {
               Other Activity
             </Link>
             <Link 
+              href={tenantPath("/salary-structure")} 
+              className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
+              onClick={closeMobileMenu}
+              role="menuitem"
+            >
+              Salaries
+            </Link>
+            <Link 
               href={tenantPath("/attendance")} 
               className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
               onClick={closeMobileMenu}
               role="menuitem"
             >
               Attendance
-            </Link>
-            <Link 
-              href={tenantPath("/salary-structure")} 
-              className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
-              onClick={closeMobileMenu}
-              role="menuitem"
-            >
-              Salary Structure
             </Link>
             {overtimeEnabled && (
               <Link 

@@ -306,7 +306,7 @@ export default function SalaryStructure() {
       {openedFromHousehold(window.location.search) && <HouseholdReturnBar href={tenantPath("/household-expenses")} />}
       <div className="flex items-center gap-3 mb-6">
         <IndianRupee className="h-6 w-6 text-green-600" />
-        <h1 className="text-2xl font-bold dark:text-white">Salary</h1>
+        <h1 className="text-2xl font-bold dark:text-white">Salaries</h1>
       </div>
 
       {isAdmin && (
