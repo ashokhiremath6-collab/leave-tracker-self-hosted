@@ -5,6 +5,7 @@ import { tenantMiddleware, authMiddleware } from './middleware';
 import { isAuthenticated, isAdmin, isSuperAdmin } from './replitAuth';
 import { verifyLocation } from './imageVerification';
 import { householdRouter } from './household-expenses';
+import { salaryPaymentRouter } from './salary-payments';
 
 const router = Router({ mergeParams: true });
 
@@ -394,6 +395,7 @@ router.get('/api/tenant/config', async (req: any, res) => {
 // Apply auth middleware to protected routes
 router.use(authMiddleware);
 router.use('/api/household-expenses', isAdmin, householdRouter);
+router.use('/api/salary-payments', isAuthenticated, salaryPaymentRouter);
 
 // Debug endpoint to help diagnose employee linking issues
 router.get('/api/me/debug', async (req, res) => {

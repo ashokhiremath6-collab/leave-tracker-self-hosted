@@ -760,6 +760,24 @@ export const salaryStructures = pgTable("salary_structures", {
   index("idx_salary_structures_employee_id").on(table.employeeId),
 ]);
 
+// One paid amount per employee/pay month. This replaces the automatic default
+// or legacy payment total rather than adding another salary expense.
+export const salaryPeriodPayments = pgTable("salary_period_payments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => organizations.id),
+  employeeId: varchar("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  month: integer("month").notNull(),
+  year: integer("year").notNull(),
+  salaryPaid: numeric("salary_paid", { precision: 14, scale: 2 }).notNull(),
+  paymentDate: date("payment_date", { mode: "string" }).notNull(),
+  notes: varchar("notes", { length: 1000 }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, table => [
+  uniqueIndex("salary_period_employee_unique").on(table.tenantId, table.employeeId, table.year, table.month),
+  index("idx_salary_period_tenant").on(table.tenantId),
+]);
+
 // Salary Children table - children school fees
 export const salaryChildren = pgTable("salary_children", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

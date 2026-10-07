@@ -39,7 +39,7 @@ export function money(value: string): string { return fromPaisa(toPaisa(value));
 
 // Existing payroll uses REAL. Round each recorded payment to paisa once before
 // aggregating; do not infer a salary amount from a loan deduction.
-function recordedPaisa(value: number | null | undefined): bigint | null {
+export function recordedPaisa(value: number | null | undefined): bigint | null {
   if (value == null || !Number.isFinite(value) || value < 0 || value >= 1e12) return null;
   return toPaisa(value.toFixed(2));
 }
@@ -132,6 +132,7 @@ export interface PaymentRecord {
 }
 export interface CashRecord {
   id: string; employeeId: string; employeeName: string; date: string; type: string; amount: string;
+  source?: "assumed" | "saved" | "legacy";
 }
 export interface ExpenditureReport {
   period: Period; entries: HouseholdExpense[]; breakdown: CategoryBreakdown[];

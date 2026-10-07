@@ -3,15 +3,15 @@ name: Expenditure accounting basis
 description: User-selected salary basis and loan/advance treatment for household expenditure.
 ---
 
-Use recorded salary actually paid, not estimated salary earned, in Household Expenses and Total Expenditure.
+Use Salary Paid from the Salary page in Household Expenses and Total Expenditure. By the user's explicit instruction, assume Salary Paid equals Salary Due unless an existing recorded payment or a saved adjustment overrides it.
 
-**Why:** The user chose “Recorded salary payments” after being told that final historical payroll amounts are unavailable and the Salary Paid field is optional.
+**Why:** The user chose actual payments managed on the Salary page and then explicitly said, “The salary paid should reflect on the salaries page. Presume that salaries due equals salaries paid.”
 
-**How to apply:** Use the explicit paid amount and payment date. Missing or invalid paid amounts must be flagged, not replaced with deductions or estimated salaries. Overtime and salary components are included only through recorded payment amounts; do not add them again.
+**How to apply:** Both pages use the same monthly salary summary. Clearly label assumed payments rather than claiming confirmation of cash paid. Include monthly salary components and recorded overtime once when computing the default due amount. Preserve valid old payment records; a saved monthly amount replaces, never adds to, the default or old payment total. Loan deductions are not salary-paid amounts. Absence of a payment is not a missing-entry alert under this default policy.
 
 Show loan and salary-advance disbursements separately from Total Expenditure. Recoveries, repayments and opening loan balances are not new expenditure.
 
-**Why:** The user explicitly requested avoidance of double counting, and approved the recorded-payment basis rather than an earned-salary estimate.
+**Why:** The user explicitly requested avoidance of double counting; recovering a loan or advance is not another salary payment or new expenditure.
 
 **How to apply:** Keep household spending plus recorded salary payments distinct from loan/advance cash reporting. Preserve historical payroll records.
 

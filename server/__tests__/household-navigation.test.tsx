@@ -2,7 +2,7 @@ import React from "react";
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
-import { HouseholdReturnBar, householdDetailPath, openedFromHousehold } from "../../client/src/components/household/HouseholdReturnBar";
+import { HouseholdReturnBar, householdDetailPath, householdSalaryPath, openedFromHousehold } from "../../client/src/components/household/HouseholdReturnBar";
 
 describe("Household return navigation", () => {
   it("renders an explicit sticky return link within the same organisation", () => {
@@ -15,11 +15,21 @@ describe("Household return navigation", () => {
     expect(html).toContain('aria-label="Return to household expenses"');
   });
 
-  it("marks salary and loan links for a return button without losing the selected record", () => {
+  it("marks loan links for a return button without losing the selected record", () => {
     const path = householdDetailPath({ employeeId: "staff /1", id: "payment &2" });
     const search = path.slice(path.indexOf("?"));
     expect(new URLSearchParams(search).get("employeeId")).toBe("staff /1");
     expect(new URLSearchParams(search).get("transactionId")).toBe("payment &2");
+    expect(openedFromHousehold(search)).toBe(true);
+  });
+
+  it("opens salary figures on the Salary page for the same employee and reporting month", () => {
+    const path = householdSalaryPath({ employeeId: "staff /1" }, { month: 9, year: 2026 });
+    expect(path.startsWith("/salary-structure?")).toBe(true);
+    const search = path.slice(path.indexOf("?"));
+    expect(new URLSearchParams(search).get("employeeId")).toBe("staff /1");
+    expect(new URLSearchParams(search).get("month")).toBe("9");
+    expect(new URLSearchParams(search).get("year")).toBe("2026");
     expect(openedFromHousehold(search)).toBe(true);
   });
 

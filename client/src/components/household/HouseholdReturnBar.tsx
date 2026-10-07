@@ -6,6 +6,10 @@ export function householdDetailPath(record: { employeeId: string; id: string }) 
   return `/loans?employeeId=${encodeURIComponent(record.employeeId)}&transactionId=${encodeURIComponent(record.id)}&from=household-expenses`;
 }
 
+export function householdSalaryPath(record: { employeeId: string }, period: { month: number; year: number }) {
+  return `/salary-structure?employeeId=${encodeURIComponent(record.employeeId)}&month=${period.month}&year=${period.year}&from=household-expenses`;
+}
+
 export function openedFromHousehold(search: string) {
   return new URLSearchParams(search).get("from") === "household-expenses";
 }

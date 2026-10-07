@@ -27,8 +27,8 @@ describe.skipIf(!enabled)("Household expenses HTTP + development database", () =
     categoryId: root, subcategoryId: sub, subsubcategoryId: leaf,
   });
   beforeAll(async () => {
-    const [{ householdDb: connection, householdPool }, tables, { householdRouter }, { isAdmin }] = await Promise.all([
-      import("../household-db"), import("../../shared/schema"), import("../household-expenses"), import("../replitAuth"),
+    const [{ householdDb: connection, householdPool }, tables, { householdRouter }, { isAdmin }, { salaryPaymentRouter }] = await Promise.all([
+      import("../household-db"), import("../../shared/schema"), import("../household-expenses"), import("../replitAuth"), import("../salary-payments"),
     ]);
     db = connection; pool = householdPool; schema = tables;
     await db.insert(schema.organizations).values([
@@ -44,9 +44,10 @@ describe.skipIf(!enabled)("Household expenses HTTP + development database", () =
     app.use((req, _res, next) => {
       req.tenantId = req.get("X-Test-Tenant") === otherTenant ? otherTenant : tenant;
       req.isAuthenticated = (() => req.get("X-Test-Role") !== "anonymous") as typeof req.isAuthenticated;
-      req.dbUser = { role: req.get("X-Test-Role") } as any;
+      req.dbUser = { role: req.get("X-Test-Role"), employeeId } as any;
       next();
     });
+    app.use("/salary-payments", (req, res, next) => req.isAuthenticated() ? next() : res.status(401).json({ error: "Unauthorized" }), salaryPaymentRouter);
     app.use(isAdmin, householdRouter);
     server = await new Promise<Server>(resolve => {
       const listening = app.listen(0, "127.0.0.1", () => resolve(listening));
@@ -64,6 +65,7 @@ describe.skipIf(!enabled)("Household expenses HTTP + development database", () =
           for (const row of rows.filter(item => item.level === level)) await db.delete(schema.householdCategories).where(eq(schema.householdCategories.id, row.id));
         }
         await db.delete(schema.loanTransactions).where(eq(schema.loanTransactions.tenantId, id));
+        await db.delete(schema.salaryPeriodPayments).where(eq(schema.salaryPeriodPayments.tenantId, id));
         await db.delete(schema.employees).where(eq(schema.employees.tenantId, id));
         await db.delete(schema.organizations).where(eq(schema.organizations.id, id));
       }
@@ -144,5 +146,51 @@ describe.skipIf(!enabled)("Household expenses HTTP + development database", () =
     expect(report.salaryTotal).toBe("20000.00");
     expect(report.totalExpenditure).toBe("20000.00");
     expect((await call(`/entries/${expense}`, "DELETE")).status).toBe(404);
+  });
+
+  it("Salary page and Household display the same default without adding a payment record", async () => {
+    const salary = await call(`/salary-payments/${employeeId}?month=8&year=2026`);
+    expect(salary.status).toBe(200);
+    expect(salary.data.salaryDue).toBe("20000.00");
+    expect(salary.data.salaryPaid).toBe("20000.00");
+    expect(salary.data.source).toBe("assumed");
+    const report = (await call("/report?month=8&year=2026")).data;
+    expect(report.salaryTotal).toBe(salary.data.salaryPaid);
+    expect(report.salaryRecords[0].source).toBe("assumed");
+    expect(report.warnings.some((warning: string) => warning.includes("no recorded salary"))).toBe(false);
+    expect((await db.select().from(schema.salaryPeriodPayments).where(eq(schema.salaryPeriodPayments.tenantId, tenant)))).toHaveLength(0);
+  });
+
+  it("saving and editing Salary Paid updates Household without duplicating legacy payroll or recoveries", async () => {
+    const path = `/salary-payments/${employeeId}`;
+    const existing = await db.select().from(schema.loanTransactions).where(eq(schema.loanTransactions.tenantId, tenant));
+    let result = await call(path, "PUT", { month: 9, year: 2026, salaryPaid: "18000.25", paymentDate: "2026-09-30", notes: "Actual cash paid" });
+    expect(result.status).toBe(200);
+    expect(result.data.source).toBe("saved");
+    let report = (await call("/report?month=9&year=2026")).data;
+    expect(report.salaryTotal).toBe("18000.25");
+    expect(report.totalExpenditure).toBe("18000.25");
+    expect(report.loansTotal).toBe("5000.00");
+    expect(report.advancesTotal).toBe("2000.00");
+    result = await call(path, "PUT", { month: 9, year: 2026, salaryPaid: "17000.50", paymentDate: "2026-09-29", notes: "Correction" });
+    expect(result.status).toBe(200);
+    report = (await call("/report?month=9&year=2026")).data;
+    expect(report.salaryTotal).toBe("17000.50");
+    expect(report.salaryRecords).toHaveLength(1);
+    expect((await db.select().from(schema.salaryPeriodPayments).where(eq(schema.salaryPeriodPayments.tenantId, tenant)))).toHaveLength(1);
+    expect(await db.select().from(schema.loanTransactions).where(eq(schema.loanTransactions.tenantId, tenant))).toEqual(existing);
+  });
+
+  it("salary read/write access is tenant-scoped and employee access is read-only", async () => {
+    const path = `/salary-payments/${employeeId}?month=9&year=2026`;
+    expect((await call(path, "GET", undefined, tenant, "employee")).status).toBe(200);
+    expect((await call("/salary-payments/not-my-employee?month=9&year=2026", "GET", undefined, tenant, "employee")).status).toBe(403);
+    expect((await call(path, "GET", undefined, tenant, "anonymous")).status).toBe(401);
+    const value = { month: 9, year: 2026, salaryPaid: "1.00", paymentDate: "2026-09-30" };
+    expect((await call(`/salary-payments/${employeeId}`, "PUT", value, tenant, "employee")).status).toBe(403);
+    expect((await call(path, "GET", undefined, otherTenant)).status).toBe(404);
+    expect((await call(`/salary-payments/${employeeId}`, "PUT", value, otherTenant)).status).toBe(404);
+    expect((await call(`/salary-payments/${employeeId}`, "PUT", { ...value, salaryPaid: "-1" })).status).toBe(400);
+    expect((await call(`/salary-payments/${employeeId}`, "PUT", { ...value, paymentDate: "2026-10-01" })).status).toBe(400);
   });
 }, 15000);

@@ -3,9 +3,12 @@ import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
 import { ZodError } from "zod";
 import { householdDb as db } from "./household-db";
 import { employees, householdCategories, householdExpenses, loanTransactions } from "@shared/schema";
+import { getSalaryPayments } from "./salary-payments";
+import { SALARY_PAGE_BASIS } from "@shared/salary-payments";
 import {
   categoryInputSchema, categoryUpdateSchema, expenseInputSchema, expenditureReport,
   monthPeriod, indiaToday, categoryAvailable, legacyDate, validateExpenseCategories,
+  fromPaisa, toPaisa,
 } from "@shared/household-expenses";
 
 export const householdRouter = Router();
@@ -90,7 +93,7 @@ householdRouter.get("/report", handle(async (req, res) => {
       req.query.year === undefined ? Number(today.slice(0, 4)) : Number(req.query.year), today,
     );
   } catch (error: any) { throw new InputError(error.message); }
-  const [categories, entries, payments, staff] = await Promise.all([
+  const [categories, entries, payments, salaries] = await Promise.all([
     categoriesFor(req.tenantId),
     db.select().from(householdExpenses)
       .where(and(eq(householdExpenses.tenantId, req.tenantId), gte(householdExpenses.expenseDate, period.start), lte(householdExpenses.expenseDate, period.end)))
@@ -104,15 +107,20 @@ householdRouter.get("/report", handle(async (req, res) => {
     }).from(loanTransactions)
       .innerJoin(employees, and(eq(employees.id, loanTransactions.employeeId), eq(employees.tenantId, req.tenantId)))
       .where(eq(loanTransactions.tenantId, req.tenantId)),
-    db.select({ id: employees.id, joinDate: employees.joinDate }).from(employees)
-      .where(and(eq(employees.tenantId, req.tenantId), eq(employees.active, true))),
+    getSalaryPayments(req.tenantId, period),
   ]);
-  const report = expenditureReport(period, categories, entries, payments);
-  const paidIds = new Set(report.salaryRecords.map(record => record.employeeId));
-  const unrecorded = staff.filter(employee => {
-    const join = legacyDate(employee.joinDate);
-    return (!join || join <= period.end) && !paidIds.has(employee.id);
-  }).length;
-  if (unrecorded) report.warnings.push(`${unrecorded} currently active employee(s) have no recorded salary payment in this period. The salary total is recorded cash paid only, not salary due. Historical employment status is not reconstructed.`);
+  // Salary is supplied once by the same service as the Salary page.
+  // The legacy helper still supplies the separate loan/advance cash totals.
+  const report = expenditureReport(period, categories, entries, payments.filter(item => item.type !== "salary_payment"));
+  const salaryPaisa = salaries.records.reduce((total, item) => total + toPaisa(item.salaryPaid)!, BigInt(0));
+  report.salaryTotal = fromPaisa(salaryPaisa);
+  report.totalExpenditure = fromPaisa(toPaisa(report.householdTotal)! + salaryPaisa);
+  report.salaryBasis = SALARY_PAGE_BASIS;
+  report.salaryRecords = salaries.records.map(item => ({
+    id: item.id || `${item.source}:${item.employeeId}:${period.year}-${period.month}`,
+    employeeId: item.employeeId, employeeName: item.employeeName, date: item.paymentDate,
+    type: "salary_payment", amount: item.salaryPaid, source: item.source,
+  })).sort((a, b) => b.date.localeCompare(a.date));
+  report.warnings.push(...salaries.warnings);
   res.json(report);
 }));

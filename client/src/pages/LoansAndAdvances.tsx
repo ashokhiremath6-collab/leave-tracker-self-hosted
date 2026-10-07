@@ -5,6 +5,7 @@ import { useAuth } from "../hooks/useAuth";
 import { useTenant } from "../contexts/TenantContext";
 import { HouseholdReturnBar, openedFromHousehold } from "../components/household/HouseholdReturnBar";
 import { Users, DollarSign, Plus, Minus, Calendar, Receipt, RefreshCw, Trash2 } from "lucide-react";
+import { Link } from "wouter";
 
 interface Employee {
   id: string;
@@ -39,6 +40,14 @@ export default function LoansAndAdvances() {
   const householdReturn = openedFromHousehold(window.location.search)
     ? <HouseholdReturnBar href={tenantPath("/household-expenses")} />
     : null;
+  const currentIndiaPeriod = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit" }).format(new Date()).split("-");
+  const salaryPageQuery = new URLSearchParams({
+    employeeId: new URLSearchParams(window.location.search).get("employeeId") || "",
+    month: String(Number(currentIndiaPeriod[1])),
+    year: currentIndiaPeriod[0],
+    ...(openedFromHousehold(window.location.search) ? { from: "household-expenses" } : {}),
+  });
+  const salaryPageHref = tenantPath(`/salary-structure?${salaryPageQuery.toString()}`);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>(() => new URLSearchParams(window.location.search).get("employeeId") || "");
   const [activeTab, setActiveTab] = useState<'account' | 'transactions'>(() => new URLSearchParams(window.location.search).has("transactionId") ? "transactions" : "account");
   
@@ -54,7 +63,6 @@ export default function LoansAndAdvances() {
     amount: "",
     date: "",
     description: "",
-    salaryPaid: "",
   });
   
   const [monthlyDeductionAmount, setMonthlyDeductionAmount] = useState("");
@@ -124,7 +132,7 @@ export default function LoansAndAdvances() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/loans/account/${activeEmployeeId}`] });
       queryClient.invalidateQueries({ queryKey: [`/api/loans/transactions/${activeEmployeeId}`] });
-      setTransactionForm({ type: "loan", amount: "", date: "", description: "", salaryPaid: "" });
+      setTransactionForm({ type: "loan", amount: "", date: "", description: "" });
     },
   });
 
@@ -237,10 +245,6 @@ export default function LoansAndAdvances() {
       description: transactionForm.description || undefined,
     };
 
-    if (transactionForm.type === 'salary_payment' && transactionForm.salaryPaid) {
-      transactionData.salaryPaid = parseFloat(transactionForm.salaryPaid);
-    }
-
     createTransaction.mutate(transactionData);
   };
 
@@ -285,7 +289,7 @@ export default function LoansAndAdvances() {
       advance: "Advance",
       monthly_deduction: "Monthly Deduction",
       manual_deduction: "Manual Deduction",
-      salary_payment: "Salary Payment",
+      salary_payment: "Salary-linked loan recovery",
     };
     return labels[type] || type;
   };
@@ -530,6 +534,7 @@ export default function LoansAndAdvances() {
                     {/* Add Transaction Form */}
                     <div>
                       <h3 className="text-lg font-semibold text-gray-900 mb-4">Add Transaction</h3>
+                      <p className="mb-4 text-sm text-gray-600">Manage actual Salary Paid amounts on the <Link href={salaryPageHref} className="font-semibold text-teal-800 underline decoration-teal-400 underline-offset-2">Salary page</Link>. Salary Payment transactions below remain for loan recovery only.</p>
                       <form onSubmit={handleCreateTransaction} className="space-y-4">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           <div>
@@ -546,8 +551,9 @@ export default function LoansAndAdvances() {
                               <option value="loan">New Loan</option>
                               <option value="advance">New Advance</option>
                               <option value="manual_deduction">Manual Deduction</option>
-                              <option value="salary_payment">Salary Payment</option>
+                              <option value="salary_payment">Salary-linked loan recovery</option>
                             </select>
+                            {transactionForm.type === "salary_payment" && <p className="mt-2 text-xs leading-5 text-gray-600">Use this transaction for loan recovery only. Manage the actual salary paid amount on the <Link href={salaryPageHref} className="font-semibold text-teal-800 underline decoration-teal-400 underline-offset-2">Salary page</Link>.</p>}
                           </div>
 
                           <div>
@@ -580,23 +586,6 @@ export default function LoansAndAdvances() {
                               data-testid="input-transaction-amount"
                             />
                           </div>
-
-                          {transactionForm.type === 'salary_payment' && (
-                            <div>
-                              <label htmlFor="salaryPaid" className="block text-sm font-medium text-gray-700 mb-1">
-                                Actual Salary Paid
-                              </label>
-                              <input
-                                id="salaryPaid"
-                                type="number"
-                                step="0.01"
-                                value={transactionForm.salaryPaid}
-                                onChange={(e) => setTransactionForm({ ...transactionForm, salaryPaid: e.target.value })}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                                data-testid="input-salary-paid"
-                              />
-                            </div>
-                          )}
 
                           <div className="md:col-span-2">
                             <label htmlFor="transactionDescription" className="block text-sm font-medium text-gray-700 mb-1">

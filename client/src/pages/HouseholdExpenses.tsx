@@ -6,7 +6,7 @@ import { useTenant } from "../contexts/TenantContext";
 import { useHouseholdExpenses } from "../hooks/useHouseholdExpenses";
 import { indiaToday, categoryAvailable, type CategoryBreakdown, type ExpenseInput, type HouseholdCategory, type HouseholdExpense, type ExpenditureReport } from "@shared/household-expenses";
 import { ExpenseForm } from "../components/household/ExpenseForm";
-import { HouseholdReturnBar, householdDetailPath } from "../components/household/HouseholdReturnBar";
+import { HouseholdReturnBar, householdDetailPath, householdSalaryPath } from "../components/household/HouseholdReturnBar";
 
 const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -83,10 +83,11 @@ function BreakdownNode({ node, depth, categories, onEdit, onDelete }: { node: Ca
   </section>;
 }
 
-function RecordLink({ record, tenantPath }: { record: ExpenditureReport["salaryRecords"][number]; tenantPath: (path: string) => string }) {
-  const href = tenantPath(householdDetailPath(record));
+function RecordLink({ record, tenantPath, period }: { record: ExpenditureReport["salaryRecords"][number]; tenantPath: (path: string) => string; period: { month: number; year: number } }) {
+  const href = tenantPath(householdSalaryPath(record, period));
+  const source = record.source === "assumed" ? "Assumed equal to due" : record.source === "saved" ? "Saved adjustment" : "Existing recorded payment";
   return <Link href={href} className="flex min-h-12 items-center justify-between gap-3 rounded-lg px-3 text-sm hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-teal-700">
-    <span className="min-w-0"><span className="block truncate font-medium text-slate-800">{record.employeeName}</span><span className="block text-xs text-slate-500">{formatDate(record.date)} · Salary paid</span></span><span className="shrink-0 font-semibold tabular-nums text-slate-800">{formatMoney(record.amount)}</span>
+    <span className="min-w-0"><span className="block truncate font-medium text-slate-800">{record.employeeName}</span><span className="block text-xs text-slate-500">{record.date ? `${formatDate(record.date)} · ` : ""}{source}</span></span><span className="shrink-0 font-semibold tabular-nums text-slate-800">{formatMoney(record.amount)}</span>
   </Link>;
 }
 
@@ -128,6 +129,7 @@ function ReportContents({ mode }: { mode: "current" | "history" | "categories" }
         <Link href={tenantPath("/household-expenses")} className={`flex min-h-11 items-center rounded-lg px-3 text-sm font-medium ${!isHistory ? "bg-teal-900 text-white" : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}>This month</Link>
         <Link href={tenantPath("/household-expenses/history")} className={`flex min-h-11 items-center rounded-lg px-3 text-sm font-medium ${isHistory ? "bg-teal-900 text-white" : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}>History</Link>
         <Link href={tenantPath("/household-expenses/categories")} className="flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"><Settings2 size={16} /> Categories</Link>
+        <Link href={tenantPath(`/salary-structure?month=${period.month}&year=${period.year}&from=household-expenses`)} className="flex min-h-11 items-center rounded-lg border border-teal-300 bg-white px-3 text-sm font-medium text-teal-950 hover:bg-teal-50">Manage salaries</Link>
       </div>
     </header>
 
@@ -170,11 +172,11 @@ function ReportView({ report, categories, periodLabel, onCreate, onEdit, onDelet
       <div className="border-t border-white/15 bg-[#123631] px-5 py-3 text-xs leading-5 text-[#d8e4d7]">Total Expenditure = household spending + recorded salary paid + other expenses.</div>
     </section>
     <div className="mb-5 rounded-xl border border-teal-200 bg-[#edf4ef] p-4">
-      <div className="flex items-start gap-3"><CircleDollarSign size={19} className="mt-0.5 shrink-0 text-teal-800" /><div><h2 className="text-sm font-semibold text-slate-900">Salary basis</h2><p className="mt-1 text-sm leading-6 text-slate-700">{report.salaryBasis}</p></div></div>
-      {report.salaryRecords.length > 0 && <div className="mt-3 border-t border-teal-200 pt-2">
+      <div className="flex items-start gap-3"><CircleDollarSign size={19} className="mt-0.5 shrink-0 text-teal-800" /><div><h2 className="text-sm font-semibold text-slate-900">Salary — from the Salary page</h2><p className="mt-1 text-sm leading-6 text-slate-700">Salary Paid defaults to Salary Due unless an existing payment or an adjustment on the Salary page overrides it. Default amounts are assumed, not confirmation of cash paid.</p></div></div>
+    <div className="mt-3 border-t border-teal-200 pt-2">
         <button type="button" onClick={() => setExpandedSalary(!expandedSalary)} aria-expanded={expandedSalary} className="flex min-h-11 w-full items-center justify-between text-left text-sm font-semibold text-teal-950"><span>Salary payment records ({report.salaryRecords.length})</span>{expandedSalary ? <ChevronDown size={17} /> : <ChevronRight size={17} />}</button>
-        {expandedSalary && <div className="divide-y divide-teal-100">{report.salaryRecords.map(record => <RecordLink key={record.id} record={record} tenantPath={tenantPath} />)}</div>}
-      </div>}
+        {expandedSalary && <div className="divide-y divide-teal-100">{report.salaryRecords.map(record => <RecordLink key={record.id || record.employeeId} record={record} tenantPath={tenantPath} period={report.period} />)}</div>}
+      </div>
     </div>
     {report.warnings.length > 0 && <section aria-label="Report warnings" className="mb-5 rounded-xl border border-amber-300 bg-[#fff8e8] p-4"><h2 className="flex items-center gap-2 text-sm font-semibold text-amber-950"><AlertTriangle size={17} /> Report needs attention</h2><ul className="mt-2 space-y-1 text-sm leading-6 text-amber-950">{report.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></section>}
     <section className="mb-5 rounded-2xl border border-slate-200 bg-white shadow-sm">

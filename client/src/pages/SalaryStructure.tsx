@@ -2,6 +2,9 @@ import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "../lib/queryClient";
 import { useAuth } from "../hooks/useAuth";
+import { useTenant } from "../contexts/TenantContext";
+import { HouseholdReturnBar, openedFromHousehold } from "../components/household/HouseholdReturnBar";
+import { SalaryPaidCard } from "../components/salary/SalaryPaidCard";
 import { Users, IndianRupee, Plus, Trash2, Edit2, Save, X, GraduationCap, Baby, Loader2, History, TrendingUp, TrendingDown } from "lucide-react";
 
 interface SalaryRevision {
@@ -61,7 +64,9 @@ const FIXED_COMPONENTS = [
 
 export default function SalaryStructure() {
   const { user } = useAuth();
-  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>("");
+  const { tenantSlug, tenantPath } = useTenant();
+  const searchParams = new URLSearchParams(window.location.search);
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>(() => searchParams.get("employeeId") || "");
   const [isEditing, setIsEditing] = useState(false);
   const [editForm, setEditForm] = useState<Record<string, number>>({});
   const [newChildName, setNewChildName] = useState("");
@@ -74,6 +79,10 @@ export default function SalaryStructure() {
   const [editCustomForm, setEditCustomForm] = useState({ componentName: "", monthlyAmount: "" });
 
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
+  const invalidateSalaryPaymentQueries = () => {
+    queryClient.invalidateQueries({ queryKey: ["salary-payments", tenantSlug] });
+    queryClient.invalidateQueries({ queryKey: ["household-expenses", tenantSlug] });
+  };
 
   const { data: employees = [], isLoading: employeesLoading } = useQuery<Employee[]>({
     queryKey: ["/api/employees"],
@@ -111,6 +120,7 @@ export default function SalaryStructure() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/salary-structure/${activeEmployeeId}`] });
       queryClient.invalidateQueries({ queryKey: [`/api/employees/${activeEmployeeId}/salary-revisions`] });
+      invalidateSalaryPaymentQueries();
       setIsEditing(false);
       alert("Salary structure updated");
     },
@@ -129,6 +139,7 @@ export default function SalaryStructure() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/salary-structure/${activeEmployeeId}`] });
       queryClient.invalidateQueries({ queryKey: [`/api/employees/${activeEmployeeId}/salary-revisions`] });
+      invalidateSalaryPaymentQueries();
       setNewChildName("");
       setShowChildForm(false);
       alert("Child added");
@@ -147,6 +158,7 @@ export default function SalaryStructure() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/salary-structure/${activeEmployeeId}`] });
       queryClient.invalidateQueries({ queryKey: [`/api/employees/${activeEmployeeId}/salary-revisions`] });
+      invalidateSalaryPaymentQueries();
       alert("Child removed");
     },
     onError: () => {
@@ -164,6 +176,7 @@ export default function SalaryStructure() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/salary-structure/${activeEmployeeId}`] });
       queryClient.invalidateQueries({ queryKey: [`/api/employees/${activeEmployeeId}/salary-revisions`] });
+      invalidateSalaryPaymentQueries();
       setCustomForm({ componentName: "", monthlyAmount: "" });
       setShowCustomForm(false);
       alert("Component added");
@@ -183,6 +196,7 @@ export default function SalaryStructure() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/salary-structure/${activeEmployeeId}`] });
       queryClient.invalidateQueries({ queryKey: [`/api/employees/${activeEmployeeId}/salary-revisions`] });
+      invalidateSalaryPaymentQueries();
       setEditingCustomId(null);
       alert("Component updated");
     },
@@ -200,6 +214,7 @@ export default function SalaryStructure() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/salary-structure/${activeEmployeeId}`] });
       queryClient.invalidateQueries({ queryKey: [`/api/employees/${activeEmployeeId}/salary-revisions`] });
+      invalidateSalaryPaymentQueries();
       alert("Component removed");
     },
     onError: () => {
@@ -216,6 +231,7 @@ export default function SalaryStructure() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/employees/${activeEmployeeId}/salary-revisions`] });
+      invalidateSalaryPaymentQueries();
       setShowManualRevision(false);
       setManualRevForm({ previousSalary: '', newSalary: '', effectiveDate: '', notes: '' });
       alert("Revision recorded");
@@ -231,6 +247,7 @@ export default function SalaryStructure() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/employees/${activeEmployeeId}/salary-revisions`] });
+      invalidateSalaryPaymentQueries();
     },
     onError: () => {
       alert("Failed to delete revision");
@@ -240,7 +257,7 @@ export default function SalaryStructure() {
   const startEditing = () => {
     const s = salaryData?.structure;
     setEditForm({
-      basicSalary: s?.basicSalary ?? 0,
+      basicSalary: s?.basicSalary ?? activeEmployee?.grossMonthlySalary ?? 0,
       railwayPass: s?.railwayPass ?? 0,
       dogWalkingFees: s?.dogWalkingFees ?? 0,
       carWashingFees: s?.carWashingFees ?? 0,
@@ -264,10 +281,13 @@ export default function SalaryStructure() {
   }, 0);
 
   const childrenExpenditure = isEditing ? (editForm.childrenExpenditure ?? 0) : (structure?.childrenExpenditure ?? 0);
-  const grandTotal = fixedTotal + childrenExpenditure + customMonthlyTotal;
+  const grandTotal = !structure && !isEditing
+    ? (activeEmployee?.grossMonthlySalary ?? 0)
+    : fixedTotal + childrenExpenditure + customMonthlyTotal;
 
   return (
     <div className="p-4 md:p-6 max-w-4xl mx-auto">
+      {openedFromHousehold(window.location.search) && <HouseholdReturnBar href={tenantPath("/household-expenses")} />}
       <div className="flex items-center gap-3 mb-6">
         <IndianRupee className="h-6 w-6 text-green-600" />
         <h1 className="text-2xl font-bold dark:text-white">Salary Structure</h1>
@@ -322,6 +342,13 @@ export default function SalaryStructure() {
               </div>
             </div>
           )}
+
+          <SalaryPaidCard
+            employeeId={activeEmployeeId}
+            isAdmin={isAdmin}
+            initialMonth={searchParams.has("month") ? Number(searchParams.get("month")) : undefined}
+            initialYear={searchParams.has("year") ? Number(searchParams.get("year")) : undefined}
+          />
 
           {/* Fixed Salary Components */}
           <div className="bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-lg overflow-hidden">
