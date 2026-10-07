@@ -1,8 +1,42 @@
 import { sql } from "drizzle-orm";
-import { pgTable, varchar, integer, real, boolean, index, unique, timestamp, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, varchar, integer, real, boolean, index, unique, uniqueIndex, timestamp, jsonb, numeric, date, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+
+// Household money uses exact decimal columns, independent of legacy payroll.
+export const householdCategories = pgTable("household_categories", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => organizations.id),
+  name: varchar("name", { length: 100 }).notNull(),
+  parentId: varchar("parent_id").references((): AnyPgColumn => householdCategories.id),
+  level: integer("level").notNull(),
+  archived: boolean("archived").notNull().default(false),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, table => [
+  index("idx_household_categories_tenant").on(table.tenantId),
+  uniqueIndex("household_category_sibling_name").on(table.tenantId, sql`coalesce(${table.parentId}, '')`, sql`lower(${table.name})`),
+]);
+
+export const householdExpenses = pgTable("household_expenses", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => organizations.id),
+  expenseDate: date("expense_date", { mode: "string" }).notNull(),
+  amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+  description: varchar("description", { length: 250 }).notNull(),
+  categoryId: varchar("category_id").notNull().references(() => householdCategories.id),
+  subcategoryId: varchar("subcategory_id").references(() => householdCategories.id),
+  subsubcategoryId: varchar("subsubcategory_id").references(() => householdCategories.id),
+  quantity: numeric("quantity", { precision: 14, scale: 4 }),
+  unit: varchar("unit", { length: 50 }),
+  vendor: varchar("vendor", { length: 150 }),
+  paymentMethod: varchar("payment_method", { length: 80 }),
+  notes: varchar("notes", { length: 2000 }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, table => [
+  index("idx_household_expenses_tenant_date").on(table.tenantId, table.expenseDate),
+]);
 
 // Session storage table (required for Replit Auth)
 export const sessions = pgTable("sessions", {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "../lib/queryClient";
 import { useAuth } from "../hooks/useAuth";
@@ -33,8 +33,8 @@ interface LoanTransaction {
 
 export default function LoansAndAdvances() {
   const { user } = useAuth();
-  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>("");
-  const [activeTab, setActiveTab] = useState<'account' | 'transactions'>('account');
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>(() => new URLSearchParams(window.location.search).get("employeeId") || "");
+  const [activeTab, setActiveTab] = useState<'account' | 'transactions'>(() => new URLSearchParams(window.location.search).has("transactionId") ? "transactions" : "account");
   
   // Form states
   const [accountForm, setAccountForm] = useState({
@@ -84,6 +84,13 @@ export default function LoansAndAdvances() {
     queryKey: [`/api/loans/transactions/${activeEmployeeId}`],
     enabled: !!activeEmployeeId && !!loanAccount,
   });
+
+  useEffect(() => {
+    const transactionId = new URLSearchParams(window.location.search).get("transactionId");
+    if (transactionId && !transactionsLoading && activeTab === "transactions") {
+      document.getElementById(`loan-transaction-${transactionId}`)?.scrollIntoView({ block: "center" });
+    }
+  }, [transactions, transactionsLoading, activeTab]);
 
   // Get the active employee info
   const activeEmployee = isAdmin 
@@ -622,7 +629,7 @@ export default function LoansAndAdvances() {
                     ) : (
                       <div className="space-y-3">
                         {transactions.map((txn) => (
-                          <div key={txn.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg" data-testid={`transaction-${txn.id}`}>
+                          <div key={txn.id} id={`loan-transaction-${txn.id}`} className={`flex items-center justify-between p-4 rounded-lg ${new URLSearchParams(window.location.search).get("transactionId") === txn.id ? "ring-2 ring-blue-400 bg-blue-50" : "bg-gray-50"}`} data-testid={`transaction-${txn.id}`}>
                             <div className="flex-1">
                               <div className="flex items-center gap-2">
                                 <span className="font-medium text-gray-900">{getTransactionTypeLabel(txn.type)}</span>

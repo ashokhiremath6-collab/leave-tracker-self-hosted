@@ -28,6 +28,7 @@ import AttendanceHistory from "./pages/AttendanceHistory";
 import Locations from "./pages/Locations";
 import SalaryStructure from "./pages/SalaryStructure";
 import { EmployeeLeaveTab } from "./pages/LeaveStatus";
+import HouseholdExpenses from "./pages/HouseholdExpenses";
 
 function Landing() {
   const [orgName, setOrgName] = useState("");
@@ -192,6 +193,9 @@ function AdminNavigation() {
               <Link href={tenantPath("/loans")} className="text-gray-600 hover:text-gray-900 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap" data-testid="nav-loans">
                 Loans
               </Link>
+              <Link href={tenantPath("/household-expenses")} className="text-gray-600 hover:text-gray-900 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap" data-testid="nav-household-expenses">
+                Household
+              </Link>
               <Link href={tenantPath("/salary-structure")} className="text-gray-600 hover:text-gray-900 px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap" data-testid="nav-salary-structure">
                 Salary
               </Link>
@@ -303,6 +307,15 @@ function AdminNavigation() {
               role="menuitem"
             >
               Loans & Advances
+            </Link>
+            <Link
+              href={tenantPath("/household-expenses")}
+              className="block w-full text-left px-3 py-3 rounded-md text-base font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors min-h-[44px] flex items-center"
+              data-testid="mobile-nav-household-expenses"
+              onClick={closeMobileMenu}
+              role="menuitem"
+            >
+              Household Expenses
             </Link>
             <Link 
               href={tenantPath("/salary-structure")} 
@@ -638,6 +651,9 @@ function AdminApp() {
           <Route path="/t/:slug/leave-status" component={LeaveStatus} />
           <Route path="/t/:slug/overtime" component={Overtime} />
           <Route path="/t/:slug/loans" component={LoansAndAdvances} />
+          <Route path="/t/:slug/household-expenses/history" component={HouseholdExpenses} />
+          <Route path="/t/:slug/household-expenses/categories" component={HouseholdExpenses} />
+          <Route path="/t/:slug/household-expenses" component={HouseholdExpenses} />
           <Route path="/t/:slug/late-attendance" component={LateAttendance} />
           <Route path="/t/:slug/penalties" component={Penalties} />
           <Route path="/t/:slug/dog-walking" component={DogWalking} />
@@ -661,6 +677,9 @@ function EmployeeApp() {
       <main className="max-w-6xl mx-auto py-6 sm:px-6 lg:px-8">
         <Switch>
           <Route path="/t/:slug/" component={EmployeeDashboard} />
+          <Route path="/t/:slug/household-expenses/history" component={HouseholdExpenses} />
+          <Route path="/t/:slug/household-expenses/categories" component={HouseholdExpenses} />
+          <Route path="/t/:slug/household-expenses" component={HouseholdExpenses} />
           <Route path="/t/:slug/loans" component={LoansAndAdvances} />
           <Route path="/t/:slug/late-attendance" component={LateAttendance} />
           <Route path="/t/:slug/penalties" component={Penalties} />

@@ -1,1 +1,3 @@
 - [Admin-managed employees](admin-managed-employees.md) — mobile-only records are for the organisation admin’s private leave diary, not employee sign-in.
+- [Expenditure accounting basis](expenditure-accounting.md) — user chose recorded salary paid; loan/advance cash is separate, never counted again on recovery.
+- [Database connector verification](database-connector-verification.md) — verify empty results and write-returned rows, not just a successful connectivity query.
