@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "../lib/queryClient";
 import { useAuth } from "../hooks/useAuth";
+import { useTenant } from "../contexts/TenantContext";
+import { HouseholdReturnBar, openedFromHousehold } from "../components/household/HouseholdReturnBar";
 import { Users, DollarSign, Plus, Minus, Calendar, Receipt, RefreshCw, Trash2 } from "lucide-react";
 
 interface Employee {
@@ -33,6 +35,10 @@ interface LoanTransaction {
 
 export default function LoansAndAdvances() {
   const { user } = useAuth();
+  const { tenantPath } = useTenant();
+  const householdReturn = openedFromHousehold(window.location.search)
+    ? <HouseholdReturnBar href={tenantPath("/household-expenses")} />
+    : null;
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>(() => new URLSearchParams(window.location.search).get("employeeId") || "");
   const [activeTab, setActiveTab] = useState<'account' | 'transactions'>(() => new URLSearchParams(window.location.search).has("transactionId") ? "transactions" : "account");
   
@@ -310,14 +316,18 @@ export default function LoansAndAdvances() {
 
   if (isAdmin && employeesLoading) {
     return (
+      <>
+      {householdReturn}
       <div className="flex justify-center items-center py-12">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
       </div>
+      </>
     );
   }
 
   return (
     <div className="space-y-6">
+      {householdReturn}
       {/* Employee Selector and Actions - Only for Admins */}
       {isAdmin && (
         <div className="bg-white shadow rounded-lg p-6">

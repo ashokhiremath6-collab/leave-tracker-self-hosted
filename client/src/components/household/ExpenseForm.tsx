@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, X } from "lucide-react";
+import { AlertCircle, ArrowLeft } from "lucide-react";
 import { Link } from "wouter";
 import { expenseInputSchema, indiaToday, categoryAvailable, type ExpenseInput, type HouseholdCategory, type HouseholdExpense } from "@shared/household-expenses";
 import { useTenant } from "../../contexts/TenantContext";
@@ -52,7 +52,7 @@ export function ExpenseForm({ categories, initial, saving, apiError, onCancel, o
     <section role="dialog" aria-modal="true" aria-labelledby="expense-form-title" className="max-h-[94dvh] w-full overflow-y-auto rounded-t-2xl border border-slate-200 bg-[#fffefa] shadow-2xl sm:max-w-2xl sm:rounded-2xl">
       <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-slate-200 bg-[#fffefa]/95 px-5 py-4 backdrop-blur sm:px-6">
         <div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-teal-800">Household ledger</p><h2 id="expense-form-title" className="mt-1 text-xl font-semibold text-slate-900">{initial ? "Edit expense" : "Add an expense"}</h2></div>
-        <button type="button" disabled={saving} onClick={onCancel} aria-label="Close expense form" className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-50"><X size={19} /></button>
+        <button type="button" disabled={saving} onClick={onCancel} aria-label="Back to Household Expenses" className="flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-lg border border-slate-300 px-3 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"><ArrowLeft size={18} /> Back</button>
       </div>
       <form onSubmit={submit} className="space-y-5 px-5 py-5 sm:px-6">
         <div className="grid gap-4 sm:grid-cols-2">

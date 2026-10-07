@@ -6,6 +6,7 @@ import { useTenant } from "../contexts/TenantContext";
 import { useHouseholdExpenses } from "../hooks/useHouseholdExpenses";
 import { indiaToday, categoryAvailable, type CategoryBreakdown, type ExpenseInput, type HouseholdCategory, type HouseholdExpense, type ExpenditureReport } from "@shared/household-expenses";
 import { ExpenseForm } from "../components/household/ExpenseForm";
+import { HouseholdReturnBar, householdDetailPath } from "../components/household/HouseholdReturnBar";
 
 const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -83,7 +84,7 @@ function BreakdownNode({ node, depth, categories, onEdit, onDelete }: { node: Ca
 }
 
 function RecordLink({ record, tenantPath }: { record: ExpenditureReport["salaryRecords"][number]; tenantPath: (path: string) => string }) {
-  const href = tenantPath(`/loans?employeeId=${encodeURIComponent(record.employeeId)}&transactionId=${encodeURIComponent(record.id)}`);
+  const href = tenantPath(householdDetailPath(record));
   return <Link href={href} className="flex min-h-12 items-center justify-between gap-3 rounded-lg px-3 text-sm hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-teal-700">
     <span className="min-w-0"><span className="block truncate font-medium text-slate-800">{record.employeeName}</span><span className="block text-xs text-slate-500">{formatDate(record.date)} · Salary paid</span></span><span className="shrink-0 font-semibold tabular-nums text-slate-800">{formatMoney(record.amount)}</span>
   </Link>;
@@ -117,6 +118,7 @@ function ReportContents({ mode }: { mode: "current" | "history" | "categories" }
 
   const reportError = report.error || categories.error;
   return <div className="mx-auto max-w-5xl px-4 pb-12 pt-5 sm:px-6 lg:px-8">
+    {isHistory && <HouseholdReturnBar href={tenantPath("/household-expenses")} />}
     <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div><p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-teal-800"><span className="h-px w-6 bg-teal-700" />Household ledger</p>
         <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">{isHistory ? "Expense history" : "Household expenses"}</h1>
@@ -187,7 +189,7 @@ function ReportView({ report, categories, periodLabel, onCreate, onEdit, onDelet
     <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
       <div className="flex items-center gap-3 border-b border-slate-200 px-4 py-4 sm:px-5"><div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#f1f0e9] text-slate-700"><Wallet size={18} /></div><div><h2 className="font-semibold text-slate-900">Loans & advances cash</h2><p className="text-xs text-slate-500">Shown separately and excluded from Total Expenditure.</p></div></div>
       <div className="grid grid-cols-2 divide-x divide-slate-200 border-b border-slate-200"><div className="p-4"><p className="text-xs text-slate-500">Loans disbursed</p><p className="mt-1 font-semibold tabular-nums text-slate-900">{formatMoney(report.loansTotal)}</p></div><div className="p-4"><p className="text-xs text-slate-500">Advances disbursed</p><p className="mt-1 font-semibold tabular-nums text-slate-900">{formatMoney(report.advancesTotal)}</p></div></div>
-      {report.disbursements.length ? <div className="divide-y divide-slate-100 px-2 py-1">{report.disbursements.map(record => <Link key={record.id} href={tenantPath(`/loans?employeeId=${encodeURIComponent(record.employeeId)}&transactionId=${encodeURIComponent(record.id)}`)} className="flex min-h-12 items-center justify-between gap-3 rounded-lg px-3 text-sm hover:bg-slate-50"><span className="truncate text-slate-700">{record.employeeName} · {formatDate(record.date)} · {record.type === "loan" ? "Loan" : "Advance"}</span><span className="shrink-0 font-medium tabular-nums text-slate-800">{formatMoney(record.amount)}</span></Link>)}</div> : <p className="px-4 py-4 text-sm text-slate-500">No loan or advance disbursements in this period.</p>}
+      {report.disbursements.length ? <div className="divide-y divide-slate-100 px-2 py-1">{report.disbursements.map(record => <Link key={record.id} href={tenantPath(householdDetailPath(record))} className="flex min-h-12 items-center justify-between gap-3 rounded-lg px-3 text-sm hover:bg-slate-50"><span className="truncate text-slate-700">{record.employeeName} · {formatDate(record.date)} · {record.type === "loan" ? "Loan" : "Advance"}</span><span className="shrink-0 font-medium tabular-nums text-slate-800">{formatMoney(record.amount)}</span></Link>)}</div> : <p className="px-4 py-4 text-sm text-slate-500">No loan or advance disbursements in this period.</p>}
       <p className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">Loan and advance recoveries are not counted as expenditure.</p>
     </section>
   </>;
@@ -224,7 +226,8 @@ function CategoryManager({ categories, loading, error, mutation, onRetry }: { ca
     {children(category.id).map(child => renderCategory(child, depth + 1))}
   </div>;
   return <div className="mx-auto max-w-4xl px-4 pb-12 pt-5 sm:px-6 lg:px-8">
-    <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-teal-800">Household ledger</p><h1 className="text-3xl font-semibold tracking-tight text-slate-900">Categories</h1><p className="mt-2 text-sm leading-6 text-slate-600">Build a three-level structure for consistent expense records. Archived categories stay attached to past entries.</p></div><Link href={tenantPath("/household-expenses")} className="flex min-h-11 w-fit items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50">Back to expenses</Link></header>
+    <HouseholdReturnBar href={tenantPath("/household-expenses")} />
+    <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-teal-800">Household ledger</p><h1 className="text-3xl font-semibold tracking-tight text-slate-900">Categories</h1><p className="mt-2 text-sm leading-6 text-slate-600">Build a three-level structure for consistent expense records. Archived categories stay attached to past entries.</p></div></header>
     {Boolean(error) && <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-900"><span>{errorMessage(error)}</span><button onClick={onRetry} className="underline">Retry</button></div>}
     <section className="mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
       <h2 className="text-base font-semibold text-slate-900">{editing ? "Rename category" : "Add a category"}</h2>
