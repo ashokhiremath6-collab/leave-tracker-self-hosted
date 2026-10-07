@@ -5,6 +5,7 @@ import { tenantMiddleware, authMiddleware } from './middleware';
 import { isAuthenticated, isAdmin, isSuperAdmin } from './replitAuth';
 import { verifyLocation } from './imageVerification';
 import { householdRouter } from './household-expenses';
+import { getDashboardOverview } from './dashboard-overview';
 import { salaryPaymentRouter } from './salary-payments';
 
 const router = Router({ mergeParams: true });
@@ -1533,6 +1534,14 @@ router.delete('/api/dog-walks/:id', isAdmin, async (req, res) => {
 });
 
 // Dashboard routes
+router.get('/api/dashboard/overview', isAdmin, async (req, res) => {
+  try {
+    res.json(await getDashboardOverview(req.tenantId));
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch staff and loan overview' });
+  }
+});
+
 router.get('/api/dashboard/stats', async (req, res) => {
   try {
     const dbUser = req.dbUser as any;

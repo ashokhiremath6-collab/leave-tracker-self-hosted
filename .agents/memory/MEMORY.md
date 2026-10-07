@@ -7,3 +7,4 @@
 - [Household item quantities](household-items.md) — multiple item quantities belong to one purchase; count the purchase amount only once.
 - [Section identification](section-identification.md) — every main section needs a visible page title and a clearly contrasting selected navigation item.
 - [Household category deletion](household-category-deletion.md) — user wants Delete instead of Archive; unused categories may be removed without deleting expense history.
+- [Dashboard scope](dashboard-scope.md) — user chose a combined staff and household overview, with clear periods and separate expenditure versus debt.
