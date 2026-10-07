@@ -214,30 +214,40 @@ export default function Overtime() {
 
   if (employeesLoading || myEmployeeLoading) {
     return (
-      <div className="flex justify-center items-center py-12">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
+      <div className="space-y-6">
+        <h1 className="border-l-4 border-purple-700 pl-4 text-3xl font-bold text-gray-900">Overtime</h1>
+        <div className="flex justify-center items-center py-12">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
+        </div>
       </div>
     );
   }
 
   if (employeesError) {
     return (
-      <div className="text-center py-12">
-        <p className="text-red-600">Failed to load employees. Please try refreshing the page.</p>
+      <div className="space-y-6">
+        <h1 className="border-l-4 border-purple-700 pl-4 text-3xl font-bold text-gray-900">Overtime</h1>
+        <div className="text-center py-12">
+          <p className="text-red-600">Failed to load employees. Please try refreshing the page.</p>
+        </div>
       </div>
     );
   }
 
   if (!isAdmin && !myEmployee) {
     return (
-      <div className="text-center py-12">
-        <p className="text-gray-600">You need an employee profile to track overtime.</p>
+      <div className="space-y-6">
+        <h1 className="border-l-4 border-purple-700 pl-4 text-3xl font-bold text-gray-900">Overtime</h1>
+        <div className="text-center py-12">
+          <p className="text-gray-600">You need an employee profile to track overtime.</p>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
+      <h1 className="border-l-4 border-purple-700 pl-4 text-3xl font-bold text-gray-900">Overtime</h1>
       {isAdmin && (
         <div className="bg-white shadow rounded-lg p-6 space-y-4">
           <div>
@@ -304,7 +314,6 @@ export default function Overtime() {
         <>
           <div className="bg-gradient-to-r from-purple-600 to-indigo-600 rounded-lg shadow-lg p-6 text-white">
             <div className="flex items-center justify-between mb-4">
-              <h1 className="text-2xl font-bold">Overtime Tracker</h1>
               <div className="bg-white/20 px-3 py-1 rounded-full">
                 <p className="text-sm font-medium">{activeEmployee.name}</p>
               </div>

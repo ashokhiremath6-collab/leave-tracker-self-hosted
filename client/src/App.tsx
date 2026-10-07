@@ -1,4 +1,4 @@
-import { Switch, Route, Link, useLocation, Redirect } from "wouter";
+import { Switch, Route, useLocation, Redirect } from "wouter";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { queryClient } from "./lib/queryClient";
 import { useAuth } from "./hooks/useAuth";
@@ -7,6 +7,7 @@ import { Menu, X } from "lucide-react";
 import { Employee } from "@shared/schema";
 import { TenantProvider, useTenant } from "./contexts/TenantContext";
 import { Toaster } from "./components/Toaster";
+import { SectionNavLink as Link } from "./components/SectionNavLink";
 
 // Import pages
 import Dashboard from "./pages/Dashboard";
@@ -425,7 +426,6 @@ function AdminNavigation() {
 function EmployeeNavigation() {
   const { logout, user } = useAuth();
   const { tenantPath, overtimeEnabled } = useTenant();
-  const [location] = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   
   const toggleMobileMenu = () => setIsMobileMenuOpen(!isMobileMenuOpen);
@@ -441,82 +441,50 @@ function EmployeeNavigation() {
             <div className="hidden md:flex items-center space-x-2 lg:space-x-4">
               <Link
                 href={tenantPath("/")}
-                className={`px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap ${
-                  !location.includes('/loans') && !location.includes('/late') && !location.includes('/dog')
-                    ? 'text-indigo-600 bg-indigo-50'
-                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
-                }`}
+                className="px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap text-gray-600 hover:text-gray-900 hover:bg-gray-100"
               >
                 Dashboard
               </Link>
               <Link
                 href={tenantPath("/loans")}
-                className={`px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap ${
-                  location.includes('/loans')
-                    ? 'text-indigo-600 bg-indigo-50'
-                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
-                }`}
+                className="px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap text-gray-600 hover:text-gray-900 hover:bg-gray-100"
               >
                 Loans
               </Link>
               <Link
                 href={tenantPath("/late-attendance")}
-                className={`px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap ${
-                  location.includes('/late-attendance')
-                    ? 'text-indigo-600 bg-indigo-50'
-                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
-                }`}
+                className="px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap text-gray-600 hover:text-gray-900 hover:bg-gray-100"
               >
                 Late
               </Link>
               <Link
                 href={tenantPath("/penalties")}
-                className={`px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap ${
-                  location.includes('/penalties')
-                    ? 'text-indigo-600 bg-indigo-50'
-                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
-                }`}
+                className="px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap text-gray-600 hover:text-gray-900 hover:bg-gray-100"
               >
                 Penalties
               </Link>
               <Link
                 href={tenantPath("/dog-walking")}
-                className={`px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap ${
-                  location.includes('/dog-walking')
-                    ? 'text-indigo-600 bg-indigo-50'
-                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
-                }`}
+                className="px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap text-gray-600 hover:text-gray-900 hover:bg-gray-100"
               >
                 Other Activity
               </Link>
               <Link
                 href={tenantPath("/salary-structure")}
-                className={`px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap ${
-                  location.includes('/salary-structure')
-                    ? 'text-indigo-600 bg-indigo-50'
-                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
-                }`}
+                className="px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap text-gray-600 hover:text-gray-900 hover:bg-gray-100"
               >
                 Salaries
               </Link>
               <Link
                 href={tenantPath("/attendance")}
-                className={`px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap ${
-                  location.includes('/attendance') && !location.includes('/late-attendance')
-                    ? 'text-indigo-600 bg-indigo-50'
-                    : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
-                }`}
+                className="px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap text-gray-600 hover:text-gray-900 hover:bg-gray-100"
               >
                 Attendance
               </Link>
               {overtimeEnabled && (
                 <Link
                   href={tenantPath("/overtime")}
-                  className={`px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap ${
-                    location.includes('/overtime')
-                      ? 'text-indigo-600 bg-indigo-50'
-                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
-                  }`}
+                  className="px-2 lg:px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap text-gray-600 hover:text-gray-900 hover:bg-gray-100"
                 >
                   Overtime
                 </Link>
@@ -709,7 +677,7 @@ function DogwalkerNavigation() {
             <h1 className="text-lg lg:text-xl font-semibold text-gray-900">Employee Manager</h1>
             <Link
               href={tenantPath("/dog-walking")}
-              className="px-3 py-2 rounded-md text-sm font-medium text-indigo-600 bg-indigo-50"
+              className="px-3 py-2 rounded-md text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100"
             >
               Other Activity
             </Link>
@@ -755,6 +723,15 @@ function DogwalkerApp() {
 }
 
 function EmployeeDashboard() {
+  return (
+    <div className="space-y-6">
+      <h1 className="border-l-4 border-purple-700 pl-4 text-3xl font-bold text-gray-900">My Dashboard</h1>
+      <EmployeeDashboardContent />
+    </div>
+  );
+}
+
+function EmployeeDashboardContent() {
   const { user } = useAuth();
   
   // Fetch current user's employee profile using self-scoped endpoint

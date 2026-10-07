@@ -123,30 +123,40 @@ export default function LateAttendance() {
 
   if (employeesLoading) {
     return (
-      <div className="flex justify-center items-center py-12">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
+      <div className="space-y-6">
+        <h1 className="border-l-4 border-purple-700 pl-4 text-3xl font-bold text-gray-900">Late Attendance</h1>
+        <div className="flex justify-center items-center py-12">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
+        </div>
       </div>
     );
   }
 
   if (employeesError) {
     return (
-      <div className="text-center py-12">
-        <p className="text-red-600">Failed to load employees. Please try refreshing the page.</p>
+      <div className="space-y-6">
+        <h1 className="border-l-4 border-purple-700 pl-4 text-3xl font-bold text-gray-900">Late Attendance</h1>
+        <div className="text-center py-12">
+          <p className="text-red-600">Failed to load employees. Please try refreshing the page.</p>
+        </div>
       </div>
     );
   }
 
   if (!isAdmin && !myEmployee) {
     return (
-      <div className="text-center py-12">
-        <p className="text-gray-600">You need an employee profile to view late attendance records.</p>
+      <div className="space-y-6">
+        <h1 className="border-l-4 border-purple-700 pl-4 text-3xl font-bold text-gray-900">Late Attendance</h1>
+        <div className="text-center py-12">
+          <p className="text-gray-600">You need an employee profile to view late attendance records.</p>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
+      <h1 className="border-l-4 border-purple-700 pl-4 text-3xl font-bold text-gray-900">Late Attendance</h1>
       {isAdmin && (
         <div className="bg-white shadow rounded-lg p-6">
           <label htmlFor="employeeSelect" className="block text-sm font-medium text-gray-700 mb-2">

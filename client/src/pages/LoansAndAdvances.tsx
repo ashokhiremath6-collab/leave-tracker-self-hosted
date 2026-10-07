@@ -303,8 +303,11 @@ export default function LoansAndAdvances() {
   // For non-admins: wait for employee profile to load
   if (!isAdmin && myEmployeeLoading) {
     return (
-      <div className="flex justify-center items-center py-12">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
+      <div className="space-y-6">
+        <h1 className="border-l-4 border-purple-700 pl-4 text-3xl font-bold text-gray-900" data-testid="text-page-title">Loans &amp; Advances</h1>
+        <div className="flex justify-center items-center py-12">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
+        </div>
       </div>
     );
   }
@@ -312,8 +315,11 @@ export default function LoansAndAdvances() {
   // For non-admins without employee profile
   if (!isAdmin && !myEmployee) {
     return (
-      <div className="text-center py-12">
-        <p className="text-gray-600">Your user account is not linked to an employee profile. Please ask an admin to link your account.</p>
+      <div className="space-y-6">
+        <h1 className="border-l-4 border-purple-700 pl-4 text-3xl font-bold text-gray-900" data-testid="text-page-title">Loans &amp; Advances</h1>
+        <div className="text-center py-12">
+          <p className="text-gray-600">Your user account is not linked to an employee profile. Please ask an admin to link your account.</p>
+        </div>
       </div>
     );
   }
@@ -321,6 +327,7 @@ export default function LoansAndAdvances() {
   if (isAdmin && employeesLoading) {
     return (
       <>
+      <h1 className="mb-6 border-l-4 border-purple-700 pl-4 text-3xl font-bold text-gray-900" data-testid="text-page-title">Loans &amp; Advances</h1>
       {householdReturn}
       <div className="flex justify-center items-center py-12">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
@@ -331,6 +338,7 @@ export default function LoansAndAdvances() {
 
   return (
     <div className="space-y-6">
+      <h1 className="border-l-4 border-purple-700 pl-4 text-3xl font-bold text-gray-900" data-testid="text-page-title">Loans &amp; Advances</h1>
       {householdReturn}
       {/* Employee Selector and Actions - Only for Admins */}
       {isAdmin && (
@@ -385,7 +393,6 @@ export default function LoansAndAdvances() {
           {loanAccount && (
             <div className="bg-gradient-to-r from-purple-600 to-indigo-600 rounded-lg shadow-lg p-6 text-white">
               <div className="flex items-center justify-between mb-4">
-                <h1 className="text-2xl font-bold" data-testid="text-page-title">Loans & Advances</h1>
                 <div className="bg-white/20 px-3 py-1 rounded-full">
                   <p className="text-sm font-medium">{activeEmployee.name}</p>
                 </div>

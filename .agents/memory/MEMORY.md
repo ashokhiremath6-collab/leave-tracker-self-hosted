@@ -5,3 +5,4 @@
 - [Household navigation](household-navigation.md) — user requires an always-visible back button on every Household Expenses sub-screen.
 - [Household vendors](household-vendors.md) — regular vendors are category-linked; choosing Other requires a name; past expense vendor names must remain stable.
 - [Household item quantities](household-items.md) — multiple item quantities belong to one purchase; count the purchase amount only once.
+- [Section identification](section-identification.md) — every main section needs a visible page title and a clearly contrasting selected navigation item.
