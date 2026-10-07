@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import { attendanceRecords, employees, leaveRequests, loanAccounts, organizations } from "../../shared/schema";
 import { getDashboardOverview } from "../dashboard-overview";
+import { getLoansSummary } from "../loans-summary";
 import { householdDb as db, householdPool as pool } from "../household-db";
 
 const enabled = process.env.RUN_DATABASE_TESTS === "true" && process.env.NODE_ENV !== "production";
@@ -33,5 +34,15 @@ describe.skipIf(!enabled)("Dashboard development database overview", () => {
     expect(result.loans.outstandingTotal).toBe("123.45");
     expect(JSON.stringify(result)).not.toContain("Other organisation");
     expect((await getDashboardOverview(tenants[1], "2026-10-07")).loans.outstandingTotal).toBe("999.00");
+  });
+  it("itemises only this organisation's loan accounts with saved opening and deduction amounts", async () => {
+    const result = await getLoansSummary(tenants[0]);
+    expect(result.accountCount).toBe(1);
+    expect(result.outstandingTotal).toBe("123.45");
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0].name).toBe("Own organisation");
+    expect(result.rows[0].jobRole).toBe("Cook");
+    expect(result.rows[0].account).toMatchObject({ openingBalance: "0.00", monthlyDeduction: "0.00", currentBalance: "123.45" });
+    expect(JSON.stringify(result)).not.toContain("Other organisation");
   });
 });

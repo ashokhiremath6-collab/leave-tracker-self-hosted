@@ -6,6 +6,7 @@ import { isAuthenticated, isAdmin, isSuperAdmin } from './replitAuth';
 import { verifyLocation } from './imageVerification';
 import { householdRouter } from './household-expenses';
 import { getDashboardOverview } from './dashboard-overview';
+import { getLoansSummary } from './loans-summary';
 import { salaryPaymentRouter } from './salary-payments';
 
 const router = Router({ mergeParams: true });
@@ -1721,6 +1722,14 @@ router.put('/api/users/:id/employee', isSuperAdmin, async (req, res) => {
 });
 
 // Loan and Advance routes - Admin only
+router.get('/api/loans/summary', isAdmin, async (req, res) => {
+  try {
+    res.json(await getLoansSummary(req.tenantId));
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch loans and advances summary' });
+  }
+});
+
 router.get('/api/loans/accounts', isAdmin, async (req, res) => {
   try {
     const accounts = await storage.getAllLoanAccounts(req.tenantId);

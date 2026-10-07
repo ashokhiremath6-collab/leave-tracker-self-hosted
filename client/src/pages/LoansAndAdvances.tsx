@@ -6,6 +6,8 @@ import { useTenant } from "../contexts/TenantContext";
 import { HouseholdReturnBar, openedFromHousehold } from "../components/household/HouseholdReturnBar";
 import { Users, DollarSign, Plus, Minus, Calendar, Receipt, RefreshCw, Trash2 } from "lucide-react";
 import { Link } from "wouter";
+import { LoansSummary } from "../components/loans/LoansSummary";
+import type { LoansSummaryData } from "@shared/loans-summary";
 
 interface Employee {
   id: string;
@@ -36,7 +38,7 @@ interface LoanTransaction {
 
 export default function LoansAndAdvances() {
   const { user } = useAuth();
-  const { tenantPath } = useTenant();
+  const { tenantPath, tenantSlug } = useTenant();
   const householdReturn = openedFromHousehold(window.location.search)
     ? <HouseholdReturnBar href={tenantPath("/household-expenses")} />
     : null;
@@ -72,11 +74,24 @@ export default function LoansAndAdvances() {
   });
 
   // Fetch all employees (for admin dropdown)
-  const { data: employees = [], isLoading: employeesLoading } = useQuery<Employee[]>({
+  const { data: employees = [] } = useQuery<Employee[]>({
     queryKey: ["/api/employees"],
   });
 
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
+  const loansSummaryQuery = useQuery<LoansSummaryData>({
+    queryKey: ["loans-summary", tenantSlug],
+    queryFn: () => apiRequest("/api/loans/summary"),
+    enabled: isAdmin,
+    staleTime: 0,
+  });
+  const refreshSummary = () => {
+    queryClient.invalidateQueries({ queryKey: ["loans-summary", tenantSlug] });
+    queryClient.invalidateQueries({ queryKey: ["dashboard-overview", tenantSlug] });
+  };
+  const employeeOptions = loansSummaryQuery.data
+    ? loansSummaryQuery.data.rows.map(row => ({ id: row.employeeId, name: row.name }))
+    : employees;
 
   // Fetch logged-in user's employee profile (for non-admins)
   const { data: myEmployee, isLoading: myEmployeeLoading } = useQuery<Employee>({
@@ -108,7 +123,7 @@ export default function LoansAndAdvances() {
 
   // Get the active employee info
   const activeEmployee = isAdmin 
-    ? employees.find((emp) => emp.id === activeEmployeeId)
+    ? employeeOptions.find((emp) => emp.id === activeEmployeeId)
     : myEmployee;
 
   // Create loan account mutation
@@ -118,6 +133,7 @@ export default function LoansAndAdvances() {
       body: JSON.stringify(data),
     }),
     onSuccess: () => {
+      refreshSummary();
       queryClient.invalidateQueries({ queryKey: [`/api/loans/account/${activeEmployeeId}`] });
       setAccountForm({ openingBalance: "", openingBalanceDate: "", monthlyDeduction: "" });
     },
@@ -130,6 +146,7 @@ export default function LoansAndAdvances() {
       body: JSON.stringify(data),
     }),
     onSuccess: () => {
+      refreshSummary();
       queryClient.invalidateQueries({ queryKey: [`/api/loans/account/${activeEmployeeId}`] });
       queryClient.invalidateQueries({ queryKey: [`/api/loans/transactions/${activeEmployeeId}`] });
       setTransactionForm({ type: "loan", amount: "", date: "", description: "" });
@@ -143,6 +160,7 @@ export default function LoansAndAdvances() {
       body: JSON.stringify(data),
     }),
     onSuccess: () => {
+      refreshSummary();
       queryClient.invalidateQueries({ queryKey: [`/api/loans/account/${activeEmployeeId}`] });
       setMonthlyDeductionAmount("");
       alert("Monthly deduction updated successfully");
@@ -161,6 +179,7 @@ export default function LoansAndAdvances() {
       });
     },
     onSuccess: (_, variables) => {
+      refreshSummary();
       queryClient.invalidateQueries({ queryKey: [`/api/loans/account/${variables.employeeId}`] });
       queryClient.invalidateQueries({ queryKey: [`/api/loans/transactions/${variables.employeeId}`] });
       setOpeningBalanceForm({ openingBalance: "", openingBalanceDate: "" });
@@ -177,6 +196,7 @@ export default function LoansAndAdvances() {
       method: "POST",
     }),
     onSuccess: (data: any) => {
+      refreshSummary();
       // Invalidate all loan-related queries
       queryClient.invalidateQueries({ queryKey: ["/api/loans"] });
       if (activeEmployeeId) {
@@ -195,6 +215,7 @@ export default function LoansAndAdvances() {
       method: "DELETE",
     }),
     onSuccess: () => {
+      refreshSummary();
       if (activeEmployeeId) {
         queryClient.invalidateQueries({ queryKey: [`/api/loans/account/${activeEmployeeId}`] });
         queryClient.invalidateQueries({ queryKey: [`/api/loans/transactions/${activeEmployeeId}`] });
@@ -324,22 +345,25 @@ export default function LoansAndAdvances() {
     );
   }
 
-  if (isAdmin && employeesLoading) {
-    return (
-      <>
-      <h1 className="mb-6 border-l-4 border-purple-700 pl-4 text-3xl font-bold text-gray-900" data-testid="text-page-title">Loans &amp; Advances</h1>
-      {householdReturn}
-      <div className="flex justify-center items-center py-12">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
-      </div>
-      </>
-    );
-  }
-
   return (
     <div className="space-y-6">
       <h1 className="border-l-4 border-purple-700 pl-4 text-3xl font-bold text-gray-900" data-testid="text-page-title">Loans &amp; Advances</h1>
       {householdReturn}
+      {isAdmin && (
+        <LoansSummary
+          data={loansSummaryQuery.data}
+          isLoading={loansSummaryQuery.isLoading}
+          isError={loansSummaryQuery.isError}
+          isFetching={loansSummaryQuery.isFetching}
+          onRetry={() => { void loansSummaryQuery.refetch(); }}
+          onSelectEmployee={(id) => {
+            setSelectedEmployeeId(id);
+            setActiveTab("account");
+            document.getElementById("employeeSelect")?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }}
+          selectedEmployeeId={selectedEmployeeId}
+        />
+      )}
       {/* Employee Selector and Actions - Only for Admins */}
       {isAdmin && (
         <div className="bg-white shadow rounded-lg p-6">
@@ -359,7 +383,7 @@ export default function LoansAndAdvances() {
                 data-testid="select-employee"
               >
                 <option value="">Select an employee...</option>
-                {employees.map((emp) => (
+                {employeeOptions.map((emp) => (
                   <option key={emp.id} value={emp.id}>
                     {emp.name}
                   </option>
