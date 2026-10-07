@@ -1,12 +1,14 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "wouter";
-import { AlertTriangle, Archive, CalendarDays, ChevronDown, ChevronRight, CircleDollarSign, ClipboardList, LoaderCircle, MoreVertical, Pencil, Plus, RotateCcw, Settings2, Trash2, Wallet, X } from "lucide-react";
+import { AlertTriangle, CalendarDays, ChevronDown, ChevronRight, CircleDollarSign, ClipboardList, LoaderCircle, MoreVertical, Pencil, Plus, Settings2, Trash2, Wallet, X } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { useTenant } from "../contexts/TenantContext";
 import { useHouseholdExpenses } from "../hooks/useHouseholdExpenses";
 import { indiaToday, categoryAvailable, type CategoryBreakdown, type ExpenseInput, type HouseholdCategory, type HouseholdExpense, type ExpenditureReport } from "@shared/household-expenses";
 import { ExpenseForm } from "../components/household/ExpenseForm";
 import { HouseholdReturnBar, householdDetailPath, householdSalaryPath } from "../components/household/HouseholdReturnBar";
+import { CategoryActions } from "../components/household/CategoryActions";
+import { VendorManager } from "../components/household/VendorManager";
 
 const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -97,7 +99,7 @@ function ReportContents({ mode }: { mode: "current" | "history" | "categories" }
   const defaultDate = today.split("-");
   const [period, setPeriod] = useState({ month: Number(defaultDate[1]), year: Number(defaultDate[0]) });
   const isHistory = mode === "history";
-  const { categories, report, saveExpense, deleteExpense, saveCategory } = useHouseholdExpenses(period.month, period.year);
+  const { categories, vendors, report, saveExpense, deleteExpense, saveCategory, saveVendor } = useHouseholdExpenses(period.month, period.year);
   const [entryToEdit, setEntryToEdit] = useState<HouseholdExpense | null>(null);
   const [expenseDialog, setExpenseDialog] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<HouseholdExpense | null>(null);
@@ -115,7 +117,7 @@ function ReportContents({ mode }: { mode: "current" | "history" | "categories" }
   const openEdit = (entry: HouseholdExpense) => { setEntryToEdit(entry); setExpenseDialog(true); };
   const saveEntry = (values: ExpenseInput) => saveExpense.mutate({ id: entryToEdit?.id, values }, { onSuccess: () => { setExpenseDialog(false); setEntryToEdit(null); } });
 
-  if (mode === "categories") return <CategoryManager categories={categoryList} loading={categories.isLoading} error={categories.error} mutation={saveCategory} onRetry={() => categories.refetch()} />;
+  if (mode === "categories") return <CategoryManager categories={categoryList} loading={categories.isLoading} error={categories.error} mutation={saveCategory} onRetry={() => categories.refetch()} vendors={vendors.data || []} vendorsLoading={vendors.isLoading} vendorsError={vendors.error} vendorsMutation={saveVendor} onRetryVendors={() => vendors.refetch()} />;
 
   const reportError = report.error || categories.error;
   return <div className="mx-auto max-w-5xl px-4 pb-12 pt-5 sm:px-6 lg:px-8">
@@ -128,7 +130,7 @@ function ReportContents({ mode }: { mode: "current" | "history" | "categories" }
       <div className="flex flex-wrap gap-2">
         <Link href={tenantPath("/household-expenses")} className={`flex min-h-11 items-center rounded-lg px-3 text-sm font-medium ${!isHistory ? "bg-teal-900 text-white" : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}>This month</Link>
         <Link href={tenantPath("/household-expenses/history")} className={`flex min-h-11 items-center rounded-lg px-3 text-sm font-medium ${isHistory ? "bg-teal-900 text-white" : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}>History</Link>
-        <Link href={tenantPath("/household-expenses/categories")} className="flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"><Settings2 size={16} /> Categories</Link>
+        <Link href={tenantPath("/household-expenses/categories")} className="flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"><Settings2 size={16} /> Categories &amp; vendors</Link>
         <Link href={tenantPath(`/salary-structure?month=${period.month}&year=${period.year}&from=household-expenses`)} className="flex min-h-11 items-center rounded-lg border border-teal-300 bg-white px-3 text-sm font-medium text-teal-950 hover:bg-teal-50">Manage salaries</Link>
       </div>
     </header>
@@ -146,7 +148,7 @@ function ReportContents({ mode }: { mode: "current" | "history" | "categories" }
     {report.isLoading && <div aria-label="Loading report" className="space-y-3"><div className="h-32 animate-pulse rounded-2xl bg-[#e4e8df]" /><div className="h-20 animate-pulse rounded-xl bg-[#e4e8df]" /><div className="h-48 animate-pulse rounded-xl bg-[#e4e8df]" /></div>}
     {!report.isLoading && !reportError && reportData && <ReportView report={reportData} categories={categoryList} periodLabel={periodLabel} onCreate={openCreate} onEdit={openEdit} onDelete={setDeleteTarget} tenantPath={tenantPath} expandedSalary={expandedSalary} setExpandedSalary={setExpandedSalary} />}
 
-    {expenseDialog && <ExpenseForm categories={categoryList} initial={entryToEdit} saving={saveExpense.isPending} apiError={saveExpense.error ? errorMessage(saveExpense.error) : null} onCancel={() => { setExpenseDialog(false); setEntryToEdit(null); saveExpense.reset(); }} onSubmit={saveEntry} />}
+    {expenseDialog && <ExpenseForm categories={categoryList} vendors={vendors.data || []} vendorLoading={vendors.isFetching} vendorError={vendors.error} onRetryVendors={() => vendors.refetch()} initial={entryToEdit} saving={saveExpense.isPending} apiError={saveExpense.error ? errorMessage(saveExpense.error) : null} onCancel={() => { setExpenseDialog(false); setEntryToEdit(null); saveExpense.reset(); }} onSubmit={saveEntry} />}
     {deleteTarget && <ConfirmDialog title="Delete this expense?" confirmLabel="Delete expense" danger busy={deleteExpense.isPending} onClose={() => { setDeleteTarget(null); deleteExpense.reset(); }} onConfirm={() => deleteExpense.mutate(deleteTarget.id, { onSuccess: () => setDeleteTarget(null) })}><p><strong>{deleteTarget.description}</strong> · {formatMoney(deleteTarget.amount)}. This entry will be permanently removed.</p>{deleteExpense.error && <p className="mt-2 text-rose-700">{errorMessage(deleteExpense.error)}</p>}</ConfirmDialog>}
     {!report.isLoading && !reportError && !reportData && <div className="rounded-xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-900">The report is unavailable. <button onClick={() => report.refetch()} className="ml-2 underline">Try again</button></div>}
     <button type="button" onClick={openCreate} className="fixed bottom-5 right-4 z-30 flex min-h-14 items-center gap-2 rounded-full bg-teal-900 px-5 text-sm font-semibold text-white shadow-lg transition hover:bg-teal-950 focus:outline-none focus:ring-4 focus:ring-teal-700/30 sm:bottom-8 sm:right-8"><Plus size={19} /> Add expense</button>
@@ -197,13 +199,25 @@ function ReportView({ report, categories, periodLabel, onCreate, onEdit, onDelet
   </>;
 }
 
-function CategoryManager({ categories, loading, error, mutation, onRetry }: { categories: HouseholdCategory[]; loading: boolean; error: unknown; mutation: ReturnType<typeof useHouseholdExpenses>["saveCategory"]; onRetry: () => void }) {
+function CategoryManager({ categories, loading, error, mutation, onRetry, vendors, vendorsLoading, vendorsError, vendorsMutation, onRetryVendors }: {
+  categories: HouseholdCategory[]; loading: boolean; error: unknown; mutation: ReturnType<typeof useHouseholdExpenses>["saveCategory"]; onRetry: () => void;
+  vendors: import("@shared/household-expenses").HouseholdVendor[]; vendorsLoading: boolean; vendorsError: unknown;
+  vendorsMutation: ReturnType<typeof useHouseholdExpenses>["saveVendor"]; onRetryVendors: () => void;
+}) {
   const { tenantPath } = useTenant();
   const [parentId, setParentId] = useState("");
   const [name, setName] = useState("");
   const [editing, setEditing] = useState<HouseholdCategory | null>(null);
   const [confirming, setConfirming] = useState<HouseholdCategory | null>(null);
   const [formError, setFormError] = useState("");
+  const nameRef = useRef<HTMLInputElement>(null);
+  const [focusName, setFocusName] = useState(false);
+  useEffect(() => {
+    if (focusName) {
+      nameRef.current?.focus();
+      setFocusName(false);
+    }
+  }, [focusName]);
   const activeParents = categories.filter(category => categoryAvailable(category, categories) && category.level < 3);
   const children = (id: string | null) => categories.filter(category => category.parentId === id);
   const roots = children(null);
@@ -213,38 +227,46 @@ function CategoryManager({ categories, loading, error, mutation, onRetry }: { ca
     mutation.mutate({ id: editing?.id, name: name.trim(), ...(editing ? {} : { parentId: parentId || null }) }, { onSuccess: () => { setName(""); setParentId(""); setEditing(null); setFormError(""); }, onError: err => setFormError(errorMessage(err)) });
   };
   const startEdit = (category: HouseholdCategory) => { setEditing(category); setName(category.name); setParentId(category.parentId || ""); setFormError(""); };
+  const addSubcategory = (category: HouseholdCategory) => {
+    setEditing(null);
+    setParentId(category.id);
+    setName("");
+    setFormError("");
+    setFocusName(true);
+  };
   const archive = () => {
     if (!confirming) return;
     mutation.mutate({ id: confirming.id, archived: !confirming.archived }, { onSuccess: () => setConfirming(null), onError: err => setFormError(errorMessage(err)) });
   };
   const renderCategory = (category: HouseholdCategory, depth: number) => <div key={category.id}>
-    <div className="flex min-h-[58px] items-center gap-3 border-b border-slate-100 px-3 sm:px-4" style={{ paddingLeft: `${12 + depth * 22}px` }}>
-      <span className="h-2 w-2 shrink-0 rounded-full bg-teal-700" /><span className={`min-w-0 flex-1 truncate text-sm font-medium ${category.archived ? "text-slate-400 line-through" : "text-slate-800"}`}>{category.name}</span>
+    <div className="flex min-h-[58px] items-center gap-2 border-b border-slate-100 px-3 sm:gap-3 sm:px-4" style={{ paddingLeft: `${12 + depth * 22}px` }}>
+      <span className={`h-2 w-2 shrink-0 rounded-full ${category.archived ? "bg-slate-300" : "bg-teal-700"}`} /><span className={`min-w-0 flex-1 truncate text-sm font-medium ${category.archived ? "text-slate-400 line-through" : "text-slate-800"}`}>{category.name}</span>
       <span className="hidden rounded-full bg-slate-100 px-2 py-1 text-[10px] font-medium uppercase tracking-wide text-slate-500 sm:inline">{["", "Main", "Subcategory", "Detail"][category.level]}</span>
-      {category.archived && <span className="text-xs text-amber-700">Archived</span>}
-      <button type="button" onClick={() => startEdit(category)} className="min-h-10 rounded-lg px-2 text-xs font-medium text-teal-900 hover:bg-teal-50">Rename</button>
-      <button type="button" onClick={() => setConfirming(category)} className="flex min-h-10 items-center gap-1 rounded-lg px-2 text-xs font-medium text-slate-600 hover:bg-slate-100">{category.archived ? <RotateCcw size={14} /> : <Archive size={14} />}<span className="hidden sm:inline">{category.archived ? "Restore" : "Archive"}</span></button>
+      {category.archived && <span className="hidden text-xs text-amber-700 sm:inline">Archived</span>}
+      {categoryAvailable(category, categories) && category.level < 3 && <button type="button" onClick={() => addSubcategory(category)} className="flex min-h-10 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-teal-900 hover:bg-teal-50 focus:outline-none focus:ring-2 focus:ring-teal-700"><Plus size={14} /><span>Add subcategory</span></button>}
+      <CategoryActions archived={category.archived} onEdit={() => startEdit(category)} onArchive={() => setConfirming(category)} />
     </div>
     {children(category.id).map(child => renderCategory(child, depth + 1))}
   </div>;
   return <div className="mx-auto max-w-4xl px-4 pb-12 pt-5 sm:px-6 lg:px-8">
     <HouseholdReturnBar href={tenantPath("/household-expenses")} />
-    <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-teal-800">Household ledger</p><h1 className="text-3xl font-semibold tracking-tight text-slate-900">Categories</h1><p className="mt-2 text-sm leading-6 text-slate-600">Build a three-level structure for consistent expense records. Archived categories stay attached to past entries.</p></div></header>
+    <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-teal-800">Household ledger</p><h1 className="text-3xl font-semibold tracking-tight text-slate-900">Categories &amp; vendors</h1><p className="mt-2 text-sm leading-6 text-slate-600">Add categories and subcategories, then allocate regular vendors. Archived categories stay attached to past entries.</p></div></header>
     {Boolean(error) && <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-900"><span>{errorMessage(error)}</span><button onClick={onRetry} className="underline">Retry</button></div>}
     <section className="mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-      <h2 className="text-base font-semibold text-slate-900">{editing ? "Rename category" : "Add a category"}</h2>
+      <h2 className="text-base font-semibold text-slate-900">{editing ? "Rename category" : parentId ? "Add a subcategory" : "Add a category"}</h2>
       <p className="mt-1 text-sm text-slate-500">{editing ? "Changing the name will update how the category appears, including on existing entries." : "Choose no parent for a main category, or nest it under an active category."}</p>
       <form onSubmit={submit} className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
-        <div><label htmlFor="category-name" className="mb-1 block text-xs font-semibold text-slate-600">Category name</label><input id="category-name" value={name} onChange={e => setName(e.target.value)} maxLength={100} required className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none focus:border-teal-800 focus:ring-2 focus:ring-teal-800/20" placeholder="For example, Groceries" /></div>
+        <div><label htmlFor="category-name" className="mb-1 block text-xs font-semibold text-slate-600">Category name</label><input ref={nameRef} id="category-name" value={name} onChange={e => setName(e.target.value)} maxLength={100} required className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none focus:border-teal-800 focus:ring-2 focus:ring-teal-800/20" placeholder="For example, Groceries" /></div>
         <div><label htmlFor="category-parent" className="mb-1 block text-xs font-semibold text-slate-600">Parent category</label><select id="category-parent" value={parentId} disabled={!!editing} onChange={e => setParentId(e.target.value)} className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm disabled:bg-slate-100"><option value="">No parent · main category</option>{(editing ? activeParents.filter(category => category.level < editing.level) : activeParents).map(category => <option key={category.id} value={category.id}>{`${"— ".repeat(category.level - 1)}${category.name}`}</option>)}</select></div>
         <div className="flex items-end gap-2"><button type="submit" disabled={mutation.isPending} className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-teal-900 px-4 text-sm font-semibold text-white hover:bg-teal-950 disabled:opacity-60">{mutation.isPending ? <LoaderCircle size={16} className="animate-spin" /> : <Plus size={16} />}{editing ? "Save name" : "Add"}</button>{editing && <button type="button" onClick={() => { setEditing(null); setName(""); setParentId(""); setFormError(""); }} className="min-h-11 rounded-lg border border-slate-300 px-3 text-sm text-slate-700">Cancel</button>}</div>
       </form>
       {(formError || mutation.error) && <p role="alert" className="mt-3 text-sm text-rose-700">{formError || errorMessage(mutation.error)}</p>}
       {!editing && parentId && (categories.find(category => category.id === parentId)?.level ?? 0) >= 3 && <p className="mt-2 text-xs text-amber-800">The category hierarchy is limited to three levels.</p>}
     </section>
-    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><div className="border-b border-slate-200 px-4 py-4"><h2 className="font-semibold text-slate-900">Your categories</h2><p className="mt-1 text-xs text-slate-500">{categories.length} total, including archived</p></div>
+    <section className="rounded-2xl border border-slate-200 bg-white shadow-sm"><div className="border-b border-slate-200 px-4 py-4"><h2 className="font-semibold text-slate-900">Your categories</h2><p className="mt-1 text-xs text-slate-500">{categories.length} total, including archived</p></div>
       {loading ? <div className="space-y-3 p-5"><div className="h-10 animate-pulse rounded-lg bg-slate-100" /><div className="h-10 animate-pulse rounded-lg bg-slate-100" /></div> : roots.length ? roots.map(root => renderCategory(root, 0)) : <div className="px-5 py-10 text-center"><p className="font-semibold text-slate-800">No categories yet</p><p className="mt-1 text-sm text-slate-500">Add a main category to start organising expenses.</p></div>}
     </section>
+    <VendorManager categories={categories} vendors={vendors} loading={vendorsLoading} error={vendorsError} mutation={vendorsMutation} onRetry={onRetryVendors} />
     {confirming && <ConfirmDialog title={confirming.archived ? "Restore this category?" : "Archive this category?"} confirmLabel={confirming.archived ? "Restore category" : "Archive category"} busy={mutation.isPending} onClose={() => setConfirming(null)} onConfirm={archive}><p>{confirming.archived ? <> <strong>{confirming.name}</strong> will be available for new expense assignments if its parent categories are also active. Separately archived children remain archived.</> : <> <strong>{confirming.name}</strong> and its nested categories will no longer be available for new expenses. Past entries and their category history will remain unchanged.</>}</p>{mutation.error && <p className="mt-2 text-rose-700">{errorMessage(mutation.error)}</p>}</ConfirmDialog>}
   </div>;
 }

@@ -54,6 +54,24 @@ export const categoryUpdateSchema = z.object({
   archived: z.boolean().optional(),
 }).refine(value => value.name !== undefined || value.archived !== undefined, "No changes supplied");
 
+const vendorCategoryIds = z.array(z.string().min(1)).min(1, "Allocate at least one category")
+  .refine(ids => new Set(ids).size === ids.length, "Choose each category only once");
+export const vendorInputSchema = z.object({
+  name: z.string().trim().min(1, "Vendor name is required").max(150),
+  categoryIds: vendorCategoryIds,
+});
+export const vendorUpdateSchema = z.object({
+  name: z.string().trim().min(1, "Vendor name is required").max(150).optional(),
+  categoryIds: vendorCategoryIds.optional(),
+  archived: z.boolean().optional(),
+}).refine(value => value.name !== undefined || value.categoryIds !== undefined || value.archived !== undefined, "No changes supplied");
+export interface HouseholdVendor {
+  id: string; name: string; archived: boolean; categoryIds: string[];
+}
+export function eligibleVendors(vendors: HouseholdVendor[], categoryIds: string[]): HouseholdVendor[] {
+  return vendors.filter(vendor => !vendor.archived && vendor.categoryIds.some(id => categoryIds.includes(id)));
+}
+
 export const expenseInputSchema = z.object({
   expenseDate: z.string().refine(validDate, "Enter a valid expense date"),
   amount: z.string().trim().regex(/^\d{1,12}(\.\d{1,2})?$/, "Enter a non-negative amount with at most two decimal places").transform(money),
@@ -63,8 +81,14 @@ export const expenseInputSchema = z.object({
   subsubcategoryId: z.string().min(1).nullish().transform(value => value || null),
   quantity: z.string().trim().regex(/^\d{1,10}(\.\d{1,4})?$/, "Enter a valid quantity").refine(value => Number(value) > 0, "Quantity must be positive").nullish().transform(value => value || null),
   unit: optionalText(50), vendor: optionalText(150),
+  vendorId: z.string().min(1).nullish(),
+  vendorMode: z.enum(["none", "regular", "other"]).optional(),
   paymentMethod: optionalText(80), notes: optionalText(2000),
-});
+}).superRefine((value, context) => {
+  if (value.vendorMode === "other" && !value.vendor) context.addIssue({ code: "custom", path: ["vendor"], message: "Enter the new vendor's name" });
+  if (value.vendorMode === "regular" && !value.vendorId) context.addIssue({ code: "custom", path: ["vendorId"], message: "Select a regular vendor" });
+  if (value.vendorId && (value.vendorMode === "other" || value.vendorMode === "none")) context.addIssue({ code: "custom", path: ["vendorId"], message: "Choose either a regular vendor or Other" });
+}).transform(({ vendorMode, ...values }) => values);
 export type ExpenseInput = z.input<typeof expenseInputSchema>;
 export type ExpenseValues = z.output<typeof expenseInputSchema>;
 export interface HouseholdCategory {

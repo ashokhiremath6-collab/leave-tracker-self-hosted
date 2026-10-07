@@ -15,6 +15,7 @@ describe.skipIf(!enabled)("Household expenses HTTP + development database", () =
   let base = "";
   const tenant = `household-test-${randomUUID()}`, otherTenant = `household-test-${randomUUID()}`;
   let root: string, sub: string, leaf: string, expense: string, employeeId: string;
+  let vendorRoot: string, vendorSub: string, vendorElse: string, vendorId: string, vendorEntry: string;
   const call = async (path: string, method = "GET", body?: unknown, org = tenant, role = "admin") => {
     const response = await fetch(`${base}${path}`, {
       method, headers: { "Content-Type": "application/json", "X-Test-Tenant": org, "X-Test-Role": role },
@@ -59,6 +60,8 @@ describe.skipIf(!enabled)("Household expenses HTTP + development database", () =
     if (db) {
       for (const id of [tenant, otherTenant]) {
         await db.delete(schema.householdExpenses).where(eq(schema.householdExpenses.tenantId, id));
+        await db.delete(schema.householdVendorCategories).where(eq(schema.householdVendorCategories.tenantId, id));
+        await db.delete(schema.householdVendors).where(eq(schema.householdVendors.tenantId, id));
         // Leaf-to-root removal respects the self-referencing category FK.
         for (const level of [3, 2, 1]) {
           const rows = await db.select().from(schema.householdCategories).where(eq(schema.householdCategories.tenantId, id));
@@ -192,5 +195,70 @@ describe.skipIf(!enabled)("Household expenses HTTP + development database", () =
     expect((await call(`/salary-payments/${employeeId}`, "PUT", value, otherTenant)).status).toBe(404);
     expect((await call(`/salary-payments/${employeeId}`, "PUT", { ...value, salaryPaid: "-1" })).status).toBe(400);
     expect((await call(`/salary-payments/${employeeId}`, "PUT", { ...value, paymentDate: "2026-10-01" })).status).toBe(400);
+  });
+  it("enters regular vendors and allocates them to categories and subcategories", async () => {
+    expect((await call("/vendors")).data).toEqual([]);
+    expect((await call("/vendors", "GET", undefined, tenant, "employee")).status).toBe(403);
+    expect((await call("/vendors", "GET", undefined, tenant, "anonymous")).status).toBe(401);
+    vendorRoot = (await call("/categories", "POST", { name: "Vendor groceries" })).data.id;
+    vendorSub = (await call("/categories", "POST", { name: "Milk", parentId: vendorRoot })).data.id;
+    vendorElse = (await call("/categories", "POST", { name: "Vendor utilities" })).data.id;
+    const saved = await call("/vendors", "POST", { name: " Regular shop ", categoryIds: [vendorRoot, vendorSub] });
+    expect(saved.status).toBe(201);
+    vendorId = saved.data.id;
+    expect(saved.data).toMatchObject({ name: "Regular shop", archived: false, categoryIds: [vendorRoot, vendorSub] });
+    expect((await call("/vendors")).data).toEqual([saved.data]);
+    expect((await call("/vendors", "POST", { name: "regular SHOP", categoryIds: [vendorRoot] })).status).toBe(409);
+    expect((await call("/vendors", "POST", { name: "No allocation", categoryIds: [] })).status).toBe(400);
+  });
+
+  it("isolates vendor records and category allocations by organisation", async () => {
+    expect((await call("/vendors", "GET", undefined, otherTenant)).data).toEqual([]);
+    expect((await call(`/vendors/${vendorId}`, "PUT", { name: "Wrong tenant" }, otherTenant)).status).toBe(404);
+    expect((await call("/vendors", "POST", { name: "Wrong category", categoryIds: [vendorRoot] }, otherTenant)).status).toBe(400);
+    const changed = await call(`/vendors/${vendorId}`, "PUT", { categoryIds: [vendorRoot] });
+    expect(changed.status).toBe(200);
+    expect(changed.data.categoryIds).toEqual([vendorRoot]);
+    expect((await call(`/vendors/${vendorId}`, "PUT", { categoryIds: ["not-a-category"] })).status).toBe(400);
+    expect((await call("/vendors")).data[0].categoryIds).toEqual([vendorRoot]);
+  });
+
+  it("selects category vendors server-side, inherits them in subcategories, and rejects unrelated vendors", async () => {
+    const input = { expenseDate: "2026-10-01", amount: "25.50", description: "Regular vendor fixture", categoryId: vendorRoot, subcategoryId: vendorSub, vendorId, vendorMode: "regular", vendor: "Spoofed label" };
+    const saved = await call("/entries", "POST", input);
+    expect(saved.status).toBe(201);
+    vendorEntry = saved.data.id;
+    expect(saved.data).toMatchObject({ vendorId, vendor: "Regular shop" });
+    expect(saved.data).not.toHaveProperty("vendorMode");
+    expect((await call("/entries", "POST", { ...input, categoryId: vendorElse, subcategoryId: null })).status).toBe(400);
+    const otherRoot = (await call("/categories", "POST", { name: "Other tenant root" }, otherTenant)).data.id;
+    expect((await call("/entries", "POST", { ...input, categoryId: otherRoot, subcategoryId: null }, otherTenant)).status).toBe(400);
+    expect((await call("/report?month=10&year=2026")).data.entries.find((entry: any) => entry.id === vendorEntry).vendor).toBe("Regular shop");
+  });
+
+  it("preserves past vendor names through rename/archive and editing old expenses", async () => {
+    expect((await call(`/vendors/${vendorId}`, "PUT", { name: "Renamed shop", archived: true })).status).toBe(200);
+    const input = { expenseDate: "2026-10-01", amount: "26.00", description: "Edited fixture", categoryId: vendorRoot, subcategoryId: vendorSub, vendorId, vendor: "Regular shop" };
+    expect((await call("/entries", "POST", input)).status).toBe(400);
+    const updated = await call(`/entries/${vendorEntry}`, "PUT", input);
+    expect(updated.status).toBe(200);
+    expect(updated.data.vendor).toBe("Regular shop");
+    expect((await call(`/entries/${vendorEntry}`, "PUT", { ...input, categoryId: vendorElse, subcategoryId: null })).status).toBe(400);
+    expect((await call(`/vendors/${vendorId}`, "PUT", { archived: false })).status).toBe(200);
+    const fresh = await call("/entries", "POST", input);
+    expect(fresh.status).toBe(201);
+    expect(fresh.data.vendor).toBe("Renamed shop");
+  });
+
+  it("requires the Other name and preserves one-off vendor text without adding a regular vendor", async () => {
+    const input = { expenseDate: "2026-10-01", amount: "11.00", description: "Other vendor fixture", categoryId: vendorElse, vendorMode: "other", vendorId: null };
+    expect((await call("/entries", "POST", { ...input, vendor: " " })).status).toBe(400);
+    const saved = await call("/entries", "POST", { ...input, vendor: " New one-off shop " });
+    expect(saved.status).toBe(201);
+    expect(saved.data).toMatchObject({ vendorId: null, vendor: "New one-off shop" });
+    expect((await call("/vendors")).data).toHaveLength(1);
+    expect((await call(`/entries/${vendorEntry}`, "PUT", { ...input, vendor: "New one-off shop" })).status).toBe(200);
+    const updated = (await call("/report?month=10&year=2026")).data.entries.find((entry: any) => entry.id === vendorEntry);
+    expect(updated).toMatchObject({ vendorId: null, vendor: "New one-off shop" });
   });
 }, 15000);

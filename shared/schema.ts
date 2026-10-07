@@ -18,6 +18,25 @@ export const householdCategories = pgTable("household_categories", {
   uniqueIndex("household_category_sibling_name").on(table.tenantId, sql`coalesce(${table.parentId}, '')`, sql`lower(${table.name})`),
 ]);
 
+export const householdVendors = pgTable("household_vendors", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => organizations.id),
+  name: varchar("name", { length: 150 }).notNull(),
+  archived: boolean("archived").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, table => [
+  uniqueIndex("household_vendor_name").on(table.tenantId, sql`lower(${table.name})`),
+]);
+
+export const householdVendorCategories = pgTable("household_vendor_categories", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull().references(() => organizations.id),
+  vendorId: varchar("vendor_id").notNull().references(() => householdVendors.id, { onDelete: "cascade" }),
+  categoryId: varchar("category_id").notNull().references(() => householdCategories.id),
+}, table => [
+  uniqueIndex("household_vendor_category_unique").on(table.tenantId, table.vendorId, table.categoryId),
+]);
+
 export const householdExpenses = pgTable("household_expenses", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   tenantId: varchar("tenant_id").notNull().references(() => organizations.id),
@@ -30,6 +49,7 @@ export const householdExpenses = pgTable("household_expenses", {
   quantity: numeric("quantity", { precision: 14, scale: 4 }),
   unit: varchar("unit", { length: 50 }),
   vendor: varchar("vendor", { length: 150 }),
+  vendorId: varchar("vendor_id").references(() => householdVendors.id),
   paymentMethod: varchar("payment_method", { length: 80 }),
   notes: varchar("notes", { length: 2000 }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
