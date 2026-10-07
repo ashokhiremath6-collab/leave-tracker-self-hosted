@@ -113,7 +113,7 @@ function ReportContents({ mode }: { mode: "current" | "history" | "categories" }
   const defaultDate = today.split("-");
   const [period, setPeriod] = useState({ month: Number(defaultDate[1]), year: Number(defaultDate[0]) });
   const isHistory = mode === "history";
-  const { categories, vendors, report, saveExpense, deleteExpense, saveCategory, saveVendor } = useHouseholdExpenses(period.month, period.year);
+  const { categories, vendors, report, saveExpense, deleteExpense, saveCategory, deleteCategory, saveVendor } = useHouseholdExpenses(period.month, period.year);
   const [entryToEdit, setEntryToEdit] = useState<HouseholdExpense | null>(null);
   const [expenseDialog, setExpenseDialog] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<HouseholdExpense | null>(null);
@@ -131,7 +131,7 @@ function ReportContents({ mode }: { mode: "current" | "history" | "categories" }
   const openEdit = (entry: HouseholdExpense) => { setEntryToEdit(entry); setExpenseDialog(true); };
   const saveEntry = (values: ExpenseInput) => saveExpense.mutate({ id: entryToEdit?.id, values }, { onSuccess: () => { setExpenseDialog(false); setEntryToEdit(null); } });
 
-  if (mode === "categories") return <CategoryManager categories={categoryList} loading={categories.isLoading} error={categories.error} mutation={saveCategory} onRetry={() => categories.refetch()} vendors={vendors.data || []} vendorsLoading={vendors.isLoading} vendorsError={vendors.error} vendorsMutation={saveVendor} onRetryVendors={() => vendors.refetch()} />;
+  if (mode === "categories") return <CategoryManager categories={categoryList} loading={categories.isLoading} error={categories.error} mutation={saveCategory} deleteMutation={deleteCategory} onRetry={() => categories.refetch()} vendors={vendors.data || []} vendorsLoading={vendors.isLoading} vendorsError={vendors.error} vendorsMutation={saveVendor} onRetryVendors={() => vendors.refetch()} />;
 
   const reportError = report.error || categories.error;
   return <div className="mx-auto max-w-5xl px-4 pb-12 pt-5 sm:px-6 lg:px-8">
@@ -213,8 +213,9 @@ function ReportView({ report, categories, periodLabel, onCreate, onEdit, onDelet
   </>;
 }
 
-function CategoryManager({ categories, loading, error, mutation, onRetry, vendors, vendorsLoading, vendorsError, vendorsMutation, onRetryVendors }: {
+function CategoryManager({ categories, loading, error, mutation, deleteMutation, onRetry, vendors, vendorsLoading, vendorsError, vendorsMutation, onRetryVendors }: {
   categories: HouseholdCategory[]; loading: boolean; error: unknown; mutation: ReturnType<typeof useHouseholdExpenses>["saveCategory"]; onRetry: () => void;
+  deleteMutation: ReturnType<typeof useHouseholdExpenses>["deleteCategory"];
   vendors: import("@shared/household-expenses").HouseholdVendor[]; vendorsLoading: boolean; vendorsError: unknown;
   vendorsMutation: ReturnType<typeof useHouseholdExpenses>["saveVendor"]; onRetryVendors: () => void;
 }) {
@@ -248,9 +249,21 @@ function CategoryManager({ categories, loading, error, mutation, onRetry, vendor
     setFormError("");
     setFocusName(true);
   };
-  const archive = () => {
+  const confirmDelete = () => {
     if (!confirming) return;
-    mutation.mutate({ id: confirming.id, archived: !confirming.archived }, { onSuccess: () => setConfirming(null), onError: err => setFormError(errorMessage(err)) });
+    const deletedId = confirming.id;
+    deleteMutation.mutate(deletedId, { onSuccess: () => {
+      setConfirming(null);
+      if (editing?.id === deletedId) {
+        setEditing(null);
+        setName("");
+        setParentId("");
+        setFormError("");
+      } else if (parentId === deletedId) {
+        setParentId("");
+        setFormError("The selected parent was deleted. Choose another parent or create a main category.");
+      }
+    } });
   };
   const renderCategory = (category: HouseholdCategory, depth: number) => <div key={category.id}>
     <div className="flex min-h-[58px] items-center gap-2 border-b border-slate-100 px-3 sm:gap-3 sm:px-4" style={{ paddingLeft: `${12 + depth * 22}px` }}>
@@ -258,13 +271,13 @@ function CategoryManager({ categories, loading, error, mutation, onRetry, vendor
       <span className="hidden rounded-full bg-slate-100 px-2 py-1 text-[10px] font-medium uppercase tracking-wide text-slate-500 sm:inline">{["", "Main", "Subcategory", "Detail"][category.level]}</span>
       {category.archived && <span className="hidden text-xs text-amber-700 sm:inline">Archived</span>}
       {categoryAvailable(category, categories) && category.level < 3 && <button type="button" onClick={() => addSubcategory(category)} className="flex min-h-10 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-teal-900 hover:bg-teal-50 focus:outline-none focus:ring-2 focus:ring-teal-700"><Plus size={14} /><span>Add subcategory</span></button>}
-      <CategoryActions archived={category.archived} onEdit={() => startEdit(category)} onArchive={() => setConfirming(category)} />
+      <CategoryActions onEdit={() => startEdit(category)} onDelete={() => { deleteMutation.reset(); setConfirming(category); }} />
     </div>
     {children(category.id).map(child => renderCategory(child, depth + 1))}
   </div>;
   return <div className="mx-auto max-w-4xl px-4 pb-12 pt-5 sm:px-6 lg:px-8">
     <HouseholdReturnBar href={tenantPath("/household-expenses")} />
-    <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-teal-800">Household ledger</p><h1 className="text-3xl font-semibold tracking-tight text-slate-900">Categories &amp; vendors</h1><p className="mt-2 text-sm leading-6 text-slate-600">Add categories and subcategories, then allocate regular vendors. Archived categories stay attached to past entries.</p></div></header>
+     <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-teal-800">Household ledger</p><h1 className="text-3xl font-semibold tracking-tight text-slate-900">Categories &amp; vendors</h1><p className="mt-2 text-sm leading-6 text-slate-600">Add categories and subcategories, then allocate regular vendors. Archived categories remain visible; only unused categories without subcategories can be permanently deleted.</p></div></header>
     {Boolean(error) && <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-900"><span>{errorMessage(error)}</span><button onClick={onRetry} className="underline">Retry</button></div>}
     <section className="mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
       <h2 className="text-base font-semibold text-slate-900">{editing ? "Rename category" : parentId ? "Add a subcategory" : "Add a category"}</h2>
@@ -281,7 +294,15 @@ function CategoryManager({ categories, loading, error, mutation, onRetry, vendor
       {loading ? <div className="space-y-3 p-5"><div className="h-10 animate-pulse rounded-lg bg-slate-100" /><div className="h-10 animate-pulse rounded-lg bg-slate-100" /></div> : roots.length ? roots.map(root => renderCategory(root, 0)) : <div className="px-5 py-10 text-center"><p className="font-semibold text-slate-800">No categories yet</p><p className="mt-1 text-sm text-slate-500">Add a main category to start organising expenses.</p></div>}
     </section>
     <VendorManager categories={categories} vendors={vendors} loading={vendorsLoading} error={vendorsError} mutation={vendorsMutation} onRetry={onRetryVendors} />
-    {confirming && <ConfirmDialog title={confirming.archived ? "Restore this category?" : "Archive this category?"} confirmLabel={confirming.archived ? "Restore category" : "Archive category"} busy={mutation.isPending} onClose={() => setConfirming(null)} onConfirm={archive}><p>{confirming.archived ? <> <strong>{confirming.name}</strong> will be available for new expense assignments if its parent categories are also active. Separately archived children remain archived.</> : <> <strong>{confirming.name}</strong> and its nested categories will no longer be available for new expenses. Past entries and their category history will remain unchanged.</>}</p>{mutation.error && <p className="mt-2 text-rose-700">{errorMessage(mutation.error)}</p>}</ConfirmDialog>}
+     {confirming && <ConfirmDialog title="Permanently delete this category?" confirmLabel="Delete category" danger busy={deleteMutation.isPending} onClose={() => { if (!deleteMutation.isPending) setConfirming(null); }} onConfirm={confirmDelete}>
+       <p><strong>{confirming.name}</strong> will be permanently removed. This cannot be undone.</p>
+       <ul className="mt-2 list-disc space-y-1 pl-5">
+         <li>Existing expenses are not deleted or changed.</li>
+         <li>Categories with expenses or subcategories cannot be deleted.</li>
+         <li>Allocations for this category are removed from regular vendors; vendor records remain.</li>
+       </ul>
+       {deleteMutation.error && <p role="alert" className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-rose-800">{errorMessage(deleteMutation.error)}</p>}
+     </ConfirmDialog>}
   </div>;
 }
 

@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from "express";
-import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte, or } from "drizzle-orm";
 import { ZodError } from "zod";
 import { householdDb as db } from "./household-db";
 import { employees, householdCategories, householdExpenses, householdVendors, householdVendorCategories, loanTransactions } from "@shared/schema";
@@ -57,6 +57,24 @@ householdRouter.put("/categories/:id", handle(async (req, res) => {
     .where(and(eq(householdCategories.id, req.params.id), eq(householdCategories.tenantId, req.tenantId))).returning();
   if (!category) throw new InputError("Category not found", 404);
   res.json(category);
+}));
+
+householdRouter.delete("/categories/:id", handle(async (req, res) => {
+  await db.transaction(async tx => {
+    const where = and(eq(householdCategories.id, req.params.id), eq(householdCategories.tenantId, req.tenantId));
+    const [category] = await tx.select().from(householdCategories).where(where).for("update");
+    if (!category) throw new InputError("Category not found", 404);
+    const [child] = await tx.select({ id: householdCategories.id }).from(householdCategories)
+      .where(eq(householdCategories.parentId, category.id)).limit(1);
+    if (child) throw new InputError("Delete this category's subcategories first. No records were deleted.", 409);
+    const [expense] = await tx.select({ id: householdExpenses.id }).from(householdExpenses)
+      .where(or(eq(householdExpenses.categoryId, category.id), eq(householdExpenses.subcategoryId, category.id), eq(householdExpenses.subsubcategoryId, category.id))).limit(1);
+    if (expense) throw new InputError("This category has saved expenses and cannot be deleted. Your expense history is unchanged.", 409);
+    await tx.delete(householdVendorCategories)
+      .where(and(eq(householdVendorCategories.categoryId, category.id), eq(householdVendorCategories.tenantId, req.tenantId)));
+    await tx.delete(householdCategories).where(where);
+  });
+  res.json({ deleted: true });
 }));
 
 const vendorsFor = async (tenantId: string) => {

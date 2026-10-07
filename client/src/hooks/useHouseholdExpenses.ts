@@ -43,6 +43,10 @@ export function useHouseholdExpenses(month: number, year: number) {
     },
     onSuccess: refresh,
   });
+  const deleteCategory = useMutation({
+    mutationFn: (id: string) => apiRequest(`/api/household-expenses/categories/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    onSuccess: refresh,
+  });
   const saveExpense = useMutation({
     mutationFn: (input: { id?: string; values: ExpenseInput }) => apiRequest(`/api/household-expenses/entries${input.id ? `/${input.id}` : ""}`, {
       method: input.id ? "PUT" : "POST", body: JSON.stringify(input.values),
@@ -53,5 +57,5 @@ export function useHouseholdExpenses(month: number, year: number) {
     mutationFn: (id: string) => apiRequest(`/api/household-expenses/entries/${id}`, { method: "DELETE" }),
     onSuccess: refresh,
   });
-  return { categories, vendors, report, saveCategory, saveVendor, saveExpense, deleteExpense };
+  return { categories, vendors, report, saveCategory, deleteCategory, saveVendor, saveExpense, deleteExpense };
 }

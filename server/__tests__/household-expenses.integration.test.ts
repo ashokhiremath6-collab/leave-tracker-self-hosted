@@ -345,4 +345,39 @@ describe.skipIf(!enabled)("Household expenses HTTP + development database", () =
     expect((await call("/entries", "POST", { ...input, items: [{ ...items[0], rate: "abc" }] })).status).toBe(400);
     expect((await call("/entries", "POST", { ...input, items: [items[0], { name: "Other", quantity: "1" }] })).status).toBe(400);
   });
+  it("permanently deletes unused archived and active categories without changing expenditure", async () => {
+    const before = (await call("/report?month=10&year=2026")).data.householdTotal;
+    const created = await call("/categories", "POST", { name: "Unused archived deletion fixture" });
+    const id = created.data.id;
+    expect((await call(`/categories/${id}`, "PUT", { archived: true })).status).toBe(200);
+    expect((await call(`/categories/${id}`, "DELETE")).status).toBe(200);
+    expect((await call("/categories")).data.some((category: any) => category.id === id)).toBe(false);
+    const report = (await call("/report?month=10&year=2026")).data;
+    expect(JSON.stringify(report)).not.toContain(id);
+    expect(report.householdTotal).toBe(before);
+    expect((await call(`/categories/${id}`, "DELETE")).status).toBe(404);
+    const active = await call("/categories", "POST", { name: "Unused active deletion fixture" });
+    expect((await call(`/categories/${active.data.id}`, "DELETE")).status).toBe(200);
+  });
+  it("protects saved expense history and requires child categories to be deleted first", async () => {
+    expect((await call(`/categories/${vendorElse}`, "DELETE")).status).toBe(409);
+    expect((await call("/categories")).data.some((category: any) => category.id === vendorElse)).toBe(true);
+    const parent = (await call("/categories", "POST", { name: "Deletion parent fixture" })).data;
+    const child = (await call("/categories", "POST", { name: "Deletion child fixture", parentId: parent.id })).data;
+    expect((await call(`/categories/${parent.id}`, "DELETE")).status).toBe(409);
+    expect((await call(`/categories/${child.id}`, "DELETE")).status).toBe(200);
+    expect((await call(`/categories/${parent.id}`, "DELETE")).status).toBe(200);
+  });
+  it("removes deleted category allocations without deleting regular vendors and enforces tenant/admin access", async () => {
+    const category = (await call("/categories", "POST", { name: "Unused vendor allocation fixture" })).data;
+    const original = (await call("/vendors")).data.find((vendor: any) => vendor.id === vendorId);
+    expect((await call(`/vendors/${vendorId}`, "PUT", { categoryIds: [...original.categoryIds, category.id] })).status).toBe(200);
+    expect((await call(`/categories/${category.id}`, "DELETE", undefined, tenant, "anonymous")).status).toBe(401);
+    expect((await call(`/categories/${category.id}`, "DELETE", undefined, tenant, "employee")).status).toBe(403);
+    expect((await call(`/categories/${category.id}`, "DELETE", undefined, otherTenant)).status).toBe(404);
+    expect((await call(`/categories/${category.id}`, "DELETE")).status).toBe(200);
+    const remaining = (await call("/vendors")).data.find((vendor: any) => vendor.id === vendorId);
+    expect(remaining.name).toBe(original.name);
+    expect(new Set(remaining.categoryIds)).toEqual(new Set(original.categoryIds));
+  });
 }, 15000);
