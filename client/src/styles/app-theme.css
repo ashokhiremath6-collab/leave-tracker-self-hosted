@@ -1,0 +1,386 @@
+/*
+ * Employee Manager shared visual language
+ * Reference: Dashboard / LoansSummary — warm household paper, deep garden green,
+ * Instrument Serif display headings, DM Sans utility text.
+ *
+ * Compatibility selectors intentionally target legacy Tailwind utility classes
+ * rather than all divs/buttons. Keep responsive display utilities, overlays,
+ * camera/GPS previews, semantic status colors, and gradient headers untouched.
+ */
+:root {
+  --font-body: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Instrument Serif", Georgia, serif;
+  --page: #f3f2eb;
+  --paper: #fffefa;
+  --paper-soft: #fbfaf5;
+  --ink: #1d332b;
+  --ink-soft: #687268;
+  --muted: #81877c;
+  --line: #d8d9ce;
+  --line-soft: #e9e8df;
+  --green: #315d4c;
+  --green-deep: #24483b;
+  --green-soft: #eaf1e9;
+  --rust: #a3523d;
+  --amber: #93621e;
+
+  --background: 60 20% 94%;
+  --foreground: 153 27% 16%;
+  --card: 48 100% 99%;
+  --card-foreground: 153 27% 16%;
+  --popover: 48 100% 99%;
+  --popover-foreground: 153 27% 16%;
+  --primary: 153 30% 29%;
+  --primary-foreground: 48 100% 99%;
+  --secondary: 105 18% 92%;
+  --secondary-foreground: 153 27% 16%;
+  --muted: 60 17% 91%;
+  --muted-foreground: 107 7% 42%;
+  --accent: 105 18% 92%;
+  --accent-foreground: 153 27% 16%;
+  --destructive: 11 53% 45%;
+  --destructive-foreground: 48 100% 99%;
+  --border: 60 12% 84%;
+  --input: 60 12% 80%;
+  --ring: 153 30% 37%;
+  --radius: 0.75rem;
+}
+
+/* Shared signed-in shell and page rhythm; routes/layout remain unchanged. */
+.app-shell {
+  min-height: 100dvh;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-body);
+}
+
+/* Shell utility must not be mistaken for a public paper card. */
+.app-shell.bg-gray-50 {
+  background-color: var(--page);
+}
+
+.app-page {
+  color: var(--ink);
+}
+
+.app-page h1 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  font-size: clamp(2rem, 3vw, 2.75rem);
+  line-height: 1.1;
+}
+
+.app-page h2 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+
+/* Legacy neutral backgrounds / panels: retain hierarchy, shift to paper tones. */
+.app-shell .bg-gray-50,
+.app-shell .bg-slate-50,
+.app-shell .bg-slate-100 {
+  background-color: var(--page);
+}
+
+.app-shell .bg-white {
+  background-color: var(--paper);
+}
+
+.app-shell .bg-gray-100,
+.app-shell .bg-gray-200,
+.app-shell .bg-slate-200 {
+  background-color: #eeeee6;
+}
+
+.app-shell .border-gray-100,
+.app-shell .border-gray-200,
+.app-shell .border-slate-100,
+.app-shell .border-slate-200 {
+  border-color: var(--line-soft);
+}
+
+.app-shell .divide-gray-200 > :not([hidden]) ~ :not([hidden]),
+.app-shell .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--line-soft);
+}
+
+.app-shell .text-gray-900,
+.app-shell .text-slate-900 {
+  color: var(--ink);
+}
+
+.app-shell .text-gray-800,
+.app-shell .text-gray-700,
+.app-shell .text-slate-800,
+.app-shell .text-slate-700 {
+  color: #40584b;
+}
+
+.app-shell .text-gray-600,
+.app-shell .text-gray-500,
+.app-shell .text-slate-600,
+.app-shell .text-slate-500 {
+  color: var(--ink-soft);
+}
+
+.app-shell .hover\:bg-gray-50:hover,
+.app-shell .hover\:bg-gray-100:hover,
+.app-shell .hover\:bg-slate-50:hover,
+.app-shell .hover\:bg-slate-100:hover {
+  background-color: #f0f1e9;
+}
+
+/* Brand compatibility for older blue/teal primary actions; red remains semantic. */
+.app-shell .bg-blue-600,
+.app-shell .bg-blue-700,
+.app-shell .bg-teal-800 {
+  background-color: var(--green);
+}
+
+.app-shell .hover\:bg-blue-700:hover,
+.app-shell .hover\:bg-blue-800:hover,
+.app-shell .hover\:bg-teal-900:hover {
+  background-color: var(--green-deep);
+}
+
+.app-shell .text-blue-600,
+.app-shell .text-blue-700,
+.app-shell .text-teal-700,
+.app-shell .text-teal-800 {
+  color: var(--green);
+}
+
+.app-shell .hover\:text-blue-900:hover,
+.app-shell .hover\:text-teal-900:hover {
+  color: var(--green-deep);
+}
+
+.app-shell .border-blue-500,
+.app-shell .border-teal-700 {
+  border-color: var(--green);
+}
+
+.app-shell .focus\:ring-blue-500:focus,
+.app-shell .focus\:ring-teal-700:focus,
+.app-shell .focus\:ring-purple-500:focus,
+.app-shell .focus\:ring-purple-600:focus,
+.app-shell .focus\:ring-indigo-500:focus,
+.app-shell .focus\:ring-indigo-600:focus {
+  --tw-ring-color: #557866;
+}
+
+/* Older purple/indigo actions and page accents now use the same garden green. */
+body .bg-purple-600,
+body .bg-purple-700,
+body .bg-purple-800,
+body .bg-indigo-600,
+body .bg-indigo-700,
+body .bg-indigo-800 {
+  background-color: var(--green);
+}
+
+body .hover\:bg-purple-700:hover,
+body .hover\:bg-purple-800:hover,
+body .hover\:bg-indigo-700:hover,
+body .hover\:bg-indigo-800:hover {
+  background-color: var(--green-deep);
+}
+
+body .text-purple-600,
+body .text-purple-700,
+body .text-indigo-600,
+body .text-indigo-700 {
+  color: var(--green);
+}
+
+body .border-purple-600,
+body .border-purple-700,
+body .border-indigo-600,
+body .border-indigo-700 {
+  border-color: var(--green);
+}
+
+body .focus\:ring-purple-500:focus,
+body .focus\:ring-purple-600:focus,
+body .focus\:ring-indigo-500:focus,
+body .focus\:ring-indigo-600:focus {
+  --tw-ring-color: #557866;
+}
+
+/*
+ * Gradient stop utilities preserve their direction and white foregrounds while
+ * replacing the legacy purple/blue/gray stops with Dashboard greens and paper.
+ */
+body .from-purple-500,
+body .from-purple-600,
+body .from-purple-700,
+body .from-indigo-500,
+body .from-indigo-600,
+body .from-indigo-700,
+body .from-blue-500,
+body .from-blue-600,
+body .from-blue-700 {
+  --tw-gradient-from: var(--green) var(--tw-gradient-from-position);
+  --tw-gradient-to: rgb(49 93 76 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+
+body .via-purple-500,
+body .via-purple-600,
+body .via-purple-700,
+body .via-indigo-500,
+body .via-indigo-600,
+body .via-indigo-700,
+body .via-blue-500,
+body .via-blue-600,
+body .via-blue-700 {
+  --tw-gradient-stops: var(--tw-gradient-from), var(--green-deep) var(--tw-gradient-via-position), var(--tw-gradient-to);
+}
+
+body .to-purple-500,
+body .to-purple-600,
+body .to-purple-700,
+body .to-indigo-500,
+body .to-indigo-600,
+body .to-indigo-700,
+body .to-blue-500,
+body .to-blue-600,
+body .to-blue-700 {
+  --tw-gradient-to: var(--green-deep) var(--tw-gradient-to-position);
+}
+
+body .from-gray-50,
+body .from-slate-50 {
+  --tw-gradient-from: var(--page) var(--tw-gradient-from-position);
+  --tw-gradient-to: rgb(243 242 235 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+
+body .to-blue-50,
+body .to-indigo-50,
+body .to-purple-50 {
+  --tw-gradient-to: var(--green-soft) var(--tw-gradient-to-position);
+}
+
+/* Intentional hover color bridges for older green primary controls. */
+.app-shell .bg-green-600 {
+  background-color: var(--green);
+}
+
+.app-shell .hover\:bg-green-700:hover {
+  background-color: var(--green-deep);
+}
+
+/* Consistent accessible controls without changing control shape or behavior. */
+.app-shell button,
+.app-shell a,
+body button,
+body a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app-shell :where(button, a, input, select, textarea):focus-visible,
+body :where(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid #557866;
+  outline-offset: 2px;
+}
+
+:where(.app-shell) :where(input, select, textarea) {
+  border-color: #cfd2c7;
+  color: var(--ink);
+}
+
+:where(.app-shell) :where(input, select, textarea)::placeholder {
+  color: #858a7d;
+}
+
+.app-shell :where(button, input, select, textarea):disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+/* Table reading surfaces stay restrained; horizontal overflow is preserved. */
+.app-shell table thead {
+  background-color: #f5f6ef;
+}
+
+.app-shell table th {
+  color: #5e6b61;
+}
+
+.app-shell table tbody tr:hover {
+  background-color: #f8f8f2;
+}
+
+.app-shell .employee-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.app-shell .employee-table {
+  min-width: 1120px;
+}
+
+/* Legacy elevated panels only: keep nav, dialogs, and menus on their own rules. */
+body .bg-white.shadow.rounded-lg:not(nav):not([role="dialog"]):not([role="alertdialog"]):not(.fixed) {
+  border: 1px solid var(--line-soft);
+  border-radius: 1rem;
+  box-shadow: 0 8px 28px rgb(34 47 39 / 5%);
+}
+
+/* Public/auth screens inherit the same warm default without restructuring them. */
+body .bg-gray-50,
+body .bg-slate-50,
+body .bg-white {
+  background-color: var(--paper);
+}
+
+body .bg-gray-100,
+body .bg-gray-200,
+body .bg-slate-100,
+body .bg-slate-200 {
+  background-color: #eeeee6;
+}
+
+body .bg-blue-600,
+body .bg-blue-700,
+body .bg-teal-800 {
+  background-color: var(--green);
+}
+
+body .hover\:bg-blue-700:hover,
+body .hover\:bg-blue-800:hover,
+body .hover\:bg-teal-900:hover {
+  background-color: var(--green-deep);
+}
+
+body .text-blue-600,
+body .text-blue-700,
+body .text-teal-700,
+body .text-teal-800 {
+  color: var(--green);
+}
+
+body :where(input, select, textarea) {
+  border-color: #cfd2c7;
+}
+
+/* Low-specificity defaults retain explicit validation and status classes. */
+:where(.app-shell input, .app-shell select, .app-shell textarea) {
+  background-color: var(--paper);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

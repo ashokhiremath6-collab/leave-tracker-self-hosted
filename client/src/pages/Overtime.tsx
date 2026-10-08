@@ -269,7 +269,7 @@ export default function Overtime() {
               ))}
             </select>
           </div>
-          <div className="flex items-center justify-between border-t pt-4">
+          <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between border-t pt-4">
             <div>
               <p className="text-sm font-medium text-gray-700">Import Overtime from Attendance</p>
               <p className="text-xs text-gray-500 mt-0.5">Scans all clock-outs after 6:00 PM since 1 Feb 2026 and creates overtime entries automatically.</p>

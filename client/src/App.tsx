@@ -607,9 +607,9 @@ function EmployeeNavigation() {
 
 function AdminApp() {
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="app-shell min-h-screen bg-gray-50">
       <AdminNavigation />
-      <main className="max-w-6xl mx-auto py-6 sm:px-6 lg:px-8">
+      <main className="app-page max-w-6xl mx-auto py-6 sm:px-6 lg:px-8">
         <Switch>
           <Route path="/t/:slug/" component={Dashboard} />
           <Route path="/t/:slug/employees" component={EmployeeList} />
@@ -640,9 +640,9 @@ function AdminApp() {
 
 function EmployeeApp() {
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="app-shell min-h-screen bg-gray-50">
       <EmployeeNavigation />
-      <main className="max-w-6xl mx-auto py-6 sm:px-6 lg:px-8">
+      <main className="app-page max-w-6xl mx-auto py-6 sm:px-6 lg:px-8">
         <Switch>
           <Route path="/t/:slug/" component={EmployeeDashboard} />
           <Route path="/t/:slug/household-expenses/history" component={HouseholdExpenses} />
@@ -705,9 +705,9 @@ function DogwalkerApp() {
   const { tenantPath } = useTenant();
   
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="app-shell min-h-screen bg-gray-50">
       <DogwalkerNavigation />
-      <main className="max-w-6xl mx-auto py-6 sm:px-6 lg:px-8">
+      <main className="app-page max-w-6xl mx-auto py-6 sm:px-6 lg:px-8">
         <Switch>
           <Route path="/t/:slug/dog-walking" component={DogWalking} />
           <Route path="/t/:slug/">
