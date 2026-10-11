@@ -10,3 +10,4 @@
 - [Dashboard scope](dashboard-scope.md) — user chose a combined staff and household overview, with clear periods and separate expenditure versus debt.
 - [Loans landing summary](loans-overview.md) — show an itemised overview before asking the admin to select an employee.
 - [Consistent page styling](consistent-page-styling.md) — all pages should match the refreshed Dashboard and Loans & Advances look, without changing behaviour.
+- [Organisation onboarding and login](organisation-onboarding.md) — recipients create independent organisations; admins should have one-year remembered sign-in on trusted devices.

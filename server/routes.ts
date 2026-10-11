@@ -346,7 +346,7 @@ router.get('/api/auth/user', async (req: any, res) => {
       }
     }
     
-    if (!user) {
+    if (!user || !user.active) {
       return res.json(null); // User not found, return null instead of error
     }
     

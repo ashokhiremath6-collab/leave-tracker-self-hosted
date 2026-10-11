@@ -1,0 +1,16 @@
+---
+name: Organisation onboarding and remembered login
+description: Product requirements for sharing the app and avoiding repeated admin sign-in.
+---
+
+Recipients must be able to create their own independent organisation, rather than join the creator's organisation. Admin sign-in should persist for one year on the same browser/device, rather than require login on each use.
+
+**Why:** The user requested a link for recipients to create their own organisation and explicitly required login to persist for one year.
+
+**How to apply:** Keep public onboarding separate from remembered-organisation redirects. Tell recipients to use their own account. Explain that logout, clearing browser data, private browsing or switching devices requires signing in again; remembered access is appropriate only on trusted devices.
+
+Authentication credential detection does not establish which provider the app actually uses.
+
+**Why:** Managed Clerk status was available while the running app still used Replit Auth. Provider settings must not be changed based solely on credential status.
+
+**How to apply:** Inspect the active sign-in routes and authentication middleware before configuring session duration or directing the user to a provider dashboard.

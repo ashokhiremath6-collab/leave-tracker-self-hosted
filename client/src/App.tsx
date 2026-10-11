@@ -31,9 +31,9 @@ import SalaryStructure from "./pages/SalaryStructure";
 import { EmployeeLeaveTab } from "./pages/LeaveStatus";
 import HouseholdExpenses from "./pages/HouseholdExpenses";
 
-function Landing() {
+function Landing({ initialMode = "choose" }: { initialMode?: "choose" | "create" | "login" } = {}) {
   const [orgName, setOrgName] = useState("");
-  const [mode, setMode] = useState<"choose" | "create" | "login">("choose");
+  const [mode, setMode] = useState<"choose" | "create" | "login">(initialMode);
 
   const handleCreateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -865,6 +865,12 @@ function Router() {
         </div>
       </div>
     );
+  }
+
+  // A shareable, tenant-neutral entry point must not redirect to a remembered
+  // organisation, even when this browser already has an authenticated session.
+  if (location === '/create-organisation') {
+    return <Landing key="create-organisation" initialMode="create" />;
   }
 
   // Redirect authenticated users at root to their organisation dashboard

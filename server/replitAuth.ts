@@ -13,7 +13,7 @@ if (!process.env.REPLIT_DOMAINS) {
 }
 
 // Centralized super admin whitelist
-const SUPER_ADMIN_EMAILS = ["ashokhiremath6@gmail.com", "saanyamehra2@gmail.com"];
+const SUPER_ADMIN_EMAILS = ["ashokhiremath6@gmail.com"];
 
 // Admin email whitelist — these users automatically get admin role on first login
 const ADMIN_EMAILS = ["bhushanmalap1997@gmail.com"];
@@ -187,7 +187,7 @@ export async function upsertUser(claims: any, tenantSlug?: string, pendingOrgNam
   }
   
   // Check if user already exists in the target organization (prefer URL-based org)
-  const existingUserInTarget = existingUsersAcrossOrgs.find(u => u.tenantId === targetOrg.id);
+  const existingUserInTarget = existingUsersAcrossOrgs.find(u => u.tenantId === targetOrg.id && u.active);
   
   if (existingUserInTarget) {
     await storage.updateLastLogin(existingUserInTarget.id, targetOrg.id);
@@ -243,6 +243,12 @@ export async function upsertUser(claims: any, tenantSlug?: string, pendingOrgNam
 }
 
 export async function setupAuth(app: Express) {
+  // Revoke the former default-organisation super-admin membership before
+  // accepting requests; a long-lived session must not retain that access.
+  const { revokeRemovedSuperAdminAccess } = await import("./organisation-access-revocation");
+  const { householdPool } = await import("./household-db");
+  await revokeRemovedSuperAdminAccess(householdPool);
+
   app.set("trust proxy", 1);
   app.use(getSession());
   app.use(passport.initialize());
