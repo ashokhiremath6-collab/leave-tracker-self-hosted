@@ -248,6 +248,8 @@ export async function setupAuth(app: Express) {
   const { revokeRemovedSuperAdminAccess } = await import("./organisation-access-revocation");
   const { householdPool } = await import("./household-db");
   await revokeRemovedSuperAdminAccess(householdPool);
+  const { configureSeaFacePark } = await import("./seaface-park-setup");
+  await configureSeaFacePark(householdPool);
 
   app.set("trust proxy", 1);
   app.use(getSession());

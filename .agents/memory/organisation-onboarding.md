@@ -7,7 +7,7 @@ Recipients must be able to create their own independent organisation, rather tha
 
 **Why:** The user requested a link for recipients to create their own organisation and explicitly required login to persist for one year.
 
-**How to apply:** Keep public onboarding separate from remembered-organisation redirects. Tell recipients to use their own account. Explain that logout, clearing browser data, private browsing or switching devices requires signing in again; remembered access is appropriate only on trusted devices.
+**How to apply:** Keep public onboarding separate from remembered-organisation redirects. Tell recipients to use their own account. Grant recipient administrators access to their own organisation, not global super-admin access. Adding an admin membership in another organisation does not remove existing memberships unless the user explicitly requests it. Explain that logout, clearing browser data, private browsing or switching devices requires signing in again; remembered access is appropriate only on trusted devices.
 
 Authentication credential detection does not establish which provider the app actually uses.
 
