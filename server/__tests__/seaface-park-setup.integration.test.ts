@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Pool } from "pg";
 import { configureSeaFacePark } from "../seaface-park-setup";
+import { revokeRemovedOrganisationAdminAccess } from "../organisation-access-revocation";
 
 describe.skipIf(process.env.RUN_DATABASE_TESTS !== "true")("SeaFace Park setup with PostgreSQL", () => {
   it("keeps both organisations separate, grants only local admin access and is repeat-safe", async () => {
@@ -14,12 +15,12 @@ describe.skipIf(process.env.RUN_DATABASE_TESTS !== "true")("SeaFace Park setup w
     try {
       await client.query(`
         CREATE TEMP TABLE organizations (
-          id text PRIMARY KEY, name text NOT NULL, slug text UNIQUE, active boolean DEFAULT true
+          id varchar PRIMARY KEY, name varchar NOT NULL, slug varchar UNIQUE, active boolean DEFAULT true
         );
         CREATE TEMP TABLE users (
-          id text PRIMARY KEY DEFAULT gen_random_uuid()::text,
-          tenant_id text NOT NULL REFERENCES organizations(id),
-          email text NOT NULL, name text NOT NULL, role text NOT NULL, active boolean DEFAULT true
+          id varchar PRIMARY KEY DEFAULT gen_random_uuid()::text,
+          tenant_id varchar NOT NULL REFERENCES organizations(id),
+          email varchar NOT NULL, name varchar NOT NULL, role varchar NOT NULL, active boolean DEFAULT true
         );
         INSERT INTO organizations (id,name,slug) VALUES
           ('default-org-id','Creator organisation','default'),
@@ -45,6 +46,17 @@ describe.skipIf(process.env.RUN_DATABASE_TESTS !== "true")("SeaFace Park setup w
         { tenant_id: "default-org-id", email: "saanyamehra2@gmail.com", role: "employee", active: false },
         { tenant_id: "default-org-id", email: "owner@example.test", role: "super_admin", active: true },
       ]));
+      expect(await revokeRemovedOrganisationAdminAccess(client as any)).toBe(1);
+      expect(await revokeRemovedOrganisationAdminAccess(client as any)).toBe(0);
+      const varun = await client.query(
+        "SELECT tenant_id,role,active FROM users WHERE email='hiremathvarun@gmail.com' ORDER BY tenant_id",
+      );
+      expect(varun.rows).toEqual([
+        { tenant_id: "default-org-id", role: "employee", active: false },
+        { tenant_id: "independent-org", role: "admin", active: true },
+      ]);
+      // Repeated startup still succeeds after the source membership is inactive.
+      expect(await configureSeaFacePark(testPool)).toBe(0);
       // A later membership deactivation must not be undone on a cold start.
       await client.query("UPDATE users SET active=false WHERE tenant_id='independent-org' AND email='hiremathvarun@gmail.com'");
       expect(await configureSeaFacePark(testPool)).toBe(0);

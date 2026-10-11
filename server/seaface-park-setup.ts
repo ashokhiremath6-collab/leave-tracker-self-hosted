@@ -27,7 +27,7 @@ export async function configureSeaFacePark(pool: Pick<Pool, "connect">): Promise
     if (organisation.rows.length !== 1) throw new Error("SeaFace Park organisation is ambiguous");
     const tenantId = organisation.rows[0].id;
     await client.query(
-      "UPDATE organizations SET name = $2 WHERE id = $1 AND name <> $2",
+      "UPDATE organizations SET name = $2::varchar WHERE id = $1::varchar AND name <> $2::varchar",
       [tenantId, "SeaFace Park"],
     );
     const existing = await client.query(
@@ -40,8 +40,8 @@ export async function configureSeaFacePark(pool: Pick<Pool, "connect">): Promise
     }
     const inserted = await client.query(
       `INSERT INTO users (tenant_id, email, name, role, active)
-       SELECT $1, $2, name, 'admin', true FROM users
-       WHERE tenant_id = $3 AND lower(email) = $2 AND active = true
+       SELECT $1::varchar, $2::varchar, name, 'admin', true FROM users
+       WHERE tenant_id = $3::varchar AND lower(email) = $2::varchar AND active = true
        LIMIT 1
        RETURNING id`,
       [tenantId, "hiremathvarun@gmail.com", "default-org-id"],
