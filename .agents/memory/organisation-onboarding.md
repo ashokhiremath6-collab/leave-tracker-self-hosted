@@ -9,6 +9,14 @@ Recipients must be able to create their own independent organisation, rather tha
 
 **How to apply:** Keep public onboarding separate from remembered-organisation redirects. Tell recipients to use their own account. Grant recipient administrators access to their own organisation, not global super-admin access. Adding an admin membership in another organisation does not remove existing memberships unless the user explicitly requests it. Explain that logout, clearing browser data, private browsing or switching devices requires signing in again; remembered access is appropriate only on trusted devices.
 
+## Restoring a returning session
+
+A neutral entry URL must resolve the signed-in user's active organisation, not assume membership of the creator's default organisation. Remember only a validated organisation choice. Temporary network failures must offer retry, not report logout.
+
+**Why:** An independent admin can have an inactive membership in the creator's organisation while their one-year session and own organisation remain valid. Checking only that inactive membership makes a valid session look logged out.
+
+**How to apply:** Keep organisation identity in authentication cache keys, validate remembered choices against the account's memberships, and separate unavailable sign-in checks from confirmed missing sessions.
+
 Authentication credential detection does not establish which provider the app actually uses.
 
 **Why:** Managed Clerk status was available while the running app still used Replit Auth. Provider settings must not be changed based solely on credential status.

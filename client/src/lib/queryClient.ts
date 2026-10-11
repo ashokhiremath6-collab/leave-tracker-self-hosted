@@ -1,10 +1,9 @@
 import { QueryClient } from '@tanstack/react-query';
+import { currentOrganisation, authUserUrl } from "./remembered-organisation";
 
 // Helper function to get current tenant slug from URL
 function getCurrentTenantSlug(): string {
-  const path = window.location.pathname;
-  const tenantMatch = path.match(/^\/t\/([^\/]+)/);
-  return tenantMatch ? tenantMatch[1] : 'default';
+  return currentOrganisation();
 }
 
 // Helper function to prefix API URLs with tenant scope
@@ -22,16 +21,17 @@ function addTenantPrefix(url: string): string {
 // Signal a session expiry to the app without doing an immediate redirect.
 // First verify with /api/auth/user to avoid false positives (e.g. a 401 from
 // "user not found in org" when the Replit session is actually still valid).
-async function signalSessionExpired() {
+export async function signalSessionExpired() {
   try {
     const check = await fetch('/api/auth/user', { credentials: 'include' });
     if (check.status === 401) {
       window.dispatchEvent(new CustomEvent('session-expired'));
+    } else if (check.ok && await check.json() === null) {
+      window.dispatchEvent(new CustomEvent('session-expired'));
     }
     // If /api/auth/user returns 200, session is fine — ignore the stray 401
   } catch {
-    // Network error — assume session is gone
-    window.dispatchEvent(new CustomEvent('session-expired'));
+    // A network/cold-start failure is not evidence that login expired.
   }
 }
 
@@ -40,10 +40,11 @@ async function defaultQueryFn({ queryKey }: { queryKey: readonly unknown[] }) {
   let url = queryKey[0] as string;
   
   // Add tenant prefix to API URLs
-  url = addTenantPrefix(url);
+  const isAuthQuery = url === "/api/auth/user";
+  url = isAuthQuery ? authUserUrl() : addTenantPrefix(url);
   
   // If there are additional parameters (like year), append them as query params
-  if (queryKey.length > 1) {
+  if (!isAuthQuery && queryKey.length > 1) {
     const params = new URLSearchParams();
     
     // Handle the year parameter for leave-related queries

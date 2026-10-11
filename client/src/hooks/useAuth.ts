@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { User } from "@shared/schema";
 import { isUnauthorizedError } from "@/lib/authUtils";
+import { currentOrganisation } from "../lib/remembered-organisation";
 
-type UserWithDogwalker = User & { isDogwalker?: boolean; employeeName?: string | null };
+type UserWithDogwalker = User & { isDogwalker?: boolean; employeeName?: string | null; organizationSlug?: string };
 
 export function useAuth() {
-  const { data: user, isLoading, error } = useQuery<UserWithDogwalker | null>({
-    queryKey: ["/api/auth/user"],
+  const { data: user, isLoading, error, refetch } = useQuery<UserWithDogwalker | null>({
+    queryKey: ["/api/auth/user", currentOrganisation()],
     retry: false,
   });
 
@@ -35,6 +36,8 @@ export function useAuth() {
     isEmployee: user?.role === "employee",
     isDogwalker: !!user?.isDogwalker,
     needsAuth,
+    error,
+    retryAuth: refetch,
     login,
     logout,
   };

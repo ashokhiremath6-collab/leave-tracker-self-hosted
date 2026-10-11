@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { storage } from './storage';
+import { returningMembership } from "./returning-membership";
 import { insertEmployeeSchema, updateEmployeeSchema, insertLeaveRequestSchema, insertOvertimeEntrySchema, insertOrganizationSchema, insertLoanAccountSchema, insertLoanTransactionSchema, insertLateAttendanceSchema, insertDogWalkSchema, insertPenaltySchema, insertAttendanceRecordSchema, insertWorkLocationSchema, User, InsertAuditLog } from '@shared/schema';
 import { tenantMiddleware, authMiddleware } from './middleware';
 import { isAuthenticated, isAdmin, isSuperAdmin } from './replitAuth';
@@ -334,6 +335,23 @@ router.get('/api/auth/user', async (req: any, res) => {
     
     // First, try to find user in current tenant
     let user = await storage.getUserByEmail(userEmail, req.tenantId);
+    let returningOrg;
+    const explicitTenant = /^\/t\/[^/]+/.test(req.originalUrl || "");
+    if (!explicitTenant) {
+      const preferred = typeof req.query.organisation === "string" ? req.query.organisation : undefined;
+      const membership = returningMembership(await storage.getUserByEmailAcrossOrgs(userEmail), preferred);
+      if (membership) {
+        const { organization, ...member } = membership;
+        user = member;
+        returningOrg = organization;
+        if (member.role === "super_admin" && preferred) {
+          const selected = await storage.getOrganizationBySlug(preferred);
+          if (selected?.active) returningOrg = selected;
+        }
+      } else {
+        user = undefined;
+      }
+    }
     
     // If not found and user is a super admin, look in default organization
     if (!user) {
@@ -363,11 +381,12 @@ router.get('/api/auth/user', async (req: any, res) => {
       }
     }
     
-    res.json({ ...user, isDogwalker, employeeName });
+    const organisation = returningOrg || await storage.getOrganizationById(req.tenantId);
+    res.json({ ...user, isDogwalker, employeeName, organizationSlug: organisation?.slug });
   } catch (error) {
     console.error("Error fetching user:", error);
-    // Even on error, return null instead of 500 to prevent blocking the frontend
-    res.json(null);
+    // A database/network failure must not masquerade as a lost login.
+    res.status(503).json({ message: "Unable to check sign-in. Please retry." });
   }
 });
 

@@ -2,6 +2,7 @@ import { Switch, Route, useLocation, Redirect } from "wouter";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { queryClient } from "./lib/queryClient";
 import { useAuth } from "./hooks/useAuth";
+import { rememberOrganisation } from "./lib/remembered-organisation";
 import { useState, useEffect } from "react";
 import { Menu, X } from "lucide-react";
 import { Employee } from "@shared/schema";
@@ -829,25 +830,18 @@ function SessionExpiredScreen() {
   );
 }
 
-const LAST_SLUG_KEY = 'em_last_org_slug';
-
 function Router() {
-  const { isAuthenticated, isLoading, needsAuth, user } = useAuth();
+  const { isAuthenticated, isLoading, needsAuth, user, error: authError, retryAuth } = useAuth();
   const [location] = useLocation();
   const [sessionExpired, setSessionExpired] = useState(false);
 
-  const { data: tenantConfig, isLoading: tenantConfigLoading } = useQuery<{ organizationSlug: string }>({
-    queryKey: ['/api/tenant/config'],
-    enabled: isAuthenticated,
-    staleTime: 0,
-  });
-
-  // Persist the real slug in localStorage so next open can redirect instantly
+  // Persist only the organisation verified for this authenticated account.
+  // A root-page default-tenant config must not overwrite the saved choice.
   useEffect(() => {
-    if (tenantConfig?.organizationSlug) {
-      localStorage.setItem(LAST_SLUG_KEY, tenantConfig.organizationSlug);
+    if (user?.organizationSlug) {
+      rememberOrganisation(user.organizationSlug);
     }
-  }, [tenantConfig?.organizationSlug]);
+  }, [user?.organizationSlug]);
 
   // Listen for session-expired events fired by the query client
   useEffect(() => {
@@ -873,29 +867,28 @@ function Router() {
     return <Landing key="create-organisation" initialMode="create" />;
   }
 
+  if (authError) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50 p-6">
+        <div className="bg-white rounded-lg shadow p-6 text-center">
+          <h1 className="text-xl font-semibold">Unable to check your sign-in</h1>
+          <p className="mt-2">Please retry. This does not mean you have been logged out.</p>
+          <button className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg" onClick={() => retryAuth()}>Retry</button>
+        </div>
+      </div>
+    );
+  }
+
   // Redirect authenticated users at root to their organisation dashboard
   if (location === '/') {
     if (!isAuthenticated) {
       return <Landing />;
     }
-    // Use known slug immediately (from cache or localStorage) to avoid a flash of Landing
-    const slug = tenantConfig?.organizationSlug || localStorage.getItem(LAST_SLUG_KEY);
+    const slug = user?.organizationSlug;
     if (slug) {
       return <Redirect to={`/t/${slug}/dashboard`} />;
     }
-    // Tenant config still loading — show spinner so we never flash Landing or redirect to a bogus slug
-    if (tenantConfigLoading) {
-      return (
-        <div className="min-h-screen flex items-center justify-center">
-          <div className="animate-pulse text-center">
-            <div className="h-8 bg-gray-200 rounded w-32 mx-auto mb-4"></div>
-            <div className="h-4 bg-gray-200 rounded w-24 mx-auto"></div>
-          </div>
-        </div>
-      );
-    }
-    // Config loaded but no slug (unexpected) — fall back to hiremath-organization
-    return <Redirect to="/t/hiremath-organization/dashboard" />;
+    return <div className="p-6">Unable to restore your organisation. Please reload the page.</div>;
   }
 
   return (

@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 import { useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
+import { currentOrganisation } from "../lib/remembered-organisation";
 
 interface TenantContextType {
   tenantSlug: string;
@@ -17,7 +18,7 @@ export function useTenant() {
   if (!context) {
     // Fallback - extract tenant from current URL
     const tenantMatch = location.match(/^\/t\/([^\/]+)/);
-    const tenantSlug = tenantMatch ? tenantMatch[1] : 'default';
+    const tenantSlug = tenantMatch ? tenantMatch[1] : currentOrganisation();
     
     const tenantPath = (path: string) => {
       const cleanPath = path.startsWith('/') ? path : `/${path}`;
@@ -38,7 +39,7 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
   
   // Extract tenant slug from URL like /t/acme/dashboard -> "acme"
   const tenantMatch = location.match(/^\/t\/([^\/]+)/);
-  const tenantSlug = tenantMatch ? tenantMatch[1] : 'hiremath-organization';
+  const tenantSlug = tenantMatch ? tenantMatch[1] : currentOrganisation();
   
   // Fetch tenant configuration with slug-specific cache key
   const { data: tenantConfig } = useQuery<{ overtimeEnabled: boolean; organizationName: string; organizationSlug: string }>({
