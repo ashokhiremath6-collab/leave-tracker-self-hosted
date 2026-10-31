@@ -2,7 +2,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { apiRequest } from "../lib/queryClient";
 import { useAuth } from "../hooks/useAuth";
-import { Edit2, Trash2, Plus, MapPin, X } from "lucide-react";
+import { Plus, MapPin, X } from "lucide-react";
+import { LocationActionsMenu } from "../components/LocationActionsMenu";
 import { useState, useContext, createContext } from "react";
 
 interface TenantContextType {
@@ -292,7 +293,7 @@ export default function Locations() {
       )}
 
       {locations && locations.length > 0 ? (
-        <div className="bg-white shadow rounded-lg overflow-hidden">
+        <div className="bg-white shadow rounded-lg overflow-visible">
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
@@ -326,22 +327,11 @@ export default function Locations() {
                     {location.longitude}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="flex space-x-2">
-                      <button
-                        onClick={() => handleEdit(location)}
-                        className="text-green-600 hover:text-green-900 p-1 rounded hover:bg-green-50"
-                        title="Edit"
-                      >
-                        <Edit2 size={16} />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(location.id, location.name)}
-                        className="text-red-600 hover:text-red-900 p-1 rounded hover:bg-red-50"
-                        title="Delete"
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
+                    <LocationActionsMenu
+                      name={location.name}
+                      onEdit={() => handleEdit(location)}
+                      onDelete={() => handleDelete(location.id, location.name)}
+                    />
                   </td>
                 </tr>
               ))}
