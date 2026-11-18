@@ -21,11 +21,12 @@ export async function revokeRemovedSuperAdminAccess(pool: Pick<Pool, "query">): 
   return result.rows.length;
 }
 
-/** Remove only the requested membership; retain records and other organisations. */
-export async function revokeRemovedOrganisationAdminAccess(pool: Pick<Pool, "query">): Promise<number> {
+/** Restore the previously revoked local membership at the owner's request. */
+export async function restoreOrganisationAdminAccess(pool: Pick<Pool, "query">): Promise<number> {
   const result = await pool.query(
-    `UPDATE users SET role = 'employee', active = false
-     WHERE tenant_id = $1 AND lower(email) = $2 AND active = true
+    `UPDATE users SET role = 'admin', active = true
+     WHERE tenant_id = $1 AND lower(email) = $2
+       AND role = 'employee' AND active = false
      RETURNING id`,
     ["default-org-id", "hiremathvarun@gmail.com"],
   );

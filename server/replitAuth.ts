@@ -245,14 +245,14 @@ export async function upsertUser(claims: any, tenantSlug?: string, pendingOrgNam
 export async function setupAuth(app: Express) {
   // Revoke the former default-organisation super-admin membership before
   // accepting requests; a long-lived session must not retain that access.
-  const { revokeRemovedSuperAdminAccess, revokeRemovedOrganisationAdminAccess } = await import("./organisation-access-revocation");
+  const { revokeRemovedSuperAdminAccess, restoreOrganisationAdminAccess } = await import("./organisation-access-revocation");
   const { householdPool } = await import("./household-db");
   await revokeRemovedSuperAdminAccess(householdPool);
   const { configureSeaFacePark } = await import("./seaface-park-setup");
   await configureSeaFacePark(householdPool);
-  // Complete the already-requested independent membership first, then revoke
-  // the creator's membership. Existing sessions cannot bypass the active check.
-  await revokeRemovedOrganisationAdminAccess(householdPool);
+  // The owner requested restoring this local admin membership. Do not revoke
+  // it again on startup or alter the independent organisation's membership.
+  await restoreOrganisationAdminAccess(householdPool);
 
   app.set("trust proxy", 1);
   app.use(getSession());
