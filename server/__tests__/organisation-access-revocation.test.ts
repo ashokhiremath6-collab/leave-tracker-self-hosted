@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { revokeRemovedSuperAdminAccess, restoreOrganisationAdminAccess } from "../organisation-access-revocation";
+import { revokeRemovedSuperAdminAccess } from "../organisation-access-revocation";
 
 describe("Requested super-admin access removal", () => {
   it("deactivates only the former super-admin membership in the owner's organisation", async () => {
@@ -27,25 +27,11 @@ describe("Requested super-admin access removal", () => {
   });
 });
 
-describe("Requested restoration in the owner's organisation", () => {
-  it("restores only the revoked default membership without deleting records or other sessions", async () => {
-    const query = vi.fn().mockResolvedValue({ rows: [{ id: "restored-membership" }] });
-    expect(await restoreOrganisationAdminAccess({ query } as any)).toBe(1);
-    const [sql, params] = query.mock.calls[0];
-    expect(sql).toContain("SET role = 'admin', active = true");
-    expect(sql).toContain("tenant_id = $1");
-    expect(sql).toContain("lower(email) = $2");
-    expect(sql).toContain("role = 'employee' AND active = false");
-    expect(sql).not.toMatch(/DELETE|sessions/i);
-    expect(params).toEqual(["default-org-id", "hiremathvarun@gmail.com"]);
-  });
-  it("does nothing after access is already restored", async () => {
-    const query = vi.fn().mockResolvedValue({ rows: [] });
-    expect(await restoreOrganisationAdminAccess({ query } as any)).toBe(0);
-  });
-  it("restores access at startup instead of running the old revocation", () => {
+describe("Approved one-time employee copy and access removal", () => {
+  it("uses the transactional copy at production startup instead of restoring access", () => {
     const auth = readFileSync("server/replitAuth.ts", "utf8");
-    expect(auth).toContain("await restoreOrganisationAdminAccess(householdPool)");
-    expect(auth).not.toContain("revokeRemovedOrganisationAdminAccess");
+    expect(auth).toMatch(/if \(process\.env\.NODE_ENV === "production"\) \{\s+const \{ copyDeepakToSeaFacePark \}/);
+    expect(auth).toContain("await copyDeepakToSeaFacePark(householdPool)");
+    expect(auth).not.toContain("restoreOrganisationAdminAccess");
   });
 });

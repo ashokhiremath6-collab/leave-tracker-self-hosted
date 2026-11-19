@@ -22,3 +22,11 @@ Authentication credential detection does not establish which provider the app ac
 **Why:** Managed Clerk status was available while the running app still used Replit Auth. Provider settings must not be changed based solely on credential status.
 
 **How to apply:** Inspect the active sign-in routes and authentication middleware before configuring session duration or directing the user to a provider dashboard.
+
+## One-time employee copies between organisations
+
+Keep the source history unchanged when the user chooses a copy. Verify the new employee's linked records before removing any separately approved access to the source organisation. Record completion once rather than reapplying permissions on every startup.
+
+**Why:** Another organisation's admin may need one employee's history without retaining broad access to the original organisation. A recurring startup role change can undo a later access decision.
+
+**How to apply:** Scope both organisations and the employee explicitly. Copy only linked records; don't move other user accounts or infer ownership of organisation-wide activity from a display name. Commit the copy and approved access change together, and use a persistent completion marker to prevent repeats.

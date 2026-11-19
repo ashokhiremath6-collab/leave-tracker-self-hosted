@@ -245,14 +245,20 @@ export async function upsertUser(claims: any, tenantSlug?: string, pendingOrgNam
 export async function setupAuth(app: Express) {
   // Revoke the former default-organisation super-admin membership before
   // accepting requests; a long-lived session must not retain that access.
-  const { revokeRemovedSuperAdminAccess, restoreOrganisationAdminAccess } = await import("./organisation-access-revocation");
+  const { revokeRemovedSuperAdminAccess } = await import("./organisation-access-revocation");
   const { householdPool } = await import("./household-db");
   await revokeRemovedSuperAdminAccess(householdPool);
   const { configureSeaFacePark } = await import("./seaface-park-setup");
   await configureSeaFacePark(householdPool);
-  // The owner requested restoring this local admin membership. Do not revoke
-  // it again on startup or alter the independent organisation's membership.
-  await restoreOrganisationAdminAccess(householdPool);
+  if (process.env.NODE_ENV === "production") {
+    const { copyDeepakToSeaFacePark } = await import("./deepak-employee-copy");
+    try {
+      const records = await copyDeepakToSeaFacePark(householdPool);
+      if (records !== null) console.info(`Employee copy completed (${records} linked records); source admin access removed.`);
+    } catch (error) {
+      console.error("Employee copy did not complete; no records or access were changed by it:", error instanceof Error ? error.message : "Unknown error");
+    }
+  }
 
   app.set("trust proxy", 1);
   app.use(getSession());

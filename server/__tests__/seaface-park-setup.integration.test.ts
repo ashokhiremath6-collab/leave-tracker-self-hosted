@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Pool } from "pg";
 import { configureSeaFacePark } from "../seaface-park-setup";
-import { restoreOrganisationAdminAccess } from "../organisation-access-revocation";
 
 describe.skipIf(process.env.RUN_DATABASE_TESTS !== "true")("SeaFace Park setup with PostgreSQL", () => {
   it("keeps both organisations separate, grants only local admin access and is repeat-safe", async () => {
@@ -46,18 +45,6 @@ describe.skipIf(process.env.RUN_DATABASE_TESTS !== "true")("SeaFace Park setup w
         { tenant_id: "default-org-id", email: "saanyamehra2@gmail.com", role: "employee", active: false },
         { tenant_id: "default-org-id", email: "owner@example.test", role: "super_admin", active: true },
       ]));
-      await client.query("UPDATE users SET role='employee', active=false WHERE tenant_id='default-org-id' AND email='hiremathvarun@gmail.com'");
-      expect(await restoreOrganisationAdminAccess(client as any)).toBe(1);
-      expect(await restoreOrganisationAdminAccess(client as any)).toBe(0);
-      const varun = await client.query(
-        "SELECT tenant_id,role,active FROM users WHERE email='hiremathvarun@gmail.com' ORDER BY tenant_id",
-      );
-      expect(varun.rows).toEqual([
-        { tenant_id: "default-org-id", role: "admin", active: true },
-        { tenant_id: "independent-org", role: "admin", active: true },
-      ]);
-      // Repeated startup keeps the independent organisation unchanged.
-      expect(await configureSeaFacePark(testPool)).toBe(0);
       // A later membership deactivation must not be undone on a cold start.
       await client.query("UPDATE users SET active=false WHERE tenant_id='independent-org' AND email='hiremathvarun@gmail.com'");
       expect(await configureSeaFacePark(testPool)).toBe(0);

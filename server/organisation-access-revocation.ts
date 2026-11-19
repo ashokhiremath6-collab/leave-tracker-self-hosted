@@ -20,15 +20,3 @@ export async function revokeRemovedSuperAdminAccess(pool: Pick<Pool, "query">): 
   );
   return result.rows.length;
 }
-
-/** Restore the previously revoked local membership at the owner's request. */
-export async function restoreOrganisationAdminAccess(pool: Pick<Pool, "query">): Promise<number> {
-  const result = await pool.query(
-    `UPDATE users SET role = 'admin', active = true
-     WHERE tenant_id = $1 AND lower(email) = $2
-       AND role = 'employee' AND active = false
-     RETURNING id`,
-    ["default-org-id", "hiremathvarun@gmail.com"],
-  );
-  return result.rows.length;
-}
