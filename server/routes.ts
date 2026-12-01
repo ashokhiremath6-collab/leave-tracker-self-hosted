@@ -1776,14 +1776,15 @@ router.get('/api/loans/account/:employeeId', async (req, res) => {
     // Admins can view any account, employees can only view their own
     if (userRole !== 'admin' && userRole !== 'super_admin') {
       // Check against both employeeId and email-matched employee
-      const isOwnEmployee = req.params.employeeId === userEmployeeId || 
-                            req.params.employeeId === emailMatchedEmployee?.id;
+      const isOwnEmployee = req.params.employeeId === (userEmployeeId || emailMatchedEmployee?.id);
       console.log('[loans/account] isOwnEmployee:', isOwnEmployee);
       if (!isOwnEmployee) {
         return res.status(403).json({ error: 'Access denied' });
       }
     }
     
+    const employee = await storage.getEmployee(req.params.employeeId, req.tenantId);
+    if (!employee) return res.status(404).json({ error: 'Employee not found' });
     const account = await storage.getLoanAccount(req.params.employeeId, req.tenantId);
     console.log('[loans/account] Found account:', !!account);
     res.json(account || null);
@@ -1876,13 +1877,14 @@ router.get('/api/loans/transactions/:employeeId', async (req, res) => {
     // Admins can view any transactions, employees can only view their own
     if (userRole !== 'admin' && userRole !== 'super_admin') {
       // Check against both employeeId and email-matched employee
-      const isOwnEmployee = req.params.employeeId === userEmployeeId || 
-                            req.params.employeeId === emailMatchedEmployee?.id;
+      const isOwnEmployee = req.params.employeeId === (userEmployeeId || emailMatchedEmployee?.id);
       if (!isOwnEmployee) {
         return res.status(403).json({ error: 'Access denied' });
       }
     }
     
+    const employee = await storage.getEmployee(req.params.employeeId, req.tenantId);
+    if (!employee) return res.status(404).json({ error: 'Employee not found' });
     const transactions = await storage.getLoanTransactions(req.params.employeeId, req.tenantId);
     res.json(transactions);
   } catch (error) {

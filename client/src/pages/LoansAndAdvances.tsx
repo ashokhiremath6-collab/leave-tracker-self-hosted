@@ -51,7 +51,7 @@ export default function LoansAndAdvances() {
   });
   const salaryPageHref = tenantPath(`/salary-structure?${salaryPageQuery.toString()}`);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>(() => new URLSearchParams(window.location.search).get("employeeId") || "");
-  const [activeTab, setActiveTab] = useState<'account' | 'transactions'>(() => new URLSearchParams(window.location.search).has("transactionId") ? "transactions" : "account");
+  const [activeTab, setActiveTab] = useState<'account' | 'transactions'>("transactions");
   
   // Form states
   const [accountForm, setAccountForm] = useState({
@@ -75,7 +75,9 @@ export default function LoansAndAdvances() {
 
   // Fetch all employees (for admin dropdown)
   const { data: employees = [] } = useQuery<Employee[]>({
-    queryKey: ["/api/employees"],
+    queryKey: ["/api/employees", tenantSlug],
+    queryFn: () => apiRequest("/api/employees"),
+    enabled: user?.role === "admin" || user?.role === "super_admin",
   });
 
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
@@ -95,7 +97,8 @@ export default function LoansAndAdvances() {
 
   // Fetch logged-in user's employee profile (for non-admins)
   const { data: myEmployee, isLoading: myEmployeeLoading } = useQuery<Employee>({
-    queryKey: ["/api/me/employee"],
+    queryKey: ["/api/me/employee", tenantSlug],
+    queryFn: () => apiRequest("/api/me/employee"),
     enabled: !isAdmin,
   });
 
@@ -103,14 +106,16 @@ export default function LoansAndAdvances() {
   const activeEmployeeId = isAdmin ? selectedEmployeeId : (myEmployee?.id || "");
 
   // Fetch loan account for active employee
-  const { data: loanAccount, isLoading: accountLoading } = useQuery<LoanAccount>({
-    queryKey: [`/api/loans/account/${activeEmployeeId}`],
+  const { data: loanAccount, isLoading: accountLoading, isError: accountError } = useQuery<LoanAccount>({
+    queryKey: [`/api/loans/account/${activeEmployeeId}`, tenantSlug],
+    queryFn: () => apiRequest(`/api/loans/account/${activeEmployeeId}`),
     enabled: !!activeEmployeeId,
   });
 
   // Fetch transactions for active employee
-  const { data: transactions = [], isLoading: transactionsLoading } = useQuery<LoanTransaction[]>({
-    queryKey: [`/api/loans/transactions/${activeEmployeeId}`],
+  const { data: transactions = [], isLoading: transactionsLoading, isError: transactionsError } = useQuery<LoanTransaction[]>({
+    queryKey: [`/api/loans/transactions/${activeEmployeeId}`, tenantSlug],
+    queryFn: () => apiRequest(`/api/loans/transactions/${activeEmployeeId}`),
     enabled: !!activeEmployeeId && !!loanAccount,
   });
 
@@ -125,6 +130,10 @@ export default function LoansAndAdvances() {
   const activeEmployee = isAdmin 
     ? employeeOptions.find((emp) => emp.id === activeEmployeeId)
     : myEmployee;
+
+  useEffect(() => {
+    setActiveTab("transactions");
+  }, [activeEmployeeId, tenantSlug]);
 
   // Create loan account mutation
   const createAccount = useMutation({
@@ -413,6 +422,7 @@ export default function LoansAndAdvances() {
 
       {activeEmployee && (
         <>
+          {accountError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-800">Could not load this employee's loan account. Please try again.</p>}
           {/* Header with Account Summary */}
           {loanAccount && (
             <div className="bg-gradient-to-r from-purple-600 to-indigo-600 rounded-lg shadow-lg p-6 text-white">
@@ -475,7 +485,7 @@ export default function LoansAndAdvances() {
                     }`}
                     data-testid="tab-transactions"
                   >
-                    Transaction History
+                    Loan History
                   </button>
                 </nav>
               </div>
@@ -649,13 +659,16 @@ export default function LoansAndAdvances() {
 
                 {(activeTab === 'transactions' || !isAdmin) && (
                   <div>
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4">Transaction History</h3>
-                    {transactionsLoading ? (
+                    <h3 className="text-lg font-semibold text-gray-900 mb-2">Loan History — {activeEmployee.name}</h3>
+                    <p className="mb-4 text-sm text-gray-600">Only {activeEmployee.name}'s opening balance, loans, advances and repayments are shown here.</p>
+                    {transactionsError ? (
+                      <p role="alert" className="text-red-700">Could not load this employee's loan history. Please try again.</p>
+                    ) : transactionsLoading ? (
                       <div className="flex justify-center py-8">
                         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
                       </div>
                     ) : transactions.length === 0 ? (
-                      <p className="text-gray-500 text-center py-8">No transactions yet</p>
+                      <p className="text-gray-500 text-center py-8">No loan transactions recorded for {activeEmployee.name}.</p>
                     ) : (
                       <div className="space-y-3">
                         {transactions.map((txn) => (
@@ -704,7 +717,7 @@ export default function LoansAndAdvances() {
           )}
 
           {/* Create Account Form (shown only if no account exists and user is admin) */}
-          {!loanAccount && !accountLoading && isAdmin && (
+          {!loanAccount && !accountLoading && !accountError && isAdmin && (
             <div className="bg-white shadow rounded-lg p-6">
               <h2 className="text-lg font-semibold text-gray-900 mb-4">Create Loan Account</h2>
               <form onSubmit={handleCreateAccount} className="space-y-4">
@@ -775,7 +788,7 @@ export default function LoansAndAdvances() {
           )}
 
           {/* Message for employees with no loan account */}
-          {!loanAccount && !accountLoading && !isAdmin && (
+          {!loanAccount && !accountLoading && !accountError && !isAdmin && (
             <div className="bg-white shadow rounded-lg p-6 text-center">
               <p className="text-gray-600">You don't have any loan or advance records.</p>
             </div>
