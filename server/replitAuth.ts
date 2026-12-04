@@ -258,6 +258,13 @@ export async function setupAuth(app: Express) {
     } catch (error) {
       console.error("Employee copy did not complete; no records or access were changed by it:", error instanceof Error ? error.message : "Unknown error");
     }
+    const { copyDeepakNovemberOvertime } = await import("./deepak-november-overtime-copy");
+    try {
+      const copied = await copyDeepakNovemberOvertime(householdPool);
+      if (copied !== null) console.info(`Approved November overtime correction completed (${copied} entries copied).`);
+    } catch (error) {
+      console.error("November overtime correction rolled back:", error instanceof Error ? error.message : "Unknown error");
+    }
   }
 
   app.set("trust proxy", 1);
