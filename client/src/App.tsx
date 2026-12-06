@@ -72,8 +72,8 @@ function Landing({ initialMode = "choose" }: { initialMode?: "choose" | "create"
                   </svg>
                 </div>
                 <div className="ml-4 text-left">
-                  <p className="font-semibold text-gray-800">Create my organisation</p>
-                  <p className="text-sm text-gray-500">Set up a new account for your company</p>
+                  <p className="font-semibold text-gray-800">Sign up</p>
+                  <p className="text-sm text-gray-500">New here? Create your own organisation and add your employees.</p>
                 </div>
               </button>
 
@@ -88,8 +88,8 @@ function Landing({ initialMode = "choose" }: { initialMode?: "choose" | "create"
                   </svg>
                 </div>
                 <div className="ml-4 text-left">
-                  <p className="font-semibold text-gray-800">I already have an account</p>
-                  <p className="text-sm text-gray-500">Log in to your existing organisation</p>
+                  <p className="font-semibold text-gray-800">Sign in</p>
+                  <p className="text-sm text-gray-500">Already registered? Open your existing organisation.</p>
                 </div>
               </button>
             </div>
@@ -103,8 +103,9 @@ function Landing({ initialMode = "choose" }: { initialMode?: "choose" | "create"
                 </svg>
                 Back
               </button>
-              <h2 className="text-lg font-semibold text-gray-800 mb-1">Create your organisation</h2>
-              <p className="text-sm text-gray-500 mb-6">Enter your company name to get started. You'll be asked to log in with Replit to complete the setup.</p>
+              <h2 className="text-lg font-semibold text-gray-800 mb-1">Sign up — Create your organisation</h2>
+              <p className="text-sm text-gray-500 mb-3">Enter your organisation's name, then continue to Replit to create your account or sign in with an existing account.</p>
+              <p className="text-sm text-gray-500 mb-6">Don't have a Replit account? Choose Sign up on the next screen. Use your own account; you'll become the administrator of your new organisation.</p>
               <form onSubmit={handleCreateSubmit} className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Company / Organisation name</label>
@@ -125,7 +126,7 @@ function Landing({ initialMode = "choose" }: { initialMode?: "choose" | "create"
                   className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white font-semibold py-3 px-6 rounded-xl transition-colors"
                   data-testid="button-submit-create"
                 >
-                  Continue to login →
+                  Continue to sign up →
                 </button>
               </form>
             </div>
@@ -139,16 +140,16 @@ function Landing({ initialMode = "choose" }: { initialMode?: "choose" | "create"
                 </svg>
                 Back
               </button>
-              <h2 className="text-lg font-semibold text-gray-800 mb-1">Log in to your organisation</h2>
+              <h2 className="text-lg font-semibold text-gray-800 mb-1">Sign in to your organisation</h2>
               <p className="text-sm text-gray-500 mb-6">
-                Log in with your Replit account. You'll be taken to your organisation's dashboard automatically.
+                Sign in with your Replit account. You'll be taken to your organisation's dashboard automatically.
               </p>
               <a
                 href="/api/auth/login"
                 className="block w-full text-center bg-gray-800 hover:bg-gray-900 text-white font-semibold py-3 px-6 rounded-xl transition-colors"
                 data-testid="button-login"
               >
-                Log in with Replit
+                Sign in with Replit
               </a>
             </div>
           )}
