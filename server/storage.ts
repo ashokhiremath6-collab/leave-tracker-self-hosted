@@ -570,7 +570,7 @@ export class MemStorage implements IStorage {
       throw new Error('Employee not found');
     }
     
-    const { getCurrentFiscalYear, ANNUAL_LEAVE_ENTITLEMENT } = await import('@shared/leave-utils');
+    const { getCurrentFiscalYear, ANNUAL_LEAVE_ENTITLEMENT, getSettledFiscalYearClosingBalance } = await import('@shared/leave-utils');
     const requestedFiscalYear = fiscalYear || getCurrentFiscalYear();
     
     // Fetch ALL leave requests to calculate cumulative carry-forward
@@ -604,6 +604,11 @@ export class MemStorage implements IStorage {
     // Calculate cumulative carry-forward from years with leave records (including gap years between them)
     let carryForward = 0;
     for (let fy = earliestLeaveYear; fy < requestedFiscalYear; fy++) {
+      const settled = getSettledFiscalYearClosingBalance(tenantId, employeeId, fy);
+      if (settled !== undefined) {
+        carryForward = settled;
+        continue;
+      }
       const usedInYear = leaveByFiscalYear.get(fy) || 0;
       const allowableInYear = ANNUAL_LEAVE_ENTITLEMENT + carryForward;
       carryForward = allowableInYear - usedInYear; // Remaining from this year becomes next year's carry-forward
@@ -612,7 +617,8 @@ export class MemStorage implements IStorage {
     // Calculate balance for the requested fiscal year
     const usedLeave = leaveByFiscalYear.get(requestedFiscalYear) || 0;
     const allowableLeave = ANNUAL_LEAVE_ENTITLEMENT + carryForward;
-    const remainingLeave = allowableLeave - usedLeave;
+    const settledClosing = getSettledFiscalYearClosingBalance(tenantId, employeeId, requestedFiscalYear);
+    const remainingLeave = settledClosing !== undefined ? settledClosing : allowableLeave - usedLeave;
     const excessLeave = Math.max(0, -remainingLeave);
     
     // Calculate daily salary (26 working days per month)
@@ -1252,7 +1258,7 @@ export class DatabaseStorage implements IStorage {
       throw new Error('Employee not found');
     }
     
-    const { getCurrentFiscalYear, ANNUAL_LEAVE_ENTITLEMENT, getFiscalYearFromDateString } = await import('@shared/leave-utils');
+    const { getCurrentFiscalYear, ANNUAL_LEAVE_ENTITLEMENT, getFiscalYearFromDateString, getSettledFiscalYearClosingBalance } = await import('@shared/leave-utils');
     const requestedFiscalYear = fiscalYear || getCurrentFiscalYear();
     
     // Fetch ALL leave requests for this employee to calculate cumulative carry-forward
@@ -1298,6 +1304,11 @@ export class DatabaseStorage implements IStorage {
     // Calculate cumulative carry-forward from years with leave records (including gap years between them)
     let carryForward = 0;
     for (let fy = earliestLeaveYear; fy < requestedFiscalYear; fy++) {
+      const settled = getSettledFiscalYearClosingBalance(tenantId, employeeId, fy);
+      if (settled !== undefined) {
+        carryForward = settled;
+        continue;
+      }
       const usedInYear = leaveByFiscalYear.get(fy) || 0;
       const allowableInYear = ANNUAL_LEAVE_ENTITLEMENT + carryForward;
       carryForward = allowableInYear - usedInYear; // Remaining from this year becomes next year's carry-forward
@@ -1306,7 +1317,8 @@ export class DatabaseStorage implements IStorage {
     // Calculate balance for the requested fiscal year
     const usedLeave = leaveByFiscalYear.get(requestedFiscalYear) || 0;
     const allowableLeave = ANNUAL_LEAVE_ENTITLEMENT + carryForward; // Fresh entitlement + carry forward
-    const remainingLeave = allowableLeave - usedLeave; // Can be negative
+    const settledClosing = getSettledFiscalYearClosingBalance(tenantId, employeeId, requestedFiscalYear);
+    const remainingLeave = settledClosing !== undefined ? settledClosing : allowableLeave - usedLeave; // Can be negative
     const excessLeave = Math.max(0, -remainingLeave); // Excess is when remaining goes negative
     
     // Calculate daily salary (26 working days per month)

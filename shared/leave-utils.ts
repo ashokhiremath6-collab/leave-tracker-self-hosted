@@ -2,6 +2,19 @@ import { parse } from "date-fns";
 
 export const ANNUAL_LEAVE_ENTITLEMENT = 30;
 
+const SETTLED_FISCAL_YEAR_CLOSING_BALANCES: Readonly<Record<string, number>> = {
+  // Approved reset: Devendra Thakur's FY 2025-26 closing leave balance and excess leave set to 0
+  "default-org-id:abc03707-af81-44dc-b365-0c75b4084b0c:2025": 0,
+};
+
+export function getSettledFiscalYearClosingBalance(
+  tenantId: string,
+  employeeId: string,
+  fiscalYear: number,
+): number | undefined {
+  return SETTLED_FISCAL_YEAR_CLOSING_BALANCES[`${tenantId}:${employeeId}:${fiscalYear}`];
+}
+
 /**
  * Get the fiscal year for a given date
  * Fiscal year starts on April 1st
