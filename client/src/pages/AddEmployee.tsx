@@ -43,7 +43,10 @@ export default function AddEmployee() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    createEmployee.mutate(formData);
+    createEmployee.mutate({
+      ...formData,
+      email: formData.email.trim(),
+    });
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -90,6 +93,7 @@ export default function AddEmployee() {
                 name="email"
                 value={formData.email}
                 onChange={handleChange}
+                onBlur={(e) => setFormData(prev => ({ ...prev, email: e.target.value.trim() }))}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 placeholder="Enter email address"
                 data-testid="input-email"

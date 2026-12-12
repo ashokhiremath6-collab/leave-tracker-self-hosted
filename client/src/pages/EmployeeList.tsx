@@ -2,8 +2,9 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useRoute } from "wouter";
 import { apiRequest } from "../lib/queryClient";
 import { useAuth } from "../hooks/useAuth";
-import { Edit2, Trash2, Eye, MoreVertical, UserX, UserCheck, Calendar, CalendarOff } from "lucide-react";
+import { Edit2, Trash2, Eye, MoreVertical, UserX, UserCheck, Calendar, CalendarOff, KeyRound } from "lucide-react";
 import { useContext, createContext, useState, useRef, useEffect } from "react";
+import { AccessLinkModal } from "../components/AccessLinkModal";
 
 // Import tenant context from App.tsx - we'll create a simple version here if needed
 interface TenantContextType {
@@ -32,10 +33,12 @@ function useTenant() {
 }
 
 // Simple dropdown menu component
-function DropdownMenu({ employeeId, employeeName, isActive, onToggleActive, onDelete }: {
+function DropdownMenu({ employeeId, employeeName, isActive, hasEmail, onAccessLink, onToggleActive, onDelete }: {
   employeeId: string;
   employeeName: string;
   isActive: boolean;
+  hasEmail: boolean;
+  onAccessLink: () => void;
   onToggleActive: () => void;
   onDelete: () => void;
 }) {
@@ -67,8 +70,22 @@ function DropdownMenu({ employeeId, employeeName, isActive, onToggleActive, onDe
         <MoreVertical size={16} />
       </button>
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg z-10 border border-gray-200">
+        <div className="absolute right-0 mt-2 w-52 bg-white rounded-md shadow-lg z-10 border border-gray-200">
           <div className="py-1">
+            {isActive && hasEmail && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onAccessLink();
+                  setIsOpen(false);
+                }}
+                className="w-full text-left px-4 py-2 text-sm text-teal-900 hover:bg-teal-50 flex items-center"
+                data-testid={`menu-access-link-${employeeId}`}
+              >
+                <KeyRound className="mr-2 h-4 w-4" />
+                1-Click Access Link
+              </button>
+            )}
             <button
               onClick={(e) => {
                 e.stopPropagation();
@@ -116,6 +133,7 @@ export default function EmployeeList() {
   const queryClient = useQueryClient();
   const { isAdmin } = useAuth();
   const { tenantPath } = useTenant();
+  const [accessLinkTarget, setAccessLinkTarget] = useState<{ employeeId: string; name: string } | null>(null);
   const { data: employees, isLoading } = useQuery({
     queryKey: ["/api/employees"]
   });
@@ -424,6 +442,8 @@ export default function EmployeeList() {
                             employeeId={employee.id}
                             employeeName={employee.name}
                             isActive={employee.active}
+                            hasEmail={Boolean(employee.email?.trim())}
+                            onAccessLink={() => setAccessLinkTarget({ employeeId: employee.id, name: employee.name })}
                             onToggleActive={() => handleToggleActive(employee.id, employee.name, employee.active)}
                             onDelete={() => handleDelete(employee.id, employee.name)}
                           />
@@ -451,6 +471,11 @@ export default function EmployeeList() {
           )}
         </div>
       )}
+
+      <AccessLinkModal
+        target={accessLinkTarget}
+        onClose={() => setAccessLinkTarget(null)}
+      />
     </div>
   );
 }

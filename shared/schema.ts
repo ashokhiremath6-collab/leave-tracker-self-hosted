@@ -302,6 +302,21 @@ export const auditLogs = pgTable("audit_logs", {
   index("idx_audit_logs_created_at").on(table.createdAt),
 ]);
 
+// Single-use, 30-minute admin-generated 1-click sign-in tokens
+export const magicLoginTokens = pgTable("magic_login_tokens", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tokenHash: varchar("token_hash", { length: 64 }).notNull(),
+  tenantId: varchar("tenant_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdByUserId: varchar("created_by_user_id").notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  usedAt: timestamp("used_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("idx_magic_login_tokens_hash").on(table.tokenHash),
+  index("idx_magic_login_tokens_tenant_user").on(table.tenantId, table.userId),
+]);
+
 // Penalties table for late intimation and overstay penalties
 export const penalties = pgTable("penalties", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -386,7 +401,10 @@ export const insertOrganizationSchema = createInsertSchema(organizations).omit({
     .refine((val) => /^[a-z0-9-]+$/.test(val), "Slug can only contain lowercase letters, numbers, and hyphens")
     .refine((val) => /^[a-z0-9]/.test(val), "Slug must start with a letter or number")
     .refine((val) => /[a-z0-9]$/.test(val), "Slug must end with a letter or number"),
-  adminEmail: z.string().email("Please enter a valid email address").min(1, "Admin email is required"),
+  adminEmail: z.preprocess(
+    value => typeof value === "string" ? value.trim() : value,
+    z.string().email("Please enter a valid email address").min(1, "Admin email is required"),
+  ),
   overtimeEnabled: z.boolean().optional().default(true),
 });
 
@@ -397,7 +415,10 @@ export const insertUserSchema = createInsertSchema(users).omit({
   createdAt: true,
   lastLoginAt: true,
 }).extend({
-  email: z.string().email("Invalid email format"),
+  email: z.preprocess(
+    value => typeof value === "string" ? value.trim() : value,
+    z.string().email("Invalid email format"),
+  ),
   name: z.string().min(1, "Name is required"),
   role: z.enum(["admin", "employee", "super_admin"]).default("employee"),
 });

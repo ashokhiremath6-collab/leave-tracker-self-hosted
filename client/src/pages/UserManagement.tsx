@@ -1,12 +1,15 @@
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "../lib/queryClient";
-import { Users, Shield, UserCheck, Crown, Link } from "lucide-react";
+import { Users, Shield, UserCheck, Crown, Link, KeyRound } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
+import { AccessLinkModal } from "../components/AccessLinkModal";
 import type { User, Employee } from "@shared/schema";
 
 export default function UserManagement() {
   const queryClient = useQueryClient();
   const { user: currentUser, isSuperAdmin } = useAuth();
+  const [accessLinkTarget, setAccessLinkTarget] = useState<{ userId: string; name: string } | null>(null);
 
   // Check if user is super admin
   if (!isSuperAdmin) {
@@ -237,10 +240,27 @@ export default function UserManagement() {
                   Last login: {new Date(user.lastLoginAt).toLocaleDateString()}
                 </p>
               )}
+
+              {user.active && (
+                <button
+                  type="button"
+                  onClick={() => setAccessLinkTarget({ userId: user.id, name: user.name })}
+                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-md border border-teal-800/30 bg-teal-50 px-3 py-2 text-sm font-medium text-teal-900 hover:bg-teal-100"
+                  data-testid={`button-access-link-${user.id}`}
+                >
+                  <KeyRound className="h-4 w-4" />
+                  1-Click Access Link
+                </button>
+              )}
             </div>
           </div>
         ))}
       </div>
+
+      <AccessLinkModal
+        target={accessLinkTarget}
+        onClose={() => setAccessLinkTarget(null)}
+      />
 
       {users.length === 0 && (
         <div className="bg-white rounded-lg shadow p-6 text-center">

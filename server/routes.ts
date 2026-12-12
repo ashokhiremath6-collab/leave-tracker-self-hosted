@@ -9,6 +9,9 @@ import { householdRouter } from './household-expenses';
 import { getDashboardOverview } from './dashboard-overview';
 import { getLoansSummary } from './loans-summary';
 import { salaryPaymentRouter } from './salary-payments';
+import { pool } from './db';
+import { buildPublicAppUrl } from './app-url';
+import { buildAccessLinkInstructions, createAccessLinkToken, MAGIC_LINK_TTL_MINUTES } from './magic-login';
 
 const router = Router({ mergeParams: true });
 
@@ -417,6 +420,100 @@ router.get('/api/tenant/config', async (req: any, res) => {
 router.use(authMiddleware);
 router.use('/api/household-expenses', isAdmin, householdRouter);
 router.use('/api/salary-payments', isAuthenticated, salaryPaymentRouter);
+
+// Admin 1-click access link generator (30-minute, single-use, always live domain in production)
+router.post('/api/auth/magic-link', isAdmin, async (req, res) => {
+  try {
+    const actor = req.dbUser as User;
+    const { userId, employeeId } = req.body || {};
+
+    if (!userId && !employeeId) {
+      return res.status(400).json({ error: 'Specify a userId or employeeId' });
+    }
+
+    const organization = await storage.getOrganizationById(req.tenantId);
+    if (!organization || !organization.active) {
+      return res.status(404).json({ error: 'Organization not found' });
+    }
+
+    let targetUser: User | undefined;
+    let recipientName = '';
+
+    if (userId) {
+      targetUser = await storage.getUser(String(userId), req.tenantId);
+      if (!targetUser || !targetUser.active) {
+        return res.status(404).json({ error: 'Active user not found in this organisation' });
+      }
+      if (targetUser.role === 'super_admin' && actor.role !== 'super_admin') {
+        return res.status(403).json({ error: 'Only a super admin can generate an access link for a super admin' });
+      }
+      if (targetUser.role === 'employee' && targetUser.employeeId) {
+        const linkedEmployee = await storage.getEmployee(targetUser.employeeId, req.tenantId);
+        if (linkedEmployee && !linkedEmployee.email) {
+          return res.status(400).json({ error: 'This employee is admin-managed and has no email for app access' });
+        }
+        recipientName = linkedEmployee?.name || targetUser.name;
+      } else {
+        recipientName = targetUser.name;
+      }
+    } else if (employeeId) {
+      const employee = await storage.getEmployee(String(employeeId), req.tenantId);
+      if (!employee || !employee.active) {
+        return res.status(404).json({ error: 'Active employee not found in this organisation' });
+      }
+      const trimmedEmail = employee.email?.trim();
+      if (!trimmedEmail) {
+        return res.status(400).json({ error: 'Add an email address to this employee first to grant app access' });
+      }
+      recipientName = employee.name;
+      targetUser = await storage.getUserByEmail(trimmedEmail, req.tenantId);
+      if (!targetUser) {
+        targetUser = await storage.createUser({
+          email: trimmedEmail,
+          name: employee.name,
+          role: 'employee',
+          employeeId: employee.id,
+          tenantId: req.tenantId,
+        });
+      } else if (!targetUser.active) {
+        return res.status(400).json({ error: 'This user account is deactivated' });
+      } else if (!targetUser.employeeId) {
+        await storage.updateUserEmployeeId(targetUser.id, employee.id, req.tenantId);
+      }
+    }
+
+    if (!targetUser) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const { token, expiresAt } = await createAccessLinkToken(pool, {
+      tenantId: req.tenantId,
+      userId: targetUser.id,
+      createdByUserId: actor.id,
+    });
+
+    const url = buildPublicAppUrl(`/api/auth/magic/${token}`, req);
+    const message = buildAccessLinkInstructions({
+      recipientName: recipientName || targetUser.name,
+      organizationName: organization.name,
+      url,
+      expiresInMinutes: MAGIC_LINK_TTL_MINUTES,
+    });
+
+    res.json({
+      url,
+      expiresAt: expiresAt.toISOString(),
+      expiresInMinutes: MAGIC_LINK_TTL_MINUTES,
+      recipientName: recipientName || targetUser.name,
+      recipientEmail: targetUser.email,
+      organizationName: organization.name,
+      message,
+    });
+  } catch (error) {
+    console.error('Error generating 1-click access link:', error);
+    res.status(500).json({ error: 'Failed to generate 1-click access link' });
+  }
+});
 
 // Debug endpoint to help diagnose employee linking issues
 router.get('/api/me/debug', async (req, res) => {

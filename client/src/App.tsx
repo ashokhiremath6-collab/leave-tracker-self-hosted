@@ -35,6 +35,9 @@ import HouseholdExpenses from "./pages/HouseholdExpenses";
 function Landing({ initialMode = "choose" }: { initialMode?: "choose" | "create" | "login" } = {}) {
   const [orgName, setOrgName] = useState("");
   const [mode, setMode] = useState<"choose" | "create" | "login">(initialMode);
+  const authError = typeof window !== "undefined"
+    ? new URLSearchParams(window.location.search).get("error")
+    : null;
 
   const handleCreateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,6 +61,11 @@ function Landing({ initialMode = "choose" }: { initialMode?: "choose" | "create"
         </div>
 
         <div className="bg-white rounded-2xl shadow-xl p-8">
+          {authError === "invalid-or-expired-link" && (
+            <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" data-testid="banner-expired-link">
+              This 1-click access link has expired or was already used. Ask your admin for a new link, or sign in below.
+            </div>
+          )}
           {mode === "choose" && (
             <div className="space-y-4">
               <h2 className="text-lg font-semibold text-gray-800 text-center mb-6">How would you like to get started?</h2>

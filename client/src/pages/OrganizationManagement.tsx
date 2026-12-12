@@ -95,11 +95,17 @@ export default function OrganizationManagement() {
 
   const handleCreateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!createFormData.name.trim() || !createFormData.slug.trim() || !createFormData.adminEmail.trim()) {
+    const trimmedEmail = createFormData.adminEmail.trim();
+    if (!createFormData.name.trim() || !createFormData.slug.trim() || !trimmedEmail) {
       alert("Please fill in all fields");
       return;
     }
-    createOrgMutation.mutate(createFormData);
+    createOrgMutation.mutate({
+      ...createFormData,
+      name: createFormData.name.trim(),
+      slug: createFormData.slug.trim(),
+      adminEmail: trimmedEmail,
+    });
   };
 
   const handleEditSubmit = (e: React.FormEvent) => {
@@ -227,6 +233,7 @@ export default function OrganizationManagement() {
                   type="email"
                   value={createFormData.adminEmail}
                   onChange={(e) => setCreateFormData({...createFormData, adminEmail: e.target.value})}
+                  onBlur={(e) => setCreateFormData(prev => ({ ...prev, adminEmail: e.target.value.trim() }))}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                   placeholder="admin@company.com"
                   data-testid="input-admin-email"

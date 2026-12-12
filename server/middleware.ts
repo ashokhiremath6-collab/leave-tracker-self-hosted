@@ -50,6 +50,11 @@ export function isPublicRoute(pathname: string): boolean {
     }
   }
   
+  // Allow 1-click magic sign-in links (both root and tenant-scoped)
+  if (pathname.startsWith('/api/auth/magic/') || /^\/t\/[^/]+\/api\/auth\/magic\//.test(pathname)) {
+    return true;
+  }
+
   return false;
 }
 
